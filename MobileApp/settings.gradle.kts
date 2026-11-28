@@ -1,4 +1,4 @@
-rootProject.name = "Koko"
+rootProject.name = "Huddle"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
@@ -41,6 +41,3 @@ include(":androidApp")
 include(":desktopApp")
 include(":webApp")
 include(":designsystem")
-include(":libs:subscription:subscription-api")
-include(":libs:subscription:subscription-revenuecat")
-include(":libs:subscription:subscription-adapty")

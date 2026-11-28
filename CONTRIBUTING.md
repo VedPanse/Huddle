@@ -1,84 +1,19 @@
-# Contributing to Koko (KMP Contest Starter Kit)
+# Contributing to Huddle
 
-Thank you for your interest in contributing to Koko! We welcome contributions from the community to help make this Kotlin Multiplatform + Compose Multiplatform template better.
+Read AGENTS.md, README.md and MobileApp/CANVAS.md first. Keep Huddle accountless and offline; native public discovery is separate from explicit canvas admission.
 
-## How to Contribute
+Work in a feature branch, with one owner per file when using parallel agents. Keep pure immutable canvas/game rules separate from presentation and platform IO. Screens expose state/event inputs so changes can be tested and previewed without a ViewModel or native radio.
 
-Contributions to Koko follow the standard Fork and Pull Request workflow.
+Run the local gates from MobileApp:
 
-### Contribution Workflow
+```sh
+./scripts/check_env.sh --phase getting-started
+./gradlew spotlessApply
+./gradlew spotlessCheck :shared:jvmTest :shared:testAndroidHostTest :androidApp:assembleDebug
+```
 
-1. **Fork & Create a Branch**: Fork the repository to your GitHub account, clone it locally, and create a new branch off of `main` for your feature or fix. Use a descriptive name (e.g., `feature/`, `bugfix/`, `docs/`).
-   ```bash
-   git checkout main
-   git pull upstream main
-   git checkout -b docs/fix-contributing-guide
-   ```
+For UI changes, record previews once with `:shared:recordRoborazziAndroidHostTest` and inspect the actual PNGs. Shared/dependency changes also compile JS/Wasm; desktop changes regenerate `:desktopApp:createDistributable`. Use the narrow iOS metadata check when iOS source/dependencies change. Avoid aggregate build/check tasks and repeated app-launch loops.
 
-2. **Make Changes**: Implement your changes. Ensure your code follows the project's style and architectural conventions.
-   - For new screens, use the provided script: `./scripts/generate_screen.sh`
-   - For new local database models, use: `./scripts/make_local.sh`
-   - For architecture reference, consult the `AiGuidelines/tech/` directory.
+Tests should exercise behavior or invariants: admission, canonical synchronization, conditional undo, clue privacy, bounded transfers, actual storage reopen, and user-visible flows. Preserve existing data and migration schemas. Never include local device configuration, provider keys, signing files or build caches in a commit.
 
-3. **Test Your Changes**: Verify your work locally.
-   - **Quality Gates**: Run the formatting and unit tests to ensure you haven't broken anything:
-     ```bash
-     ./gradlew spotlessApply
-     ./gradlew :shared:jvmTest :shared:testAndroidHostTest
-     ```
-   - **Build**: Ensure the Android app compiles successfully:
-     ```bash
-     ./gradlew :androidApp:assembleDebug
-     ```
-   - **Run**: Test the app on your local emulator or physical device.
-
-4. **Commit**: Commit your changes with clear, descriptive messages.
-   ```bash
-   git add .
-   git commit -m "docs: update contributing workflow for public repo"
-   ```
-
-5. **Push and Open a Pull Request**: Push your branch to your forked repository and open a Pull Request (PR) against the `main` branch of `KotlinFoundation/kmp-contest-starter-kit`.
-   ```bash
-   git push -u origin docs/fix-contributing-guide
-   ```
-   Provide a clear description of your changes in the PR body, including what problem it solves or what feature it adds.
-
----
-
-## Pull Request Guidelines
-
-### What We Accept
-- ✅ Improvements to the core template architecture or shared components.
-- ✅ Enhancements to the `designsystem` module.
-- ✅ New agent skills (in the `skills/` directory) or updates to existing skills.
-- ✅ Documentation improvements (README, `AiGuidelines/`, or Docusaurus site).
-- ✅ Bug fixes across any target (Android, iOS, Web, Desktop).
-
-### What We Reject
-- ❌ PRs that introduce major architectural shifts without prior discussion.
-- ❌ PRs that add bloated, non-essential dependencies to the starter kit.
-- ❌ Code that fails the `spotlessCheck` or unit tests.
-- ❌ PRs that break the AI-agent compatibility (e.g., drastically changing the structure without updating `AGENTS.md` and related scripts).
-
----
-
-## Code Style & Conventions
-
-- **Idiomatic Kotlin**: Follow Kotlin and Compose Multiplatform best practices.
-- **Formatting**: We use Spotless with ktlint. You **must** run `./gradlew spotlessApply` before committing.
-- **UI Components**: Prefer using existing components from the `designsystem` module. If you need a new primitive, add it to `designsystem` rather than hardcoding it in a feature module.
-- **Architecture**:
-  - Keep domain models pure (no `@Serializable` or persistence annotations).
-  - Use `backgroundExecutor.execute {}` in repositories instead of bare `try/catch` blocks.
-  - Follow the dual-overload pattern for Compose screens (one with a ViewModel, one pure composable for previews/testing).
-
----
-
-## Reporting Issues
-
-If you find a bug or have a feature request, please open an issue.
-* **Bugs**: Describe the issue in detail, including steps to reproduce, expected behavior, and screenshots (if it's a UI issue).
-* **Features**: Explain the proposed feature and why it belongs in a generalized starter kit.
-
-**Questions?** We're here to help! Feel free to reach out to the core maintainers.
+Describe the problem, resulting behavior and relevant validation in a PR. Report physical-device limitations honestly; headless UI and simulated radios do not demonstrate Bluetooth range or interoperability. Preserve the MIT license and third-party attribution.

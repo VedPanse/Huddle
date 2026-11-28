@@ -2,11 +2,12 @@ package com.kotlinfoundation.koko.data.source.local
 
 import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.async.executeSQL
 
 /** Existing profiles and legacy drawing archives remain untouched; rich documents use new tables. */
 val canvasWorkspaceMigration = object : Migration(3, 4) {
     override suspend fun migrate(connection: SQLiteConnection) {
-        connection.execCanvasSql(
+        connection.executeSQL(
             """
             CREATE TABLE IF NOT EXISTS canvas_saved_work (
                 id TEXT NOT NULL PRIMARY KEY,
@@ -25,7 +26,7 @@ val canvasWorkspaceMigration = object : Migration(3, 4) {
             )
             """.trimIndent(),
         )
-        connection.execCanvasSql(
+        connection.executeSQL(
             """
             CREATE TABLE IF NOT EXISTS canvas_asset (
                 id TEXT NOT NULL PRIMARY KEY,
@@ -40,8 +41,4 @@ val canvasWorkspaceMigration = object : Migration(3, 4) {
             """.trimIndent(),
         )
     }
-}
-
-private suspend fun SQLiteConnection.execCanvasSql(sql: String) {
-    prepare(sql).use { it.step() }
 }

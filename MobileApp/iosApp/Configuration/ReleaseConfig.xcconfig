@@ -1,3 +1,2 @@
-//Override any field values from BaseConfig that should be overridden in release build
-
-#include "BaseConfig.xcconfig"  // Include base config
+// Release iOS build settings.
+#include "BaseConfig.xcconfig"

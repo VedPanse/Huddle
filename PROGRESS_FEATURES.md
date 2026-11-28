@@ -161,8 +161,12 @@ The accepted plan expands Huddle into a shared creative space: independent camer
 
 GitHub delivery follows completed canvas validation. The developer explicitly authorized a public `VedPanse/Huddle` repository.
 
-- [ ] Create the public repository and push the complete validated canvas implementation.
-- [ ] Remove unused starter features and dependencies, preserve attribution and supported platform targets, then revalidate.
-- [ ] Push the cleanup as a separate follow-up commit.
+- [x] Create the public repository and push the complete validated canvas implementation.
+- [x] Remove unused starter features and dependencies, preserve attribution and supported platform targets, then revalidate.
+- [x] Push the cleanup as a separate follow-up commit.
 
 Canvas validation: `/tmp/huddle-canvas-gates-4.log` passed Spotless/ktlint, 241 JVM tests, 213 Android host executions including 76 previews, Android debug assembly, shared JS/Wasm compilation, and desktop packaging in 57 seconds. Zero test failures/errors/skips. Actual phone, desktop, contextual editing and game PNGs were inspected. Photo tests cover existing/late peers, control-before-upload ordering, interrupted transfer retry and viewport cache paging; replay/export tests cover durable images outside the display cache. The fresh-launch profile regression preserves identity and saved work. Physical Android↔Mac radio interoperability remains unverified.
+
+Starter cleanup validation: `/tmp/huddle-cleanup-gates-3.log` passed in 17 seconds: Spotless/ktlint, 201 JVM tests, 133 Android host executions including 26 Huddle previews, Android debug assembly, shared and app JS/Wasm compilation, actual shared iOS source metadata compilation, and desktop packaging. Zero failures/errors/skips. Retired-feature tests and 50 unrelated previews were removed; Huddle/canvas/nearby/core checks remain, with new bootstrap and reconnect UI regressions. The public initial implementation is commit `3937d3a`; the separate cleanup preserves the v4 schema exactly, raw legacy tables, native Nearby adapters, platform targets, FileKit initialization, icons, fonts and LICENSE. Missing migrations now fail rather than deleting data. SQLite migrations use the official common suspend API, and shared JVM tests explicitly declare their native graphics runtime.
+
+The debug APK shrank from 39,278,327 to 24,594,119 bytes (37% smaller). Fresh phone/desktop PNGs were inspected again, and the packaged Mac app passed deep strict signature verification. Physical Android↔Mac radio testing and a full iOS app build remain outside this validation.

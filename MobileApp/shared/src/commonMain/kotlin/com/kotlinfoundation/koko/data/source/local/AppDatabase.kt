@@ -6,9 +6,6 @@ import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import com.kotlinfoundation.koko.data.source.local.dao.CanvasAssetDao
 import com.kotlinfoundation.koko.data.source.local.dao.CanvasSavedWorkDao
-import com.kotlinfoundation.koko.data.source.local.dao.CreditTransactionDao
-import com.kotlinfoundation.koko.data.source.local.dao.ExampleDao
-import com.kotlinfoundation.koko.data.source.local.dao.GenerationOutputDao
 import com.kotlinfoundation.koko.data.source.local.dao.HuddleHistoryDao
 import com.kotlinfoundation.koko.data.source.local.dao.PeerProfileDao
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasAssetEntity
@@ -19,17 +16,14 @@ import com.kotlinfoundation.koko.data.source.local.entity.GenerationOutputEntity
 import com.kotlinfoundation.koko.data.source.local.entity.HuddleHistoryEntity
 import com.kotlinfoundation.koko.data.source.local.entity.PeerProfileEntity
 
-// The app's Room 3 database (lives in commonMain). Bump `version` and add a Migration when you
-// change the schema after shipping; otherwise DatabaseModule drops all tables on schema change.
+// Keep the three retired starter entities as raw compatibility tables. Existing user data is preserved.
+// Schema changes require a versioned migration; missing migrations fail without deleting data.
 @Database(
     entities = [CanvasAssetEntity::class, CanvasSavedWorkEntity::class, HuddleHistoryEntity::class, PeerProfileEntity::class, GenerationOutputEntity::class, CreditTransactionEntity::class, ExampleEntity::class],
     version = 4,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun generationOutputDao(): GenerationOutputDao
-    abstract fun creditTransactionDao(): CreditTransactionDao
-    abstract fun exampleDao(): ExampleDao
 
     abstract fun peerProfileDao(): PeerProfileDao
     abstract fun huddleHistoryDao(): HuddleHistoryDao

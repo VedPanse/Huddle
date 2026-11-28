@@ -48,6 +48,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.kotlinfoundation.koko.designsystem.theme.AppTheme
 import com.kotlinfoundation.koko.domain.model.PeerProfile
+import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPerson
 import com.kotlinfoundation.koko.generated.resources.Res
@@ -64,6 +65,7 @@ import com.kotlinfoundation.koko.generated.resources.huddle_name
 import com.kotlinfoundation.koko.generated.resources.huddle_name_placeholder
 import com.kotlinfoundation.koko.generated.resources.huddle_permission
 import com.kotlinfoundation.koko.generated.resources.huddle_prototype_hint
+import com.kotlinfoundation.koko.generated.resources.huddle_reconnect
 import com.kotlinfoundation.koko.generated.resources.huddle_settings
 import com.kotlinfoundation.koko.generated.resources.nearby_allow
 import com.kotlinfoundation.koko.generated.resources.nearby_permission
@@ -217,9 +219,12 @@ fun HuddleScreen(
                         PermissionNotice(onRequestNetworkPermission, onOpenNetworkSettings, native = nearby != null)
                     }
                     val error = uiState.actionError ?: nearby?.error ?: uiState.room.error
-                    if (error != null && !showProfile && (uiState.isConnected || !uiState.hasRoom || uiState.stage == HuddleStage.NEARBY)) {
+                    if (error != null && !showProfile && (workspace || uiState.isConnected || !uiState.hasRoom || uiState.stage == HuddleStage.NEARBY)) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
                             Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            if (workspace && uiState.room.status == RoomConnectionStatus.DISCONNECTED && uiState.hasRoom) {
+                                TextButton(onClick = { onUiEvent(HuddleUiEvent.Reconnect) }, enabled = !uiState.isWorking, modifier = Modifier.huddlePointer(!uiState.isWorking)) { Text(stringResource(Res.string.huddle_reconnect)) }
+                            }
                             if (nearby?.isSupported == true && uiState.stage == HuddleStage.NEARBY && !needsPermission) {
                                 Row {
                                     TextButton(onClick = { onUiEvent(HuddleUiEvent.StartDiscovery) }, enabled = !uiState.isWorking, modifier = Modifier.huddlePointer(!uiState.isWorking)) { Text(stringResource(Res.string.nearby_retry)) }

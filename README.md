@@ -79,6 +79,8 @@ From `MobileApp/`:
 
 Spotless runs ktlint with the repository's Compose conventions. It reports violations, not a numerical quality score. Tests cover host authority, concurrent edits, safe undo, game clue redaction, admission, transfer bounds, SHA-256 validation, real SQLite reopen/migration, drafts and headless UI flows. Preview PNGs are generated locally and are not committed as golden files.
 
+Final local checks pass with 201 JVM tests and 133 Android host executions (including 26 Huddle previews), with no failures or skips. The starter cleanup reduced the debug APK by 37%. Detailed evidence is in [CANVAS_QUALITY.md](MobileApp/CANVAS_QUALITY.md).
+
 See [the canvas behavior and architecture](MobileApp/CANVAS.md) and [PROGRESS_FEATURES.md](PROGRESS_FEATURES.md) for implementation evidence and the remaining physical-device acceptance boundary.
 
 ## Attribution

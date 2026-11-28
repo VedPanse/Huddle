@@ -2,7 +2,7 @@ package com.kotlinfoundation.koko.util.logging
 
 import org.koin.core.component.KoinComponent
 
-/** A log sink. Multiple implementations can be registered (Napier, Telegram, …); see [AppLogger]. */
+/** A log sink. Registered locally through Koin; see [AppLogger]. */
 interface Logger {
     // Should be called on Application start
     fun initialize(isDebug: Boolean = true)
@@ -31,14 +31,4 @@ object AppLogger : Logger, KoinComponent {
     override fun i(message: String, throwable: Throwable?, tag: String?) {
         loggers.forEach { it.i(message, throwable, tag) }
     }
-}
-
-fun AppLogger.logAppOpened() {
-    val msg = "App is opened 🔓✨"
-    i(msg)
-}
-
-fun AppLogger.logSuccessfulPurchase(extraInfo: String? = null) {
-    val msg = "Purchase Success 💰✅\n ExtraInfo: $extraInfo"
-    i(msg)
 }

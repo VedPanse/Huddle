@@ -26,7 +26,7 @@ class PeerProfileDatabaseTest {
             createOldSchema(path, 1, "INSERT INTO example (id, title) VALUES ('keep', 'saved before upgrade')")
             val database = open(path)
             try {
-                assertEquals("saved before upgrade", database.exampleDao().getById("keep")?.title)
+                assertEquals("saved before upgrade", legacyExampleTitle(path))
                 assertNull(database.peerProfileDao().getOwn())
                 database.peerProfileDao().upsert(PeerProfileEntity(id = "own-id", displayName = "Alex"))
                 database.peerProfileDao().upsert(PeerProfileEntity(id = "own-id", displayName = "Alex edited"))
@@ -37,7 +37,7 @@ class PeerProfileDatabaseTest {
             try {
                 assertEquals("own-id", reopened.peerProfileDao().getOwn()?.id)
                 assertEquals("Alex edited", reopened.peerProfileDao().getOwn()?.displayName)
-                assertEquals("saved before upgrade", reopened.exampleDao().getById("keep")?.title)
+                assertEquals("saved before upgrade", legacyExampleTitle(path))
             } finally {
                 reopened.close()
             }
@@ -89,6 +89,12 @@ class PeerProfileDatabaseTest {
             }
             connection.execSQL(seedSql)
             connection.execSQL("PRAGMA user_version = $version")
+        }
+    }
+
+    private fun legacyExampleTitle(path: Path): String? = BundledSQLiteDriver().open(path.toString()).use { connection ->
+        connection.prepare("SELECT title FROM example WHERE id = 'keep'").use { statement ->
+            if (statement.step()) statement.getText(0) else null
         }
     }
 

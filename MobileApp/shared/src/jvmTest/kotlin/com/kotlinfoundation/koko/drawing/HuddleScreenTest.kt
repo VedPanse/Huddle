@@ -31,6 +31,8 @@ import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyInvitation
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPerson
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceSharedState
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleScreen
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleStage
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiEvent
@@ -349,6 +351,22 @@ class HuddleScreenTest {
         onNodeWithText("Past huddles ↓").performClick()
         onNodeWithText("Earlier huddles").performScrollTo().performClick()
         assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.LoadMoreHistory), events)
+    }
+
+    @Test
+    fun `native canvas exposes reconnect while keeping the retained board read only`() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        val events = mutableListOf<HuddleUiEvent>()
+        val state = nearbyState().copy(
+            stage = HuddleStage.CANVAS,
+            room = DrawingRoomState(status = RoomConnectionStatus.DISCONNECTED, participantId = "profile-ved", participants = listOf(Participant("profile-ved", "Ved"), Participant("profile-alex", "Alex")), error = "The host connection was lost."),
+            workspace = CanvasWorkspaceUiState(shared = CanvasWorkspaceSharedState(readOnly = true)),
+        )
+        setContent { AppTheme { HuddleScreen(state, events::add) } }
+        mainClock.advanceTimeBy(100)
+        onNodeWithTag("huddle_canvas").assertIsNotEnabled()
+        onNodeWithText("Reconnect").assertIsEnabled().performClick()
+        assertTrue(events.any { it == HuddleUiEvent.Reconnect })
     }
 
     private fun savedHistory(): HuddleHistory = HuddleHistory(

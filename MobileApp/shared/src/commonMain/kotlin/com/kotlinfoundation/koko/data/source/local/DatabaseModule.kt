@@ -10,15 +10,9 @@ val databaseModule = module {
         get<DatabaseProvider>()
             .provideAppDatabaseBuilder()
             .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration)
-            // Preserve the profile through known upgrades. Unknown development schemas retain
-            // the starter kit's destructive fallback until a release migration is supplied.
-            .fallbackToDestructiveMigration(dropAllTables = true)
             .setQueryCoroutineContext(defaultAsyncDispatcher)
             .build()
     }
-    single { get<AppDatabase>().exampleDao() }
-    single { get<AppDatabase>().creditTransactionDao() }
-    single { get<AppDatabase>().generationOutputDao() }
     single { get<AppDatabase>().peerProfileDao() }
     single { get<AppDatabase>().huddleHistoryDao() }
     single { get<AppDatabase>().canvasSavedWorkDao() }

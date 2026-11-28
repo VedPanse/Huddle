@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +34,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasButton
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasCopy
@@ -50,15 +48,9 @@ import com.kotlinfoundation.koko.presentation.components.canvas.renderCanvasPng
 import com.kotlinfoundation.koko.presentation.components.canvas.unionBounds
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleTheme
 
-@Composable
-fun CanvasWorkspaceScreen(modifier: Modifier = Modifier, viewModel: CanvasWorkspaceViewModel) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    CanvasWorkspaceScreen(modifier, uiState, viewModel::onUiEvent)
-}
-
 /** Repository-free scene. All changes leave through typed editor events. */
 @Composable
-fun CanvasWorkspaceScreen(modifier: Modifier = Modifier, uiState: CanvasWorkspaceUiState, onUiEvent: (CanvasWorkspaceUiEvent) -> Unit) {
+fun CanvasWorkspaceScreen(uiState: CanvasWorkspaceUiState, onUiEvent: (CanvasWorkspaceUiEvent) -> Unit, modifier: Modifier = Modifier) {
     HuddleTheme {
         val focus = remember { FocusRequester() }
         val textMeasurer = rememberTextMeasurer()

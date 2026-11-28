@@ -1,3 +1,5 @@
+> **Implemented canvas update:** Huddle now opens profile setup on every fresh launch with saved values prefilled, then Nearby. Create huddle opens the expansive workspace; local saved drafts/accepted archives appear below the home hero. Current detailed canvas/game/media/replay flows are documented in `MobileApp/CANVAS.md`. The older prototype milestone and validation text below is retained as history. Protocol is now HDL3 and database version 4.
+
 # Huddle Nearby Prototype User Flow
 
 The implemented macOS/Android experience includes genuine nearby identities, explicitly accepted drawing, six Orbital colors, visible internal-fluid planet motion, and local saved canvases below nearby people. The corrected build passed fresh scoped gates and motion inspection: zero configured lint issues, 163 JVM tests, and 153 Android host executions including 69 previews, with no test failures/errors/skips. The refreshed packaged-Mac hero was observed changing. Android assembled successfully but was not reinstalled/launched in this correction pass. Physical Mac↔Android and packaged Bluetooth permission behavior remain unverified.

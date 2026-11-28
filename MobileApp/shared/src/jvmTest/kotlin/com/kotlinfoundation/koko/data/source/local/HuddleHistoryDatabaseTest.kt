@@ -72,12 +72,18 @@ class HuddleHistoryDatabaseTest {
                 assertEquals(participants, repository.get("activity").getOrThrow()?.participants)
                 assertEquals(board, repository.observeHistory().first().single { it.id == "activity" }.preview)
                 assertEquals("Alex", reopened.peerProfileDao().getOwn()?.displayName)
-                assertEquals("keep this older work", reopened.exampleDao().getById("keep")?.title)
+                assertEquals("keep this older work", legacyExampleTitle(path))
             } finally {
                 reopened.close()
             }
         } finally {
             directory.toFile().deleteRecursively()
+        }
+    }
+
+    private fun legacyExampleTitle(path: Path): String? = BundledSQLiteDriver().open(path.toString()).use { connection ->
+        connection.prepare("SELECT title FROM example WHERE id = 'keep'").use { statement ->
+            if (statement.step()) statement.getText(0) else null
         }
     }
 
