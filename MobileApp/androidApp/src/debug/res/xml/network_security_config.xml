@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Room invitations restrict hosts to local IPv4 addresses. Plaintext is debug-only. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -1,0 +1,38 @@
+
+*.iml
+.gradle
+.idea
+.kotlin
+.DS_Store
+build
+*/build
+captures
+.externalNativeBuild
+.cxx
+
+
+# Claude Code local settings (machine-specific)
+.claude/settings.local.json
+
+# Roborazzi goldens are local-only (screenshot verification is not a PR gate)
+MobileApp/shared/src/androidHostTest/snapshots/
+
+# Device-specific configuration, credentials, and signing material.
+local.properties
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*serviceAccount*.json
+
+# Generated native dependency/cache output.
+**/.build/
+**/.swiftpm/
+**/node_modules/
