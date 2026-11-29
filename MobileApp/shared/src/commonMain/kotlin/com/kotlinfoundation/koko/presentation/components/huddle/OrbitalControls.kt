@@ -108,40 +108,47 @@ fun OrbitalVectorIcon(
     )
 }
 
-private fun OrbitalIcon.resource(): DrawableResource = when (this) {
-    OrbitalIcon.Pen -> Res.drawable.orbital_pencil
-    OrbitalIcon.Pointer -> Res.drawable.orbital_mouse_pointer_2
-    OrbitalIcon.Eraser -> Res.drawable.orbital_eraser
-    OrbitalIcon.Undo -> Res.drawable.orbital_undo_2
-    OrbitalIcon.Share -> Res.drawable.orbital_share_2
-    OrbitalIcon.Layers -> Res.drawable.orbital_layers_2
-    OrbitalIcon.Move -> Res.drawable.orbital_move
-    OrbitalIcon.Close -> Res.drawable.orbital_x
-    OrbitalIcon.Back -> Res.drawable.orbital_chevron_left
-    OrbitalIcon.Link -> Res.drawable.orbital_link_2
-    OrbitalIcon.People -> UiRes.drawable.ic_profile
-    OrbitalIcon.Clear -> UiRes.drawable.ic_delete
-}
+private fun OrbitalIcon.resource(): DrawableResource =
+    when (this) {
+        OrbitalIcon.Pen -> Res.drawable.orbital_pencil
+        OrbitalIcon.Pointer -> Res.drawable.orbital_mouse_pointer_2
+        OrbitalIcon.Eraser -> Res.drawable.orbital_eraser
+        OrbitalIcon.Undo -> Res.drawable.orbital_undo_2
+        OrbitalIcon.Share -> Res.drawable.orbital_share_2
+        OrbitalIcon.Layers -> Res.drawable.orbital_layers_2
+        OrbitalIcon.Move -> Res.drawable.orbital_move
+        OrbitalIcon.Close -> Res.drawable.orbital_x
+        OrbitalIcon.Back -> Res.drawable.orbital_chevron_left
+        OrbitalIcon.Link -> Res.drawable.orbital_link_2
+        OrbitalIcon.People -> UiRes.drawable.ic_profile
+        OrbitalIcon.Clear -> UiRes.drawable.ic_delete
+    }
 
-private fun DrawScope.opticalGlass(tint: Color, selected: Boolean, enabled: Boolean) {
+private fun DrawScope.opticalGlass(
+    tint: Color,
+    selected: Boolean,
+    enabled: Boolean,
+) {
     val radius = size.minDimension / 2
     val center = Offset(size.width / 2, size.height / 2)
     val rim = if (selected) tint else tint.copy(alpha = 0.65f)
     drawCircle(
-        brush = Brush.linearGradient(
-            listOf(rim.copy(alpha = 0.9f), Color(0xFF15211D), tint.copy(alpha = 0.5f)),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height),
-        ),
+        brush =
+            Brush.linearGradient(
+                listOf(rim.copy(alpha = 0.9f), Color(0xFF15211D), tint.copy(alpha = 0.5f)),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height),
+            ),
         radius = radius,
         center = center,
     )
     drawCircle(
-        brush = Brush.radialGradient(
-            listOf(tint.copy(alpha = if (selected) 0.36f else 0.16f), Color(0xFF07110E)),
-            center = center + Offset(0f, -radius * 0.3f),
-            radius = radius * 1.2f,
-        ),
+        brush =
+            Brush.radialGradient(
+                listOf(tint.copy(alpha = if (selected) 0.36f else 0.16f), Color(0xFF07110E)),
+                center = center + Offset(0f, -radius * 0.3f),
+                radius = radius * 1.2f,
+            ),
         radius = radius - 2.dp.toPx(),
         center = center,
     )

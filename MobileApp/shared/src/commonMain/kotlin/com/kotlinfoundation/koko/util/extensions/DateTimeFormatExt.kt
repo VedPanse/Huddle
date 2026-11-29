@@ -12,13 +12,14 @@ import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 /** Day-first date format, e.g. `07.03.2026`. */
-val DayMonthYearFormat: DateTimeFormat<LocalDate> = LocalDate.Format {
-    day()
-    char('.')
-    monthNumber()
-    char('.')
-    year()
-}
+val DayMonthYearFormat: DateTimeFormat<LocalDate> =
+    LocalDate.Format {
+        day()
+        char('.')
+        monthNumber()
+        char('.')
+        year()
+    }
 
 /** Current wall-clock time in epoch milliseconds. */
 fun nowEpochMillis(): Long = Clock.System.now().toEpochMilliseconds()
@@ -28,9 +29,7 @@ fun Long.asFormattedDate(
     format: DateTimeFormat<LocalDate> = DayMonthYearFormat,
 ): String = format.format(Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).date)
 
-fun Long.asRelativeTimeString(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
-): String {
+fun Long.asRelativeTimeString(timeZone: TimeZone = TimeZone.currentSystemDefault()): String {
     val now = Clock.System.now()
     val timestamp = Instant.fromEpochMilliseconds(this)
     val nowDateTime = now.toLocalDateTime(timeZone)

@@ -92,91 +92,91 @@ val appTypography
     @Composable get() =
         AppTypography(
             h1 =
-            TextStyle(
-                fontFamily = fontFamily,
-                letterSpacing = 0.sp,
-                fontWeight = FontWeight.Bold,
-                fontSize = 48.sp,
-                lineHeight = 67.sp,
-            ),
+                TextStyle(
+                    fontFamily = fontFamily,
+                    letterSpacing = 0.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 48.sp,
+                    lineHeight = 67.sp,
+                ),
             h2 =
-            TextStyle(
-                letterSpacing = 0.sp,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 40.sp,
-                lineHeight = 56.sp,
-            ),
+                TextStyle(
+                    letterSpacing = 0.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 40.sp,
+                    lineHeight = 56.sp,
+                ),
             h3 =
-            TextStyle(
-                letterSpacing = 0.sp,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
-                lineHeight = 45.sp,
-            ),
+                TextStyle(
+                    letterSpacing = 0.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 32.sp,
+                    lineHeight = 45.sp,
+                ),
             h4 =
-            TextStyle(
-                letterSpacing = 0.sp,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                lineHeight = 34.sp,
-            ),
+                TextStyle(
+                    letterSpacing = 0.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    lineHeight = 34.sp,
+                ),
             h5 =
-            TextStyle(
-                letterSpacing = 0.sp,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
-                lineHeight = 28.sp,
-            ),
+                TextStyle(
+                    letterSpacing = 0.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    lineHeight = 28.sp,
+                ),
             h6 =
-            TextStyle(
-                letterSpacing = 0.sp,
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                lineHeight = 25.sp,
-            ),
+                TextStyle(
+                    letterSpacing = 0.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    lineHeight = 25.sp,
+                ),
             bodyExtraLarge =
-            TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-                fontSize = 18.sp,
-                lineHeight = 29.sp,
-            ),
+                TextStyle(
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = 0.2.sp,
+                    fontSize = 18.sp,
+                    lineHeight = 29.sp,
+                ),
             bodyLarge =
-            TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-                fontSize = 16.sp,
-                lineHeight = 26.sp,
-            ),
+                TextStyle(
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = 0.2.sp,
+                    fontSize = 16.sp,
+                    lineHeight = 26.sp,
+                ),
             bodyMedium =
-            TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-                fontSize = 14.sp,
-                lineHeight = 22.sp,
-            ),
+                TextStyle(
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = 0.2.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp,
+                ),
             bodySmall =
-            TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-                fontSize = 12.sp,
-                lineHeight = 19.sp,
-            ),
+                TextStyle(
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = 0.2.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 19.sp,
+                ),
             bodyExtraSmall =
-            TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-                fontSize = 10.sp,
-                lineHeight = 16.sp,
-            ),
+                TextStyle(
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = 0.2.sp,
+                    fontSize = 10.sp,
+                    lineHeight = 16.sp,
+                ),
         )

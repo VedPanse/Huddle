@@ -8,7 +8,8 @@ import com.kotlinfoundation.koko.util.defaultAsyncDispatcher
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
-actual val nearbyPlatformModule = module {
-    single<DatabaseProvider> { DatabaseProviderImpl(androidContext()) }
-    factory<NearbyTransport> { AndroidNearbyTransport(androidContext(), defaultAsyncDispatcher) }
-}
+actual val nearbyPlatformModule =
+    module {
+        single<DatabaseProvider> { DatabaseProviderImpl(androidContext()) }
+        factory<NearbyTransport> { AndroidNearbyTransport(androidContext(), defaultAsyncDispatcher) }
+    }

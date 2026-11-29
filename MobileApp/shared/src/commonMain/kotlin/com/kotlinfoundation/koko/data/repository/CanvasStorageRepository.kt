@@ -30,63 +30,94 @@ class CanvasStorageRepository(
         return dao.observeSummaries(limit).map { rows -> rows.map { it.toModel() } }.flowOn(backgroundExecutor.scope)
     }
 
-    suspend fun get(id: String): Result<CanvasSavedWork?> = backgroundExecutor.execute {
-        Result.success(
-            dao.getById(id)?.let { row ->
-                val work = row.toModel()
-                val document = CanvasDocumentCodec.decode(work.documentJson)
-                require(document.revision == row.documentRevision && document.elements.size == row.elementCount && document.assetIds == work.assetIds.toSet()) { "The saved canvas metadata is inconsistent." }
-                if (work.replayJson.isNotEmpty()) require(CanvasReplayCodec.decode(work.replayJson).let { it.frame(it.frameCount - 1) } == document) { "The saved replay does not match the canvas." }
-                work
-            },
-        )
-    }
-
-    suspend fun save(work: CanvasSavedWork): Result<Unit> = backgroundExecutor.execute {
-        edits.withLock {
-            val document = CanvasDocumentCodec.decode(work.documentJson)
-            if (work.replayJson.isNotEmpty()) require(CanvasReplayCodec.decode(work.replayJson).let { it.frame(it.frameCount - 1) } == document) { "The saved replay does not match the canvas." }
-            val previous = dao.getById(work.id)
-            if (previous != null && previous.documentRevision > document.revision) return@withLock Result.success(Unit)
-            require(previous == null || previous.ownerId == work.ownerId) { "A saved canvas cannot change its owner." }
-            require(previous?.kind != CanvasSavedWorkKind.HUDDLE.name || work.kind == CanvasSavedWorkKind.HUDDLE) { "Make a private copy to edit a saved huddle." }
-            val now = nowEpochMillis().also { require(it >= 0) }
-            val started = previous?.startedAtEpochMillis ?: work.startedAtEpochMillis
-            val canonical = work.copy(
-                documentJson = CanvasDocumentCodec.encode(document),
-                assetIds = document.assetIds.sorted(),
-                startedAtEpochMillis = started,
-                updatedAtEpochMillis = maxOf(now, started, work.updatedAtEpochMillis, previous?.updatedAtEpochMillis ?: 0),
+    suspend fun get(id: String): Result<CanvasSavedWork?> =
+        backgroundExecutor.execute {
+            Result.success(
+                dao.getById(id)?.let { row ->
+                    val work = row.toModel()
+                    val document = CanvasDocumentCodec.decode(work.documentJson)
+                    require(
+                        document.revision == row.documentRevision && document.elements.size == row.elementCount &&
+                            document.assetIds == work.assetIds.toSet(),
+                    ) { "The saved canvas metadata is inconsistent." }
+                    if (work.replayJson.isNotEmpty()) {
+                        require(
+                            CanvasReplayCodec.decode(work.replayJson).let {
+                                it.frame(it.frameCount - 1)
+                            } == document,
+                        ) { "The saved replay does not match the canvas." }
+                    }
+                    work
+                },
             )
-            dao.upsert(canonical.toEntity(document.revision, document.elements.size))
-            Result.success(Unit)
         }
-    }
 
-    suspend fun fork(id: String, newId: String = uuid4().toString(), title: String? = null): Result<CanvasSavedWork> = backgroundExecutor.execute {
-        val original = get(id).getOrThrow() ?: error("This saved canvas no longer exists.")
-        val now = nowEpochMillis().also { require(it >= 0) }
-        val document = CanvasDocumentCodec.decode(original.documentJson).copy(id = newId)
-        val replay = original.replayJson.takeIf { it.isNotEmpty() }?.let(CanvasReplayCodec::decode)?.let { it.copy(base = it.base.copy(id = newId)) }
-        val copy = original.copy(
-            id = newId,
-            title = title ?: original.title,
-            kind = CanvasSavedWorkKind.DRAFT,
-            documentJson = CanvasDocumentCodec.encode(document),
-            startedAtEpochMillis = now,
-            updatedAtEpochMillis = now,
-            replayJson = replay?.let(CanvasReplayCodec::encode).orEmpty(),
-        )
-        edits.withLock {
-            require(dao.getById(newId) == null) { "Choose a new saved canvas identity." }
-            dao.upsert(copy.toEntity(document.revision, document.elements.size))
+    suspend fun save(work: CanvasSavedWork): Result<Unit> =
+        backgroundExecutor.execute {
+            edits.withLock {
+                val document = CanvasDocumentCodec.decode(work.documentJson)
+                if (work.replayJson.isNotEmpty()) {
+                    require(
+                        CanvasReplayCodec.decode(work.replayJson).let {
+                            it.frame(it.frameCount - 1)
+                        } == document,
+                    ) { "The saved replay does not match the canvas." }
+                }
+                val previous = dao.getById(work.id)
+                if (previous != null && previous.documentRevision > document.revision) return@withLock Result.success(Unit)
+                require(previous == null || previous.ownerId == work.ownerId) { "A saved canvas cannot change its owner." }
+                require(previous?.kind != CanvasSavedWorkKind.HUDDLE.name || work.kind == CanvasSavedWorkKind.HUDDLE) {
+                    "Make a private copy to edit a saved huddle."
+                }
+                val now = nowEpochMillis().also { require(it >= 0) }
+                val started = previous?.startedAtEpochMillis ?: work.startedAtEpochMillis
+                val canonical =
+                    work.copy(
+                        documentJson = CanvasDocumentCodec.encode(document),
+                        assetIds = document.assetIds.sorted(),
+                        startedAtEpochMillis = started,
+                        updatedAtEpochMillis = maxOf(now, started, work.updatedAtEpochMillis, previous?.updatedAtEpochMillis ?: 0),
+                    )
+                dao.upsert(canonical.toEntity(document.revision, document.elements.size))
+                Result.success(Unit)
+            }
         }
-        Result.success(copy)
-    }
+
+    suspend fun fork(
+        id: String,
+        newId: String = uuid4().toString(),
+        title: String? = null,
+    ): Result<CanvasSavedWork> =
+        backgroundExecutor.execute {
+            val original = get(id).getOrThrow() ?: error("This saved canvas no longer exists.")
+            val now = nowEpochMillis().also { require(it >= 0) }
+            val document = CanvasDocumentCodec.decode(original.documentJson).copy(id = newId)
+            val replay =
+                original.replayJson
+                    .takeIf { it.isNotEmpty() }
+                    ?.let(CanvasReplayCodec::decode)
+                    ?.let { it.copy(base = it.base.copy(id = newId)) }
+            val copy =
+                original.copy(
+                    id = newId,
+                    title = title ?: original.title,
+                    kind = CanvasSavedWorkKind.DRAFT,
+                    documentJson = CanvasDocumentCodec.encode(document),
+                    startedAtEpochMillis = now,
+                    updatedAtEpochMillis = now,
+                    replayJson = replay?.let(CanvasReplayCodec::encode).orEmpty(),
+                )
+            edits.withLock {
+                require(dao.getById(newId) == null) { "Choose a new saved canvas identity." }
+                dao.upsert(copy.toEntity(document.revision, document.elements.size))
+            }
+            Result.success(copy)
+        }
 
     /** Explicit deletion removes this checkpoint, never assets still potentially referenced elsewhere. */
-    suspend fun remove(id: String): Result<Unit> = backgroundExecutor.execute {
-        edits.withLock { dao.deleteById(id) }
-        Result.success(Unit)
-    }
+    suspend fun remove(id: String): Result<Unit> =
+        backgroundExecutor.execute {
+            edits.withLock { dao.deleteById(id) }
+            Result.success(Unit)
+        }
 }

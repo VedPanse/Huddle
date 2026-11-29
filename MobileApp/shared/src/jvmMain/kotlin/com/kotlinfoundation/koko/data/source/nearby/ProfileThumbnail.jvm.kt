@@ -14,12 +14,13 @@ import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
 import javax.imageio.stream.MemoryCacheImageOutputStream
 
-internal actual fun encodeProfileThumbnail(source: ByteArray): ByteArray {
-    val region = try {
-        readCenterRegion(source)
-    } catch (error: IOException) {
-        throw IllegalArgumentException("This photo could not be read. Choose another JPEG or PNG image.", error)
-    }
+internal actual suspend fun encodeProfileThumbnail(source: ByteArray): ByteArray {
+    val region =
+        try {
+            readCenterRegion(source)
+        } catch (error: IOException) {
+            throw IllegalArgumentException("This photo could not be read. Choose another JPEG or PNG image.", error)
+        }
     try {
         val thumbnail = renderThumbnail(region, profilePhotoOrientation(source))
         try {
@@ -44,11 +45,12 @@ private fun readCenterRegion(source: ByteArray): BufferedImage {
             val height = reader.getHeight(0)
             val side = minOf(width, height)
             require(side > 0) { "This photo has no readable pixels." }
-            val parameters = reader.defaultReadParam.apply {
-                sourceRegion = Rectangle((width - side) / 2, (height - side) / 2, side, side)
-                val sample = (side / THUMBNAIL_SIZE).coerceAtLeast(1)
-                setSourceSubsampling(sample, sample, 0, 0)
-            }
+            val parameters =
+                reader.defaultReadParam.apply {
+                    sourceRegion = Rectangle((width - side) / 2, (height - side) / 2, side, side)
+                    val sample = (side / THUMBNAIL_SIZE).coerceAtLeast(1)
+                    setSourceSubsampling(sample, sample, 0, 0)
+                }
             return reader.read(0, parameters)
         } finally {
             reader.dispose()
@@ -56,7 +58,10 @@ private fun readCenterRegion(source: ByteArray): BufferedImage {
     }
 }
 
-private fun renderThumbnail(region: BufferedImage, orientation: Int): BufferedImage {
+private fun renderThumbnail(
+    region: BufferedImage,
+    orientation: Int,
+): BufferedImage {
     val target = BufferedImage(THUMBNAIL_SIZE, THUMBNAIL_SIZE, BufferedImage.TYPE_INT_RGB)
     val graphics = target.createGraphics()
     try {
@@ -89,10 +94,11 @@ private fun encodeJpeg(thumbnail: BufferedImage): ByteArray {
             val output = ByteArrayOutputStream()
             MemoryCacheImageOutputStream(output).use { stream ->
                 writer.output = stream
-                val parameters = writer.defaultWriteParam.apply {
-                    compressionMode = ImageWriteParam.MODE_EXPLICIT
-                    compressionQuality = quality
-                }
+                val parameters =
+                    writer.defaultWriteParam.apply {
+                        compressionMode = ImageWriteParam.MODE_EXPLICIT
+                        compressionQuality = quality
+                    }
                 writer.write(null, IIOImage(thumbnail, null, null), parameters)
                 stream.flush()
             }

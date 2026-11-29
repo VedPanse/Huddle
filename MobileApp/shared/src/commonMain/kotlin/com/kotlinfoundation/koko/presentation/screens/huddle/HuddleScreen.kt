@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,10 +32,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -46,11 +42,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.kotlinfoundation.koko.designsystem.theme.AppTheme
-import com.kotlinfoundation.koko.domain.model.PeerProfile
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
-import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
-import com.kotlinfoundation.koko.domain.model.nearby.NearbyPerson
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.canvas_archive_back
 import com.kotlinfoundation.koko.generated.resources.canvas_edit_copy
@@ -72,7 +64,6 @@ import com.kotlinfoundation.koko.generated.resources.nearby_permission
 import com.kotlinfoundation.koko.generated.resources.nearby_retry
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleAction
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleInvitePanel
-import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePreviewData
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleTheme
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalCanvasScene
@@ -95,18 +86,23 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Lifecycle and runtime-permission adapter; the pure overload never starts a native radio. */
 @Composable
-fun HuddleScreen(viewModel: HuddleViewModel, modifier: Modifier = Modifier) {
+fun HuddleScreen(
+    viewModel: HuddleViewModel,
+    modifier: Modifier = Modifier,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val native = state.nearby != null
     var pendingAction by remember { mutableStateOf<HuddleUiEvent?>(null) }
-    val nearbyPermission = rememberNearbyPermissionState { granted ->
-        if (granted) pendingAction?.let(viewModel::onUiEvent)
-        pendingAction = null
-    }
-    val localPermission = rememberLocalNetworkPermissionState { granted ->
-        if (granted) pendingAction?.let(viewModel::onUiEvent)
-        pendingAction = null
-    }
+    val nearbyPermission =
+        rememberNearbyPermissionState { granted ->
+            if (granted) pendingAction?.let(viewModel::onUiEvent)
+            pendingAction = null
+        }
+    val localPermission =
+        rememberLocalNetworkPermissionState { granted ->
+            if (granted) pendingAction?.let(viewModel::onUiEvent)
+            pendingAction = null
+        }
     val permission = if (native) nearbyPermission else localPermission
     val foreground = rememberHuddleForeground()
     val profile = state.nearby?.profile
@@ -116,7 +112,10 @@ fun HuddleScreen(viewModel: HuddleViewModel, modifier: Modifier = Modifier) {
         if (native && state.nearby?.isLoadingProfile == false && profile == null) profileWasMissing = true
     }
     LaunchedEffect(profile?.id, foreground, state.isWorking, state.isEditingProfile, permission.isGranted) {
-        if (profileWasMissing && profile != null && foreground && !state.isWorking && !state.isEditingProfile && !requestedAfterProfileSave && state.nearby?.isSupported == true) {
+        if (
+            profileWasMissing && profile != null && foreground && !state.isWorking &&
+            !state.isEditingProfile && !requestedAfterProfileSave && state.nearby?.isSupported == true
+        ) {
             requestedAfterProfileSave = true
             if (!permission.isGranted) permission.request()
         }
@@ -139,7 +138,10 @@ fun HuddleScreen(viewModel: HuddleViewModel, modifier: Modifier = Modifier) {
     HuddleScreen(
         uiState = state,
         onUiEvent = { event ->
-            val connects = event == HuddleUiEvent.Join || event == HuddleUiEvent.Host || event == HuddleUiEvent.Reconnect || event is HuddleUiEvent.PeerSelected || event is HuddleUiEvent.PeerInvitationAccepted
+            val connects =
+                event == HuddleUiEvent.Join || event == HuddleUiEvent.Host || event == HuddleUiEvent.Reconnect ||
+                    event is HuddleUiEvent.PeerSelected ||
+                    event is HuddleUiEvent.PeerInvitationAccepted
             if (connects && !permission.isGranted) {
                 pendingAction = event
                 permission.request()
@@ -160,13 +162,14 @@ private fun rememberHuddleForeground(): Boolean {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> foreground = true
-                Lifecycle.Event.ON_STOP -> foreground = false
-                else -> Unit
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> foreground = true
+                    Lifecycle.Event.ON_STOP -> foreground = false
+                    else -> Unit
+                }
             }
-        }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
@@ -189,16 +192,23 @@ fun HuddleScreen(
     var showCreate by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val nearby = uiState.nearby
-    val showProfile = nearby != null && !nearby.isLoadingProfile && (uiState.isEditingProfile || (nearby.isSupported && nearby.profile == null))
+    val showProfile =
+        nearby != null && !nearby.isLoadingProfile && (uiState.isEditingProfile || (nearby.isSupported && nearby.profile == null))
     val invite: () -> Unit = {
         if (nearby != null) onUiEvent(HuddleUiEvent.OpenNearby) else showInvite = true
     }
     HuddleTheme {
-        val workspace = (uiState.stage == HuddleStage.CANVAS && (uiState.isPrivateCanvas || nearby != null)) || (uiState.stage == HuddleStage.HISTORY && uiState.selectedHistory == null)
+        val workspace =
+            (uiState.stage == HuddleStage.CANVAS && (uiState.isPrivateCanvas || nearby != null)) ||
+                (uiState.stage == HuddleStage.HISTORY && uiState.selectedHistory == null)
         BoxWithConstraints(
-            modifier.fillMaxSize().background(Color.Black)
+            modifier
+                .fillMaxSize()
+                .background(Color.Black)
                 .onPreviewKeyEvent { event ->
-                    if (!workspace && event.key == Key.Escape && event.type == KeyEventType.KeyUp && uiState.canGoBack && !uiState.isWorking) {
+                    if (!workspace && event.key == Key.Escape && event.type == KeyEventType.KeyUp && uiState.canGoBack &&
+                        !uiState.isWorking
+                    ) {
                         onUiEvent(HuddleUiEvent.Back)
                         true
                     } else {
@@ -209,59 +219,121 @@ fun HuddleScreen(
             val expanded = maxWidth >= 900.dp
             Box(Modifier.fillMaxSize().orbitalAtmosphere(uiState.stage)) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    if (!workspace) OrbitalHeader(uiState, onUiEvent, Modifier.fillMaxWidth().padding(horizontal = if (expanded) 40.dp else 16.dp, vertical = 12.dp))
-                    val needsPermission = needsNetworkPermission && if (nearby != null) {
-                        nearby.profile != null && nearby.isSupported
-                    } else {
-                        uiState.stage == HuddleStage.JOIN || uiState.hasRoom
+                    if (!workspace) {
+                        OrbitalHeader(
+                            uiState,
+                            onUiEvent,
+                            Modifier.fillMaxWidth().padding(horizontal = if (expanded) 40.dp else 16.dp, vertical = 12.dp),
+                        )
                     }
+                    val needsPermission =
+                        needsNetworkPermission &&
+                            if (nearby != null) {
+                                nearby.profile != null && nearby.isSupported
+                            } else {
+                                uiState.stage == HuddleStage.JOIN || uiState.hasRoom
+                            }
                     if (needsPermission) {
                         PermissionNotice(onRequestNetworkPermission, onOpenNetworkSettings, native = nearby != null)
                     }
                     val error = uiState.actionError ?: nearby?.error ?: uiState.room.error
-                    if (error != null && !showProfile && (workspace || uiState.isConnected || !uiState.hasRoom || uiState.stage == HuddleStage.NEARBY)) {
+                    if (error != null && !showProfile &&
+                        (workspace || uiState.isConnected || !uiState.hasRoom || uiState.stage == HuddleStage.NEARBY)
+                    ) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
                             Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             if (workspace && uiState.room.status == RoomConnectionStatus.DISCONNECTED && uiState.hasRoom) {
-                                TextButton(onClick = { onUiEvent(HuddleUiEvent.Reconnect) }, enabled = !uiState.isWorking, modifier = Modifier.huddlePointer(!uiState.isWorking)) { Text(stringResource(Res.string.huddle_reconnect)) }
+                                TextButton(onClick = {
+                                    onUiEvent(HuddleUiEvent.Reconnect)
+                                }, enabled = !uiState.isWorking, modifier = Modifier.huddlePointer(!uiState.isWorking)) {
+                                    Text(stringResource(Res.string.huddle_reconnect))
+                                }
                             }
                             if (nearby?.isSupported == true && uiState.stage == HuddleStage.NEARBY && !needsPermission) {
                                 Row {
-                                    TextButton(onClick = { onUiEvent(HuddleUiEvent.StartDiscovery) }, enabled = !uiState.isWorking, modifier = Modifier.huddlePointer(!uiState.isWorking)) { Text(stringResource(Res.string.nearby_retry)) }
-                                    TextButton(onClick = onOpenNetworkSettings, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.huddle_settings)) }
+                                    TextButton(
+                                        onClick = {
+                                            onUiEvent(HuddleUiEvent.StartDiscovery)
+                                        },
+                                        enabled = !uiState.isWorking,
+                                        modifier =
+                                            Modifier.huddlePointer(
+                                                !uiState.isWorking,
+                                            ),
+                                    ) { Text(stringResource(Res.string.nearby_retry)) }
+                                    TextButton(
+                                        onClick = onOpenNetworkSettings,
+                                        modifier = Modifier.huddlePointer(),
+                                    ) { Text(stringResource(Res.string.huddle_settings)) }
                                 }
                             }
                         }
                     }
                     val scene = Modifier.weight(1f).fillMaxWidth()
                     when (uiState.stage) {
-                        HuddleStage.ENTRY -> OrbitalEntryScene(uiState, onUiEvent, expanded, onCreate = { showCreate = true }, modifier = scene)
-
-                        HuddleStage.JOIN -> OrbitalJoinScene(uiState, onUiEvent, expanded, scene)
-
-                        HuddleStage.NEARBY -> OrbitalNearbyScene(uiState, onUiEvent, scene)
-
-                        HuddleStage.ROOM -> OrbitalRoomScene(uiState, onUiEvent, expanded, onInvite = invite, modifier = scene)
-
-                        HuddleStage.CANVAS -> if (workspace) {
-                            CanvasWorkspaceScreen(uiState = uiState.workspace, onUiEvent = { onUiEvent(HuddleUiEvent.Workspace(it)) }, modifier = scene)
-                        } else {
-                            OrbitalCanvasScene(uiState, onUiEvent, expanded, onClear = { confirmClear = true }, onInvite = invite, modifier = scene)
+                        HuddleStage.ENTRY -> {
+                            OrbitalEntryScene(uiState, onUiEvent, expanded, onCreate = { showCreate = true }, modifier = scene)
                         }
 
-                        HuddleStage.TOOLS -> OrbitalToolsScene(uiState, onUiEvent, scene)
+                        HuddleStage.JOIN -> {
+                            OrbitalJoinScene(uiState, onUiEvent, expanded, scene)
+                        }
 
-                        HuddleStage.HISTORY -> if (uiState.selectedHistory == null) {
-                            Column(scene) {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { onUiEvent(HuddleUiEvent.Back) }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.canvas_archive_back)) }
-                                    Spacer(Modifier.weight(1f))
-                                    TextButton(onClick = { onUiEvent(HuddleUiEvent.DuplicateSavedCanvas) }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.canvas_edit_copy)) }
-                                }
-                                CanvasWorkspaceScreen(uiState = uiState.workspace, onUiEvent = { onUiEvent(HuddleUiEvent.Workspace(it)) }, modifier = Modifier.weight(1f))
+                        HuddleStage.NEARBY -> {
+                            OrbitalNearbyScene(uiState, onUiEvent, scene)
+                        }
+
+                        HuddleStage.ROOM -> {
+                            OrbitalRoomScene(uiState, onUiEvent, expanded, onInvite = invite, modifier = scene)
+                        }
+
+                        HuddleStage.CANVAS -> {
+                            if (workspace) {
+                                CanvasWorkspaceScreen(
+                                    uiState = uiState.workspace,
+                                    onUiEvent = { onUiEvent(HuddleUiEvent.Workspace(it)) },
+                                    modifier = scene,
+                                )
+                            } else {
+                                OrbitalCanvasScene(
+                                    uiState,
+                                    onUiEvent,
+                                    expanded,
+                                    onClear = { confirmClear = true },
+                                    onInvite = invite,
+                                    modifier = scene,
+                                )
                             }
-                        } else {
-                            OrbitalHistoryScene(uiState, scene)
+                        }
+
+                        HuddleStage.TOOLS -> {
+                            OrbitalToolsScene(uiState, onUiEvent, scene)
+                        }
+
+                        HuddleStage.HISTORY -> {
+                            if (uiState.selectedHistory == null) {
+                                Column(scene) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        TextButton(onClick = {
+                                            onUiEvent(HuddleUiEvent.Back)
+                                        }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.canvas_archive_back)) }
+                                        Spacer(Modifier.weight(1f))
+                                        TextButton(onClick = {
+                                            onUiEvent(HuddleUiEvent.DuplicateSavedCanvas)
+                                        }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.canvas_edit_copy)) }
+                                    }
+                                    CanvasWorkspaceScreen(
+                                        uiState = uiState.workspace,
+                                        onUiEvent = { onUiEvent(HuddleUiEvent.Workspace(it)) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            } else {
+                                OrbitalHistoryScene(uiState, scene)
+                            }
                         }
                     }
                 }
@@ -276,7 +348,12 @@ fun HuddleScreen(
             AlertDialog(
                 onDismissRequest = { showInvite = false },
                 text = { HuddleInvitePanel(uiState.room.inviteLinks, onCopy = { clipboard.setText(AnnotatedString(it)) }) },
-                confirmButton = { TextButton(onClick = { showInvite = false }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.huddle_close)) } },
+                confirmButton = {
+                    TextButton(
+                        onClick = { showInvite = false },
+                        modifier = Modifier.huddlePointer(),
+                    ) { Text(stringResource(Res.string.huddle_close)) }
+                },
                 containerColor = HuddleStyle.colors.paper,
             )
         }
@@ -293,7 +370,11 @@ fun HuddleScreen(
                             enabled = !uiState.isWorking,
                             onValue = { onUiEvent(HuddleUiEvent.NameChanged(it)) },
                         )
-                        Text(stringResource(Res.string.huddle_prototype_hint), color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            stringResource(Res.string.huddle_prototype_hint),
+                            color = HuddleStyle.colors.muted,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
                     }
                 },
                 confirmButton = {
@@ -302,7 +383,12 @@ fun HuddleScreen(
                         onUiEvent(HuddleUiEvent.Host)
                     })
                 },
-                dismissButton = { TextButton(onClick = { showCreate = false }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.huddle_cancel)) } },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showCreate = false },
+                        modifier = Modifier.huddlePointer(),
+                    ) { Text(stringResource(Res.string.huddle_cancel)) }
+                },
                 containerColor = HuddleStyle.colors.paper,
             )
         }
@@ -317,7 +403,12 @@ fun HuddleScreen(
                         onUiEvent(HuddleUiEvent.ClearBoard)
                     }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.huddle_clear)) }
                 },
-                dismissButton = { TextButton(onClick = { confirmClear = false }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.huddle_cancel)) } },
+                dismissButton = {
+                    TextButton(
+                        onClick = { confirmClear = false },
+                        modifier = Modifier.huddlePointer(),
+                    ) { Text(stringResource(Res.string.huddle_cancel)) }
+                },
                 containerColor = HuddleStyle.colors.paper,
             )
         }
@@ -325,116 +416,21 @@ fun HuddleScreen(
 }
 
 @Composable
-private fun PermissionNotice(onRequest: () -> Unit, onSettings: () -> Unit, native: Boolean) {
+private fun PermissionNotice(
+    onRequest: () -> Unit,
+    onSettings: () -> Unit,
+    native: Boolean,
+) {
     Column(Modifier.fillMaxWidth().widthIn(max = 600.dp).padding(horizontal = 24.dp, vertical = 8.dp)) {
-        Text(stringResource(if (native) Res.string.nearby_permission else Res.string.huddle_permission), style = MaterialTheme.typography.bodySmall)
+        Text(
+            stringResource(if (native) Res.string.nearby_permission else Res.string.huddle_permission),
+            style = MaterialTheme.typography.bodySmall,
+        )
         Row {
-            TextButton(onClick = onRequest, modifier = Modifier.huddlePointer()) { Text(stringResource(if (native) Res.string.nearby_allow else Res.string.huddle_allow)) }
+            TextButton(onClick = onRequest, modifier = Modifier.huddlePointer()) {
+                Text(stringResource(if (native) Res.string.nearby_allow else Res.string.huddle_allow))
+            }
             TextButton(onClick = onSettings, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.huddle_settings)) }
         }
     }
 }
-
-@Preview(device = "spec:width=390dp,height=844dp,dpi=420")
-@Composable
-private fun HuddleWelcomePreview() {
-    AppTheme { HuddleScreen(HuddleUiState(canHost = false), {}) }
-}
-
-@Preview(device = "spec:width=1280dp,height=900dp,dpi=160")
-@Composable
-private fun HuddleWelcomeDesktopPreview() {
-    AppTheme { HuddleScreen(HuddleUiState(canHost = true), {}) }
-}
-
-@Preview(device = "spec:width=390dp,height=844dp,dpi=420")
-@Composable
-private fun HuddleJoinPreview() {
-    AppTheme { HuddleScreen(HuddleUiState(stage = HuddleStage.JOIN), {}) }
-}
-
-@Preview(device = "spec:width=390dp,height=600dp,dpi=420", fontScale = 1.3f)
-@Composable
-private fun HuddleJoinLargeTextPreview() {
-    val density = LocalDensity.current
-    // The local recorder applies device dimensions; make this font scale explicit as well.
-    CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
-        AppTheme { HuddleScreen(HuddleUiState(stage = HuddleStage.JOIN), {}) }
-    }
-}
-
-@Preview(device = "spec:width=900dp,height=650dp,dpi=160")
-@Composable
-private fun HuddleCompactDesktopPreview() {
-    AppTheme { HuddleScreen(HuddleUiState(canHost = true), {}) }
-}
-
-@Preview(device = "spec:width=390dp,height=844dp,dpi=420")
-@Composable
-private fun HuddleConnectedPreview() {
-    AppTheme { HuddleScreen(HuddlePreviewData.connected().copy(stage = HuddleStage.ROOM), {}) }
-}
-
-@Preview(device = "spec:width=390dp,height=844dp,dpi=420")
-@Composable
-private fun HuddleCanvasDarkPreview() {
-    AppTheme { HuddleScreen(HuddlePreviewData.connected().copy(stage = HuddleStage.CANVAS), {}) }
-}
-
-@Preview(device = "spec:width=1280dp,height=900dp,dpi=160")
-@Composable
-private fun HuddleCanvasDesktopPreview() {
-    AppTheme { HuddleScreen(HuddlePreviewData.connected(isHost = true).copy(stage = HuddleStage.CANVAS), {}) }
-}
-
-@Preview(device = "spec:width=390dp,height=844dp,dpi=420")
-@Composable
-private fun HuddleToolsPreview() {
-    AppTheme { HuddleScreen(HuddlePreviewData.connected().copy(stage = HuddleStage.TOOLS), {}) }
-}
-
-@Preview(device = "spec:width=390dp,height=844dp,dpi=420")
-@Composable
-private fun HuddleDisconnectedPreview() {
-    AppTheme { HuddleScreen(HuddlePreviewData.disconnected().copy(stage = HuddleStage.CANVAS), {}) }
-}
-
-@Preview(device = "spec:width=390dp,height=844dp,dpi=420")
-@Composable
-private fun HuddleNearbyEmptyPreview() {
-    AppTheme { HuddleScreen(nearbyPreviewState(), {}) }
-}
-
-@Preview(device = "spec:width=390dp,height=844dp,dpi=420")
-@Composable
-private fun HuddleNearbyPeoplePreview() {
-    AppTheme { HuddleScreen(nearbyPreviewState(people = true), {}) }
-}
-
-@Preview(device = "spec:width=1280dp,height=900dp,dpi=160")
-@Composable
-private fun HuddleNearbyDesktopPreview() {
-    AppTheme { HuddleScreen(nearbyPreviewState(people = true), {}) }
-}
-
-@Preview(device = "spec:width=390dp,height=844dp,dpi=420")
-@Composable
-private fun HuddleProfilePreview() {
-    AppTheme { HuddleScreen(nearbyPreviewState().copy(isEditingProfile = true, displayName = "Ved"), {}) }
-}
-
-/** Named fixtures exist only in design previews and never populate the production discovery list. */
-private fun nearbyPreviewState(people: Boolean = false): HuddleUiState = HuddleUiState(
-    stage = HuddleStage.NEARBY,
-    nearby = NearbyPeopleState(
-        profile = PeerProfile("preview-ved", "Ved"),
-        isLoadingProfile = false,
-        people = if (people) {
-            listOf("Alex", "Mia", "Sam").mapIndexed { index, name ->
-                NearbyPerson("preview-endpoint-$index", PeerProfile("preview-person-$index", name))
-            }
-        } else {
-            emptyList()
-        },
-    ),
-)

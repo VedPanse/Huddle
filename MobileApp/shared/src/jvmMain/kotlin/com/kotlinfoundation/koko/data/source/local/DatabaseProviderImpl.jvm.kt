@@ -12,8 +12,9 @@ class DatabaseProviderImpl : DatabaseProvider {
         // the shared temp dir; refactor_package.sh renames the app id here too.
         val dbDir = File(System.getProperty("java.io.tmpdir"), "com.kotlinfoundation.koko").apply { mkdirs() }
         val dbFilePath = File(dbDir, Constants.LOCAL_DB_STORAGE_NAME)
-        return Room.databaseBuilder<AppDatabase>(
-            name = dbFilePath.absolutePath,
-        ).setDriver(BundledSQLiteDriver())
+        return Room
+            .databaseBuilder<AppDatabase>(
+                name = dbFilePath.absolutePath,
+            ).setDriver(BundledSQLiteDriver())
     }
 }

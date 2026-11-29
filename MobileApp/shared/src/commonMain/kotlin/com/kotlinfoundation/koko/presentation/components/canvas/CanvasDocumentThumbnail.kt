@@ -22,20 +22,41 @@ import kotlin.math.min
 
 /** Small, input-free document renderer for real archives and completed game drawings. */
 @Composable
-fun CanvasDocumentThumbnail(document: CanvasDocument, modifier: Modifier = Modifier, assets: Map<String, ByteArray> = emptyMap()) {
+fun CanvasDocumentThumbnail(
+    document: CanvasDocument,
+    modifier: Modifier = Modifier,
+    assets: Map<String, ByteArray> = emptyMap(),
+) {
     val measurer = rememberTextMeasurer()
     val bounds = remember(document) { unionBounds(document.elements.map { it.bounds }) ?: CanvasBounds(0.0, 0.0, 1024.0, 768.0) }
-    val images = remember(document.assetIds, assets) { document.elements.mapNotNull { (it.content as? CanvasContent.Photo)?.assetId }.distinct().mapNotNull { id -> assets[id]?.let { bytes -> runCatching { id to bytes.decodeToImageBitmap() }.getOrNull() } }.toMap() }
+    val images =
+        remember(document.assetIds, assets) {
+            document.elements
+                .mapNotNull { (it.content as? CanvasContent.Photo)?.assetId }
+                .distinct()
+                .mapNotNull { id -> assets[id]?.let { bytes -> runCatching { id to bytes.decodeToImageBitmap() }.getOrNull() } }
+                .toMap()
+        }
     Canvas(modifier.clipToBounds()) {
-        drawRect(Color(0xFF050708))
+        drawRect(CanvasWorkspaceBackground)
         val padding = 14.dp.toPx()
-        val factor = min((size.width - padding * 2).coerceAtLeast(1f) / bounds.width.toFloat(), (size.height - padding * 2).coerceAtLeast(1f) / bounds.height.toFloat())
+        val factor =
+            min(
+                (size.width - padding * 2).coerceAtLeast(1f) / bounds.width.toFloat(),
+                (size.height - padding * 2).coerceAtLeast(1f) / bounds.height.toFloat(),
+            )
         translate((size.width - bounds.width.toFloat() * factor) / 2, (size.height - bounds.height.toFloat() * factor) / 2) {
             scale(factor, pivot = Offset.Zero) {
                 translate(-bounds.x.toFloat(), -bounds.y.toFloat()) {
                     document.elements.sortedBy { it.zIndex }.forEach { element ->
                         translate(element.bounds.x.toFloat(), element.bounds.y.toFloat()) {
-                            rotate(element.rotationDegrees.toFloat(), Offset(element.bounds.width.toFloat() / 2, element.bounds.height.toFloat() / 2)) { drawExportObject(element, images, measurer) }
+                            rotate(
+                                element.rotationDegrees.toFloat(),
+                                Offset(
+                                    element.bounds.width.toFloat() / 2,
+                                    element.bounds.height.toFloat() / 2,
+                                ),
+                            ) { drawExportObject(element, images, measurer) }
                         }
                     }
                 }

@@ -40,10 +40,11 @@ fun OrbitalOrb(
     val inspecting = LocalInspectionMode.current
     BoxWithConstraints(modifier.size(224.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
         val diameter = minOf(maxWidth, maxHeight)
-        val phase = rememberOrbitalPhase(
-            animated = animated && (diameter >= 64.dp || animateSmall) && !inspecting,
-            phaseOverride = phaseOverride ?: if (inspecting) ORBITAL_STILL_PHASE else null,
-        )
+        val phase =
+            rememberOrbitalPhase(
+                animated = animated && (diameter >= 64.dp || animateSmall) && !inspecting,
+                phaseOverride = phaseOverride ?: if (inspecting) ORBITAL_STILL_PHASE else null,
+            )
         // Match the source's 78% sphere to Figma's 280px image within its 224px crop.
         Image(
             bitmap = image,

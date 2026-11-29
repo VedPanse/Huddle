@@ -30,65 +30,82 @@ import kotlin.test.assertNull
 /** Real Room/SQLite durability; document rows and media BLOBs remain separate after reopening. */
 class CanvasStorageDatabaseTest {
     @Test
-    fun `saved documents and lazy asset bytes survive reopening and explicit work deletion`() = runTest {
-        val directory = Files.createTempDirectory("huddle-canvas-storage")
-        val path = directory.resolve("canvas.db")
-        val bytes = "A deliberately shared file".encodeToByteArray()
-        val asset = CanvasAsset("asset-file", "shared.txt", "text/plain", 0, 0, canvasSha256(bytes), bytes.toList(), CanvasAssetKind.FILE)
-        val document = CanvasDocument(
-            "document",
-            revision = 1,
-            elements = listOf(
-                CanvasElement(
-                    "file-card",
-                    "owner",
-                    CanvasBounds(0.0, 0.0, 320.0, 160.0),
-                    CanvasContent.FileCard(asset.id, asset.name, asset.mimeType, bytes.size.toLong()),
-                ),
-            ),
-        )
-        val executor = BackgroundExecutor(Dispatchers.Default, reportError = {})
-        try {
-            val database = open(path)
+    fun `saved documents and lazy asset bytes survive reopening and explicit work deletion`() =
+        runTest {
+            val directory = Files.createTempDirectory("huddle-canvas-storage")
+            val path = directory.resolve("canvas.db")
+            val bytes = "A deliberately shared file".encodeToByteArray()
+            val asset =
+                CanvasAsset("asset-file", "shared.txt", "text/plain", 0, 0, canvasSha256(bytes), bytes.toList(), CanvasAssetKind.FILE)
+            val document =
+                CanvasDocument(
+                    "document",
+                    revision = 1,
+                    elements =
+                        listOf(
+                            CanvasElement(
+                                "file-card",
+                                "owner",
+                                CanvasBounds(0.0, 0.0, 320.0, 160.0),
+                                CanvasContent.FileCard(asset.id, asset.name, asset.mimeType, bytes.size.toLong()),
+                            ),
+                        ),
+                )
+            val executor = BackgroundExecutor(Dispatchers.Default, reportError = {})
             try {
-                CanvasAssetRepository(database.canvasAssetDao(), executor).storeReceived(asset).getOrThrow()
-                CanvasStorageRepository(database.canvasSavedWorkDao(), executor) { 1_000 }.save(
-                    CanvasSavedWork(
-                        "saved",
-                        "Our document",
-                        CanvasSavedWorkKind.DRAFT,
-                        "owner",
-                        listOf(Participant("owner", "Ved")),
-                        CanvasDocumentCodec.encode(document),
-                        100,
-                        100,
-                    ),
-                ).getOrThrow()
+                val database = open(path)
+                try {
+                    CanvasAssetRepository(database.canvasAssetDao(), executor).storeReceived(asset).getOrThrow()
+                    CanvasStorageRepository(database.canvasSavedWorkDao(), executor) { 1_000 }
+                        .save(
+                            CanvasSavedWork(
+                                "saved",
+                                "Our document",
+                                CanvasSavedWorkKind.DRAFT,
+                                "owner",
+                                listOf(Participant("owner", "Ved")),
+                                CanvasDocumentCodec.encode(document),
+                                100,
+                                100,
+                            ),
+                        ).getOrThrow()
+                } finally {
+                    database.close()
+                }
+                val reopened = open(path)
+                try {
+                    val works = CanvasStorageRepository(reopened.canvasSavedWorkDao(), executor) { 2_000 }
+                    val assets = CanvasAssetRepository(reopened.canvasAssetDao(), executor)
+                    val saved = assertNotNull(works.get("saved").getOrThrow())
+                    assertEquals(document, CanvasDocumentCodec.decode(saved.documentJson))
+                    assertEquals(listOf(asset.id), saved.assetIds)
+                    assertEquals(
+                        1,
+                        works
+                            .observeSaved()
+                            .first()
+                            .single()
+                            .elementCount,
+                    )
+                    assertEquals(asset, assets.get(asset.id).getOrThrow())
+                    works.remove("saved").getOrThrow()
+                    assertNull(works.get("saved").getOrThrow())
+                    assertNotNull(
+                        assets.get(asset.id).getOrThrow(),
+                        "Removing one work must not delete an asset another work may reference.",
+                    )
+                } finally {
+                    reopened.close()
+                }
             } finally {
-                database.close()
+                directory.toFile().deleteRecursively()
             }
-            val reopened = open(path)
-            try {
-                val works = CanvasStorageRepository(reopened.canvasSavedWorkDao(), executor) { 2_000 }
-                val assets = CanvasAssetRepository(reopened.canvasAssetDao(), executor)
-                val saved = assertNotNull(works.get("saved").getOrThrow())
-                assertEquals(document, CanvasDocumentCodec.decode(saved.documentJson))
-                assertEquals(listOf(asset.id), saved.assetIds)
-                assertEquals(1, works.observeSaved().first().single().elementCount)
-                assertEquals(asset, assets.get(asset.id).getOrThrow())
-                works.remove("saved").getOrThrow()
-                assertNull(works.get("saved").getOrThrow())
-                assertNotNull(assets.get(asset.id).getOrThrow(), "Removing one work must not delete an asset another work may reference.")
-            } finally {
-                reopened.close()
-            }
-        } finally {
-            directory.toFile().deleteRecursively()
         }
-    }
 
-    private fun open(path: Path): AppDatabase = Room.databaseBuilder<AppDatabase>(name = path.toString())
-        .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.Default)
-        .build()
+    private fun open(path: Path): AppDatabase =
+        Room
+            .databaseBuilder<AppDatabase>(name = path.toString())
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.Default)
+            .build()
 }

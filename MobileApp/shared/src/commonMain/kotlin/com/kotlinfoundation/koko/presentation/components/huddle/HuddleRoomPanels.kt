@@ -56,20 +56,43 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Invitations are individually selectable and copyable, with immediate clipboard feedback. */
 @Composable
-fun HuddleInvitePanel(links: List<String>, onCopy: (String) -> Unit, modifier: Modifier = Modifier) {
+fun HuddleInvitePanel(
+    links: List<String>,
+    onCopy: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var copied by remember(links) { mutableStateOf<String?>(null) }
     val colors = HuddleStyle.colors
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(Res.string.huddle_invite_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(Res.string.huddle_invite_description), color = colors.muted, style = MaterialTheme.typography.bodySmall)
         links.forEach { link ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors.background).border(1.dp, colors.line, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.background)
+                    .border(1.dp, colors.line, RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 SelectionContainer { Text(link, style = MaterialTheme.typography.bodySmall, color = colors.ink) }
                 TextButton(onClick = {
                     onCopy(link)
                     copied = link
                 }, modifier = Modifier.huddlePointer()) {
-                    Text(stringResource(if (copied == link) Res.string.orbital_copied else Res.string.huddle_copy), style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        stringResource(
+                            if (copied ==
+                                link
+                            ) {
+                                Res.string.orbital_copied
+                            } else {
+                                Res.string.huddle_copy
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
         }
@@ -79,7 +102,10 @@ fun HuddleInvitePanel(links: List<String>, onCopy: (String) -> Unit, modifier: M
 
 /** Actual admitted identities form the quiet desktop roster. */
 @Composable
-fun HuddleRoomMembers(state: HuddleUiState, modifier: Modifier = Modifier) {
+fun HuddleRoomMembers(
+    state: HuddleUiState,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text(stringResource(Res.string.huddle_room_members), style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.muted)
         state.room.participants.forEach { participant ->
@@ -93,17 +119,30 @@ fun HuddleRoomMembers(state: HuddleUiState, modifier: Modifier = Modifier) {
 
 /** Each pigment has a colour name, radio semantics, and a full 48 dp touch target. */
 @Composable
-internal fun OrbitalPigments(state: HuddleUiState, onEvent: (HuddleUiEvent) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun OrbitalPigments(
+    state: HuddleUiState,
+    onEvent: (HuddleUiEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         HuddleUiState.BRUSH_COLORS.forEachIndexed { index, argb ->
             val selected = argb == state.selectedColor
             val description = brushDescription(index)
             Box(
-                Modifier.size(48.dp).semantics { contentDescription = description }
-                    .selectable(selected, enabled = state.isConnected && !state.isWorking, role = Role.RadioButton) { onEvent(HuddleUiEvent.ColorSelected(argb)) }
-                    .huddlePointer(state.isConnected && !state.isWorking)
-                    .padding(6.dp).border(if (selected) 1.dp else 0.dp, if (selected) HuddleStyle.colors.green else Color.Transparent, CircleShape)
-                    .padding(8.dp).background(Color(argb), CircleShape),
+                Modifier
+                    .size(48.dp)
+                    .semantics { contentDescription = description }
+                    .selectable(selected, enabled = state.isConnected && !state.isWorking, role = Role.RadioButton) {
+                        onEvent(HuddleUiEvent.ColorSelected(argb))
+                    }.huddlePointer(state.isConnected && !state.isWorking)
+                    .padding(6.dp)
+                    .border(if (selected) 1.dp else 0.dp, if (selected) HuddleStyle.colors.green else Color.Transparent, CircleShape)
+                    .padding(8.dp)
+                    .background(Color(argb), CircleShape),
             )
         }
     }
@@ -118,19 +157,47 @@ fun HuddleBrushDock(
     modifier: Modifier = Modifier,
     onInvite: () -> Unit = {},
 ) {
-    Row(modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        OrbitalGlassButton(OrbitalIcon.Pen, stringResource(Res.string.orbital_tools), { onEvent(HuddleUiEvent.OpenTools) }, selected = true, enabled = state.isConnected && !state.isWorking, tint = Color(state.selectedColor))
+    Row(
+        modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OrbitalGlassButton(
+            OrbitalIcon.Pen,
+            stringResource(Res.string.orbital_tools),
+            { onEvent(HuddleUiEvent.OpenTools) },
+            selected = true,
+            enabled =
+                state.isConnected && !state.isWorking,
+            tint = Color(state.selectedColor),
+        )
         OrbitalGlassButton(OrbitalIcon.People, stringResource(Res.string.orbital_room), { onEvent(HuddleUiEvent.OpenRoom) })
         if (state.room.isHost) {
             OrbitalGlassButton(OrbitalIcon.Share, stringResource(Res.string.huddle_invite_action), onInvite)
-            OrbitalGlassButton(OrbitalIcon.Clear, stringResource(Res.string.huddle_clear), onClear, enabled = state.canDraw && state.room.board.strokes.isNotEmpty(), tint = HuddlePalette.coral)
+            OrbitalGlassButton(
+                OrbitalIcon.Clear,
+                stringResource(Res.string.huddle_clear),
+                onClear,
+                enabled =
+                    state.canDraw &&
+                        state.room.board.strokes
+                            .isNotEmpty(),
+                tint = HuddlePalette.coral,
+            )
         }
     }
 }
 
 @Composable
 internal fun brushName(index: Int): String {
-    val names = listOf(Res.string.orbital_brush_chalk, Res.string.orbital_brush_mint, Res.string.orbital_brush_cobalt, Res.string.orbital_brush_coral, Res.string.orbital_brush_honey)
+    val names =
+        listOf(
+            Res.string.orbital_brush_chalk,
+            Res.string.orbital_brush_mint,
+            Res.string.orbital_brush_cobalt,
+            Res.string.orbital_brush_coral,
+            Res.string.orbital_brush_honey,
+        )
     return stringResource(names[index.coerceIn(names.indices)])
 }
 

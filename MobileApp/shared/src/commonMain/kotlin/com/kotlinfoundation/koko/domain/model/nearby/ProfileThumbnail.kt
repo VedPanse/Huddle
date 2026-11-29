@@ -7,7 +7,9 @@ package com.kotlinfoundation.koko.domain.model.nearby
 internal fun requireSafeProfileThumbnail(bytes: List<Byte>) {
     if (bytes.isEmpty()) return
     require(bytes.size in 4..NearbyLimits.MAX_PHOTO_BYTES) { "The profile thumbnail must be at most 16 KiB." }
+
     fun byte(index: Int): Int = bytes[index].toInt() and 0xff
+
     fun word(index: Int): Int = byte(index) * 256 + byte(index + 1)
     require(word(0) == 0xffd8 && word(bytes.size - 2) == 0xffd9) { "The profile thumbnail must be a JPEG." }
     var offset = 2

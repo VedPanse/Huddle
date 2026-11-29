@@ -22,9 +22,10 @@ object NearbyProtocol {
         return text.removePrefix("HDL3:").also(::requireValidDrawingId)
     }
 
-    fun encode(message: NearbyMessage): ByteArray = DrawingProtocol.json.encodeToString<NearbyMessage>(message).encodeToByteArray().also {
-        require(it.size <= DrawingProtocol.MAX_FRAME_BYTES) { "The nearby message is too large." }
-    }
+    fun encode(message: NearbyMessage): ByteArray =
+        DrawingProtocol.json.encodeToString<NearbyMessage>(message).encodeToByteArray().also {
+            require(it.size <= DrawingProtocol.MAX_FRAME_BYTES) { "The nearby message is too large." }
+        }
 
     fun decode(bytes: ByteArray): NearbyMessage {
         require(bytes.size in 1..DrawingProtocol.MAX_FRAME_BYTES) { "Invalid nearby message size." }
@@ -36,13 +37,21 @@ object NearbyProtocol {
  * Binary framing permits existing 256 KiB drawing snapshots over <=24 KiB native payloads.
  * Each peer can reserve at most two incomplete transfers; old and duplicate chunks are bounded.
  */
-class NearbyFramer(private val nowMillis: () -> Long = monotonicClock()) {
+class NearbyFramer(
+    private val nowMillis: () -> Long = monotonicClock(),
+) {
     private val pending = mutableMapOf<String, MutableMap<String, Transfer>>()
     private val completed = mutableMapOf<String, MutableMap<String, Long>>()
 
     fun split(bytes: ByteArray): List<ByteArray> {
         require(bytes.size in 1..DrawingProtocol.MAX_FRAME_BYTES) { "Invalid nearby message size." }
-        val id = uuid4().toString().replace("-", "").chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val id =
+            uuid4()
+                .toString()
+                .replace("-", "")
+                .chunked(2)
+                .map { it.toInt(16).toByte() }
+                .toByteArray()
         val count = (bytes.size + CHUNK_BYTES - 1) / CHUNK_BYTES
         return List(count) { index ->
             val length = minOf(CHUNK_BYTES, bytes.size - index * CHUNK_BYTES)
@@ -57,7 +66,10 @@ class NearbyFramer(private val nowMillis: () -> Long = monotonicClock()) {
         }
     }
 
-    fun accept(endpointId: String, bytes: ByteArray): ByteArray? {
+    fun accept(
+        endpointId: String,
+        bytes: ByteArray,
+    ): ByteArray? {
         expire()
         require(endpointId in pending || endpointId in completed || (pending.keys + completed.keys).size < NearbyLimits.MAX_PEOPLE) {
             "Too many nearby transfer sources."
@@ -75,10 +87,11 @@ class NearbyFramer(private val nowMillis: () -> Long = monotonicClock()) {
         if (completed[endpointId]?.containsKey(id) == true) return null
         require(endpointId in pending || pending.size < NearbyLimits.MAX_PEOPLE) { "Too many nearby transfers." }
         val transfers = pending.getOrPut(endpointId) { mutableMapOf() }
-        val transfer = transfers.getOrPut(id) {
-            require(transfers.size < MAX_TRANSFERS_PER_PEER) { "Too many incomplete nearby transfers." }
-            Transfer(total, count, nowMillis())
-        }
+        val transfer =
+            transfers.getOrPut(id) {
+                require(transfers.size < MAX_TRANSFERS_PER_PEER) { "Too many incomplete nearby transfers." }
+                Transfer(total, count, nowMillis())
+            }
         require(transfer.total == total && transfer.parts.size == count) { "Conflicting nearby transfer header." }
         val part = bytes.copyOfRange(HEADER_BYTES, bytes.size)
         val previous = transfer.parts[index]
@@ -113,7 +126,11 @@ class NearbyFramer(private val nowMillis: () -> Long = monotonicClock()) {
         completed.entries.removeAll { it.value.isEmpty() }
     }
 
-    private class Transfer(val total: Int, count: Int, val started: Long) {
+    private class Transfer(
+        val total: Int,
+        count: Int,
+        val started: Long,
+    ) {
         val parts = arrayOfNulls<ByteArray>(count)
     }
 
@@ -127,11 +144,18 @@ class NearbyFramer(private val nowMillis: () -> Long = monotonicClock()) {
     }
 }
 
-private fun ByteArray.putInt(offset: Int, value: Int, width: Int) {
+private fun ByteArray.putInt(
+    offset: Int,
+    value: Int,
+    width: Int,
+) {
     repeat(width) { this[offset + it] = (value ushr ((width - it - 1) * 8)).toByte() }
 }
 
-private fun ByteArray.readInt(offset: Int, width: Int): Int {
+private fun ByteArray.readInt(
+    offset: Int,
+    width: Int,
+): Int {
     var result = 0
     repeat(width) { result = (result shl 8) or (this[offset + it].toInt() and 255) }
     return result

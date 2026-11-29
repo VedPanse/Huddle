@@ -11,9 +11,17 @@ import kotlin.math.sin
 
 /** Optical lighting colors supplement the original marble without replacing its texture. */
 @Immutable
-internal data class OrbitalMaterialPalette(val light: Color, val liquid: Color, val shade: Color, val hueDegrees: Float)
+internal data class OrbitalMaterialPalette(
+    val light: Color,
+    val liquid: Color,
+    val shade: Color,
+    val hueDegrees: Float,
+)
 
-internal fun orbitalMaterial(color: OrbColor, muted: Boolean): OrbitalMaterialPalette {
+internal fun orbitalMaterial(
+    color: OrbColor,
+    muted: Boolean,
+): OrbitalMaterialPalette {
     if (muted) return OrbitalMaterialPalette(Color(0xFFF0F4F3), Color(0xFF9BA9A4), Color(0xFF101514), 0f)
     return when (color) {
         OrbColor.EMERALD -> OrbitalMaterialPalette(Color(0xFFD3FFE9), Color(0xFF33D7A6), Color(0xFF072C25), 0f)
@@ -26,7 +34,10 @@ internal fun orbitalMaterial(color: OrbColor, muted: Boolean): OrbitalMaterialPa
 }
 
 /** Hue rotation preserves white specular light and the source image's luminance detail. */
-internal fun orbitalColorFilter(color: OrbColor, muted: Boolean): ColorFilter? {
+internal fun orbitalColorFilter(
+    color: OrbColor,
+    muted: Boolean,
+): ColorFilter? {
     if (muted) return ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
     if (color == OrbColor.EMERALD) return null
     val radians = orbitalMaterial(color, muted = false).hueDegrees * PI / 180
@@ -35,10 +46,26 @@ internal fun orbitalColorFilter(color: OrbColor, muted: Boolean): ColorFilter? {
     return ColorFilter.colorMatrix(
         ColorMatrix(
             floatArrayOf(
-                .213f + .787f * c - .213f * s, .715f - .715f * c - .715f * s, .072f - .072f * c + .928f * s, 0f, 0f,
-                .213f - .213f * c + .143f * s, .715f + .285f * c + .140f * s, .072f - .072f * c - .283f * s, 0f, 0f,
-                .213f - .213f * c - .787f * s, .715f - .715f * c + .715f * s, .072f + .928f * c + .072f * s, 0f, 0f,
-                0f, 0f, 0f, 1f, 0f,
+                .213f + .787f * c - .213f * s,
+                .715f - .715f * c - .715f * s,
+                .072f - .072f * c + .928f * s,
+                0f,
+                0f,
+                .213f - .213f * c + .143f * s,
+                .715f + .285f * c + .140f * s,
+                .072f - .072f * c - .283f * s,
+                0f,
+                0f,
+                .213f - .213f * c - .787f * s,
+                .715f - .715f * c + .715f * s,
+                .072f + .928f * c + .072f * s,
+                0f,
+                0f,
+                0f,
+                0f,
+                0f,
+                1f,
+                0f,
             ),
         ),
     )

@@ -26,36 +26,49 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class HuddleBackpressureTest {
     @Test
-    fun `a stalled peer cannot accumulate unlimited completed gestures or previews`() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val store = ViewModelStore()
-        try {
-            val viewModel = HuddleViewModel(StalledSession())
-            store.put("huddle", viewModel)
-            runCurrent()
-            viewModel.onUiEvent(HuddleUiEvent.OpenCanvas)
-            runCurrent()
-            repeat(200) {
-                viewModel.onUiEvent(HuddleUiEvent.StrokeStarted(DrawingPoint(0.2f, 0.3f)))
-                viewModel.onUiEvent(HuddleUiEvent.StrokeEnded)
+    fun `a stalled peer cannot accumulate unlimited completed gestures or previews`() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val store = ViewModelStore()
+            try {
+                val viewModel = HuddleViewModel(StalledSession())
+                store.put("huddle", viewModel)
                 runCurrent()
+                viewModel.onUiEvent(HuddleUiEvent.OpenCanvas)
+                runCurrent()
+                repeat(200) {
+                    viewModel.onUiEvent(HuddleUiEvent.StrokeStarted(DrawingPoint(0.2f, 0.3f)))
+                    viewModel.onUiEvent(HuddleUiEvent.StrokeEnded)
+                    runCurrent()
+                }
+                assertTrue(viewModel.uiState.value.pendingPreviews.size in 1..32)
+                assertNotNull(viewModel.uiState.value.actionError)
+                assertEquals(null, viewModel.uiState.value.draftStroke)
+            } finally {
+                store.clear()
+                Dispatchers.resetMain()
             }
-            assertTrue(viewModel.uiState.value.pendingPreviews.size in 1..32)
-            assertNotNull(viewModel.uiState.value.actionError)
-            assertEquals(null, viewModel.uiState.value.draftStroke)
-        } finally {
-            store.clear()
-            Dispatchers.resetMain()
         }
-    }
 
     private class StalledSession : DrawingSession {
-        override val state = MutableStateFlow(
-            DrawingRoomState(status = RoomConnectionStatus.CONNECTED, participants = listOf(Participant("self", "Self")), participantId = "self"),
-        )
-        override suspend fun sendStroke(stroke: DrawingStroke, boardGeneration: Long): Result<Unit> = awaitCancellation()
+        override val state =
+            MutableStateFlow(
+                DrawingRoomState(
+                    status = RoomConnectionStatus.CONNECTED,
+                    participants = listOf(Participant("self", "Self")),
+                    participantId = "self",
+                ),
+            )
+
+        override suspend fun sendStroke(
+            stroke: DrawingStroke,
+            boardGeneration: Long,
+        ): Result<Unit> = awaitCancellation()
+
         override suspend fun clearBoard(): Result<Unit> = Result.success(Unit)
+
         override suspend fun leave(): Result<Unit> = Result.success(Unit)
+
         override fun close() = Unit
     }
 }

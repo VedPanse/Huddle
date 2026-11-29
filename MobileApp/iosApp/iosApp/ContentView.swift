@@ -4,7 +4,7 @@ import Shared
 
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainKt.MainViewController()
+        MainKt.createHuddleViewController()
     }
     
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

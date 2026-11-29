@@ -29,7 +29,12 @@ import org.jetbrains.compose.resources.stringResource
 
 /** History pages load lightweight metadata; full documents and images are fetched only when opened. */
 @Composable
-internal fun CanvasSavedWorkCard(work: CanvasSavedWorkSummary, onOpen: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+internal fun CanvasSavedWorkCard(
+    work: CanvasSavedWorkSummary,
+    onOpen: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val description = stringResource(Res.string.canvas_saved_open, work.title)
     Surface(
         onClick = onOpen,
@@ -44,7 +49,20 @@ internal fun CanvasSavedWorkCard(work: CanvasSavedWorkSummary, onOpen: () -> Uni
                 repeat(work.participants.size.coerceAtMost(4)) { OrbitalOrb(Modifier.size(24.dp), animated = false) }
             }
             Text(work.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(if (work.kind == CanvasSavedWorkKind.DRAFT) Res.string.canvas_saved_draft else Res.string.canvas_saved_huddle, work.elementCount), style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.accent)
+            Text(
+                stringResource(
+                    if (work.kind ==
+                        CanvasSavedWorkKind.DRAFT
+                    ) {
+                        Res.string.canvas_saved_draft
+                    } else {
+                        Res.string.canvas_saved_huddle
+                    },
+                    work.elementCount,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = HuddleStyle.colors.accent,
+            )
             Text(work.updatedAtEpochMillis.asFormattedDate(), style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.muted)
         }
     }

@@ -31,9 +31,10 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
     val permission = remember { IosNearbyPermissionState { callback(it) } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, permission) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) permission.refreshAuthorization()
-        }
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) permission.refreshAuthorization()
+            }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
@@ -44,7 +45,9 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private class IosNearbyPermissionState(private val onResult: (Boolean) -> Unit) : AppPermissionState {
+private class IosNearbyPermissionState(
+    private val onResult: (Boolean) -> Unit,
+) : AppPermissionState {
     private var authorization by mutableStateOf(CBManager.authorization)
     private var manager: CBCentralManager? = null
     private var authorizationDelegate: BluetoothAuthorizationDelegate? = null
@@ -69,11 +72,12 @@ private class IosNearbyPermissionState(private val onResult: (Boolean) -> Unit) 
             val delegate = BluetoothAuthorizationDelegate(::refreshAuthorization)
             authorizationDelegate = delegate
             // Allocating the manager requests Bluetooth consent; no scan or advertisement is started.
-            manager = CBCentralManager(
-                delegate = delegate,
-                queue = null,
-                options = mapOf(CBCentralManagerOptionShowPowerAlertKey to false),
-            )
+            manager =
+                CBCentralManager(
+                    delegate = delegate,
+                    queue = null,
+                    options = mapOf(CBCentralManagerOptionShowPowerAlertKey to false),
+                )
         }
     }
 
@@ -100,8 +104,9 @@ private class IosNearbyPermissionState(private val onResult: (Boolean) -> Unit) 
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private class BluetoothAuthorizationDelegate(var onUpdate: (() -> Unit)?) :
-    NSObject(),
+private class BluetoothAuthorizationDelegate(
+    var onUpdate: (() -> Unit)?,
+) : NSObject(),
     CBCentralManagerDelegateProtocol {
     override fun centralManagerDidUpdateState(central: CBCentralManager) {
         onUpdate?.invoke()

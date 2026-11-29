@@ -9,6 +9,13 @@ trim_trailing_whitespace = true
 insert_final_newline = true
 max_line_length = 140
 
-ktlint_standard_function-naming = disabled
-ktlint_standard_value-parameter-comment = disabled
-ktlint_standard_max-line-length = disabled
+ktlint_code_style = ktlint_official
+ktlint_standard_function-naming = enabled
+ktlint_standard_property-naming = enabled
+ktlint_standard_no-wildcard-imports = enabled
+ktlint_standard_value-parameter-comment = enabled
+ktlint_standard_max-line-length = enabled
+# Unit-returning Compose UI functions follow the official Kotlin PascalCase convention.
+ktlint_function_naming_ignore_when_annotated_with = Composable
+# Keep imports explicit, including generated Compose resource accessors.
+ij_kotlin_packages_to_use_import_on_demand = unset

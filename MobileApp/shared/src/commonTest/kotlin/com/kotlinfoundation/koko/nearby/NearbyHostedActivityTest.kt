@@ -21,7 +21,12 @@ class NearbyHostedActivityTest {
         host.admit("channel-a", PeerProfile("guest-a", "Alex"))
         host.admit("channel-b", PeerProfile("guest-b", "Sam"))
         host.update("channel-a", request)
-        assertEquals("guest-a", host.board.strokes.single().authorId)
+        assertEquals(
+            "guest-a",
+            host.board.strokes
+                .single()
+                .authorId,
+        )
         assertFailsWith<IllegalArgumentException> { host.update("channel-b", request) }
     }
 
@@ -31,7 +36,12 @@ class NearbyHostedActivityTest {
         host.admit("a", PeerProfile("alex", "Alex"))
         host.update("a", ActivityStrokeRequest(host.id, 0, stroke("first", "ignored").asRequest()))
         host.clear()
-        assertFailsWith<IllegalArgumentException> { host.update("a", ActivityStrokeRequest(host.id, 0, stroke("late", "ignored").asRequest())) }
+        assertFailsWith<IllegalArgumentException> {
+            host.update(
+                "a",
+                ActivityStrokeRequest(host.id, 0, stroke("late", "ignored").asRequest()),
+            )
+        }
         host.update("a", ActivityStrokeRequest(host.id, 1, stroke("fresh", "ignored").asRequest()))
         host.admit("b", PeerProfile("sam", "Sam"))
         val snapshot = host.snapshot("b").message as RoomSnapshotResponse
@@ -63,5 +73,8 @@ class NearbyHostedActivityTest {
         assertFailsWith<IllegalArgumentException> { host.admit("overflow", PeerProfile("overflow", "Overflow")) }
     }
 
-    private fun stroke(id: String, author: String) = DrawingStroke(id, author, 0xffa9f4c5, 0.006f, listOf(DrawingPoint(0.5f, 0.5f)))
+    private fun stroke(
+        id: String,
+        author: String,
+    ) = DrawingStroke(id, author, 0xffa9f4c5, 0.006f, listOf(DrawingPoint(0.5f, 0.5f)))
 }

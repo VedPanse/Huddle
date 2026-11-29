@@ -34,10 +34,21 @@ class CanvasHostTest {
         val host = CanvasHost("host", participants = setOf("host", "guest"))
         host.apply(operation("add", CanvasCommand.Add(element("note"))), "host", 0)
         val original = host.document.elements.single()
-        val edit = operation("edit", CanvasCommand.Update(original.id, original.version, original.copy(content = CanvasContent.Note("Guest edit"))))
+        val edit =
+            operation(
+                "edit",
+                CanvasCommand.Update(original.id, original.version, original.copy(content = CanvasContent.Note("Guest edit"))),
+            )
         assertFailsWith<IllegalArgumentException> { host.apply(edit, "guest", 4_999) }
         host.apply(edit, "guest", 5_000)
-        assertEquals("Guest edit", (host.document.elements.single().content as CanvasContent.Note).text)
+        assertEquals(
+            "Guest edit",
+            (
+                host.document.elements
+                    .single()
+                    .content as CanvasContent.Note
+            ).text,
+        )
         assertFailsWith<IllegalArgumentException> { host.apply(edit.copy(id = "stale"), "guest", 5_001) }
         assertEquals(2L, host.document.revision)
         assertEquals("guest", host.leases(5_001).single().actorId)
@@ -53,18 +64,41 @@ class CanvasHostTest {
         val before = host.document
         val transform = CanvasTransform(translationX = 25.0, translationY = -10.0, scale = 2.0)
         assertFailsWith<IllegalArgumentException> {
-            host.apply(operation("invalid-group", CanvasCommand.Transform(listOf(CanvasVersion("a", 1), CanvasVersion("b", 9)), transform)), "host", 0)
+            host.apply(
+                operation("invalid-group", CanvasCommand.Transform(listOf(CanvasVersion("a", 1), CanvasVersion("b", 9)), transform)),
+                "host",
+                0,
+            )
         }
         assertEquals(before, host.document)
-        host.apply(operation("move-group", CanvasCommand.Transform(listOf(CanvasVersion("a", 1), CanvasVersion("b", 1)), transform)), "host", 0)
-        assertEquals(160.0, host.document.elements.first { it.id == "a" }.bounds.width)
+        host.apply(
+            operation("move-group", CanvasCommand.Transform(listOf(CanvasVersion("a", 1), CanvasVersion("b", 1)), transform)),
+            "host",
+            0,
+        )
+        assertEquals(
+            160.0,
+            host.document.elements
+                .first { it.id == "a" }
+                .bounds.width,
+        )
         assertTrue(host.canUndo("host"))
         host.apply(operation("undo", CanvasCommand.Undo), "host", 0)
         assertEquals(before.elements.associate { it.id to it.bounds }, host.document.elements.associate { it.id to it.bounds })
         assertTrue(host.canRedo("host"))
         host.apply(operation("redo", CanvasCommand.Redo), "host", 0)
-        assertEquals(160.0, host.document.elements.first { it.id == "a" }.bounds.width)
-        assertEquals(4L, host.document.elements.first { it.id == "a" }.version)
+        assertEquals(
+            160.0,
+            host.document.elements
+                .first { it.id == "a" }
+                .bounds.width,
+        )
+        assertEquals(
+            4L,
+            host.document.elements
+                .first { it.id == "a" }
+                .version,
+        )
     }
 
     @Test
@@ -72,10 +106,21 @@ class CanvasHostTest {
         val host = CanvasHost("host", participants = setOf("host", "guest"))
         host.apply(operation("add", CanvasCommand.Add(element("a"))), "host", 0)
         val original = host.document.elements.single()
-        host.apply(operation("guest-edit", CanvasCommand.Update("a", 1, original.copy(content = CanvasContent.Note("Keep this")))), "guest", 5_000)
+        host.apply(
+            operation("guest-edit", CanvasCommand.Update("a", 1, original.copy(content = CanvasContent.Note("Keep this")))),
+            "guest",
+            5_000,
+        )
         assertFalse(host.canUndo("host"))
         assertFailsWith<IllegalArgumentException> { host.apply(operation("unsafe-undo", CanvasCommand.Undo), "host", 10_000) }
-        assertEquals("Keep this", (host.document.elements.single().content as CanvasContent.Note).text)
+        assertEquals(
+            "Keep this",
+            (
+                host.document.elements
+                    .single()
+                    .content as CanvasContent.Note
+            ).text,
+        )
     }
 
     @Test
@@ -95,21 +140,76 @@ class CanvasHostTest {
     @Test
     fun `widget buttons derive votes and time from their actor and host clock`() {
         val host = CanvasHost("host", participants = setOf("host", "guest"), rollDie = { 6 })
-        host.apply(operation("add-vote", CanvasCommand.Add(element("vote").copy(content = CanvasContent.Widget(CanvasWidget.Vote("Pick one", listOf("A", "B")))))), "host", 0)
+        host.apply(
+            operation(
+                "add-vote",
+                CanvasCommand.Add(element("vote").copy(content = CanvasContent.Widget(CanvasWidget.Vote("Pick one", listOf("A", "B"))))),
+            ),
+            "host",
+            0,
+        )
         host.apply(operation("vote", CanvasCommand.WidgetAction("vote", 1, CanvasWidgetAction.Vote(1))), "guest", 50)
-        val vote = ((host.document.elements.single().content as CanvasContent.Widget).widget as CanvasWidget.Vote)
+        val vote = (
+            (
+                host.document.elements
+                    .single()
+                    .content as CanvasContent.Widget
+            ).widget as CanvasWidget.Vote
+        )
         assertEquals(mapOf("guest" to 1), vote.votes)
         val existing = host.document.elements.single()
         assertFailsWith<IllegalArgumentException> {
-            host.apply(operation("forge-vote", CanvasCommand.Update("vote", existing.version, existing.copy(content = CanvasContent.Widget(vote.copy(votes = mapOf("host" to 0)))))), "host", 5_000)
+            host.apply(
+                operation(
+                    "forge-vote",
+                    CanvasCommand.Update(
+                        "vote",
+                        existing.version,
+                        existing.copy(
+                            content =
+                                CanvasContent.Widget(
+                                    vote.copy(
+                                        votes =
+                                            mapOf("host" to 0),
+                                    ),
+                                ),
+                        ),
+                    ),
+                ),
+                "host",
+                5_000,
+            )
         }
-        host.apply(operation("add-timer", CanvasCommand.Add(element("timer").copy(content = CanvasContent.Widget(CanvasWidget.Timer(30))))), "host", 5_000)
+        host.apply(
+            operation("add-timer", CanvasCommand.Add(element("timer").copy(content = CanvasContent.Widget(CanvasWidget.Timer(30))))),
+            "host",
+            5_000,
+        )
         host.apply(operation("start-timer", CanvasCommand.WidgetAction("timer", 1, CanvasWidgetAction.StartTimer)), "guest", 7_000)
-        val timer = ((host.document.elements.first { it.id == "timer" }.content as CanvasContent.Widget).widget as CanvasWidget.Timer)
+        val timer = (
+            (
+                host.document.elements
+                    .first { it.id == "timer" }
+                    .content as CanvasContent.Widget
+            ).widget as CanvasWidget.Timer
+        )
         assertEquals(7_000L, timer.startedAtMillis)
-        host.apply(operation("add-die", CanvasCommand.Add(element("die").copy(content = CanvasContent.Widget(CanvasWidget.Dice())))), "host", 7_000)
+        host.apply(
+            operation("add-die", CanvasCommand.Add(element("die").copy(content = CanvasContent.Widget(CanvasWidget.Dice())))),
+            "host",
+            7_000,
+        )
         host.apply(operation("roll", CanvasCommand.WidgetAction("die", 1, CanvasWidgetAction.RollDice)), "guest", 7_000)
-        assertEquals(6, ((host.document.elements.first { it.id == "die" }.content as CanvasContent.Widget).widget as CanvasWidget.Dice).value)
+        assertEquals(
+            6,
+            (
+                (
+                    host.document.elements
+                        .first { it.id == "die" }
+                        .content as CanvasContent.Widget
+                ).widget as CanvasWidget.Dice
+            ).value,
+        )
     }
 
     @Test
@@ -122,9 +222,21 @@ class CanvasHostTest {
         assertEquals(before, host.document)
         host.apply(operation("remove", CanvasCommand.Delete("a", 1)), "host", 0)
         host.apply(rejected, "host", 0)
-        assertEquals("b", host.document.elements.single().id)
+        assertEquals(
+            "b",
+            host.document.elements
+                .single()
+                .id,
+        )
     }
 
-    private fun operation(id: String, command: CanvasCommand) = CanvasOperation(id, 0, command)
-    private fun element(id: String, authorId: String = "host") = CanvasElement(id, authorId, CanvasBounds(0.0, 0.0, 80.0, 60.0), CanvasContent.Note("Hello"))
+    private fun operation(
+        id: String,
+        command: CanvasCommand,
+    ) = CanvasOperation(id, 0, command)
+
+    private fun element(
+        id: String,
+        authorId: String = "host",
+    ) = CanvasElement(id, authorId, CanvasBounds(0.0, 0.0, 80.0, 60.0), CanvasContent.Note("Hello"))
 }

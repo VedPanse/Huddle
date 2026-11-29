@@ -64,68 +64,78 @@ actual fun createRoomHost(dispatcher: CoroutineDispatcher): RoomHost = DesktopRo
  * The invitation is a bearer credential, not transport encryption. This prototype deliberately
  * makes no claim to protect traffic from other users of the local network.
  */
-class DesktopRoomHost(private val dispatcher: CoroutineDispatcher) : RoomHost {
+class DesktopRoomHost(
+    private val dispatcher: CoroutineDispatcher,
+) : RoomHost {
     override val isSupported: Boolean = true
 
     private val lifecycleMutex = Mutex()
     private var running: RunningRoom? = null
 
-    override suspend fun start(): HostedRoom = withContext(dispatcher) {
-        lifecycleMutex.withLock {
-            check(running == null) { "End the current room before creating another." }
-            val room = HostedSession()
-            val serverLifetime = SupervisorJob()
-            val serverScope = CoroutineScope(dispatcher + serverLifetime)
-            // Explicit ownership matters: the implicit withContext scope would make the long-lived
-            // server its child, preventing start() from returning until that server stopped.
-            val server = serverScope.embeddedServer(CIO, host = "0.0.0.0", port = 0) {
-                install(WebSockets) {
-                    pingPeriod = 20.seconds
-                    timeout = 40.seconds
-                    maxFrameSize = DrawingProtocol.MAX_FRAME_BYTES.toLong()
-                }
-                routing {
-                    webSocket("/room") { room.serve(this) }
-                }
-            }
-            try {
-                server.start(wait = false)
-                val port = server.engine.resolvedConnectors().first().port
-                val localInvite = RoomInvite("127.0.0.1", port, room.token)
-                val invites = localAddresses().map { RoomInvite(it, port, room.token) }
-                running = RunningRoom(server, room, serverLifetime)
-                HostedRoom(room.roomId, localInvite, invites.ifEmpty { listOf(localInvite) })
-            } catch (error: Exception) {
-                withContext(NonCancellable) {
-                    try {
-                        server.stop(0, 1_000)
-                    } finally {
-                        serverLifetime.cancelAndJoin()
+    override suspend fun start(): HostedRoom =
+        withContext(dispatcher) {
+            lifecycleMutex.withLock {
+                check(running == null) { "End the current room before creating another." }
+                val room = HostedSession()
+                val serverLifetime = SupervisorJob()
+                val serverScope = CoroutineScope(dispatcher + serverLifetime)
+                // Explicit ownership matters: the implicit withContext scope would make the long-lived
+                // server its child, preventing start() from returning until that server stopped.
+                val server =
+                    serverScope.embeddedServer(CIO, host = "0.0.0.0", port = 0) {
+                        install(WebSockets) {
+                            pingPeriod = 20.seconds
+                            timeout = 40.seconds
+                            maxFrameSize = DrawingProtocol.MAX_FRAME_BYTES.toLong()
+                        }
+                        routing {
+                            webSocket("/room") { room.serve(this) }
+                        }
                     }
+                try {
+                    server.start(wait = false)
+                    val port =
+                        server.engine
+                            .resolvedConnectors()
+                            .first()
+                            .port
+                    val localInvite = RoomInvite("127.0.0.1", port, room.token)
+                    val invites = localAddresses().map { RoomInvite(it, port, room.token) }
+                    running = RunningRoom(server, room, serverLifetime)
+                    HostedRoom(room.roomId, localInvite, invites.ifEmpty { listOf(localInvite) })
+                } catch (error: Exception) {
+                    withContext(NonCancellable) {
+                        try {
+                            server.stop(0, 1_000)
+                        } finally {
+                            serverLifetime.cancelAndJoin()
+                        }
+                    }
+                    throw error
                 }
-                throw error
             }
         }
-    }
 
     override suspend fun clearBoard() {
-        val room = lifecycleMutex.withLock { running?.room }
-            ?: error("Create a room before clearing its board.")
+        val room =
+            lifecycleMutex.withLock { running?.room }
+                ?: error("Create a room before clearing its board.")
         room.clearBoard()
     }
 
-    override suspend fun stop() = withContext(dispatcher + NonCancellable) {
-        lifecycleMutex.withLock {
-            val current = running ?: return@withLock
-            running = null
-            try {
-                current.room.close()
-                current.server.stop(0, 1_000)
-            } finally {
-                current.lifetime.cancelAndJoin()
+    override suspend fun stop() =
+        withContext(dispatcher + NonCancellable) {
+            lifecycleMutex.withLock {
+                val current = running ?: return@withLock
+                running = null
+                try {
+                    current.room.close()
+                    current.server.stop(0, 1_000)
+                } finally {
+                    current.lifetime.cancelAndJoin()
+                }
             }
         }
-    }
 
     private data class RunningRoom(
         val server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>,
@@ -159,37 +169,40 @@ private class HostedSession {
                 return
             }
             val candidate = Peer(Participant(join.participantId, join.name.trim()), session)
-            val admitted = mutex.withLock {
-                val previousSecret = identitySecrets[join.participantId]
-                val previousPeer = peers[join.participantId]
-                val identityMatches = previousSecret == null ||
-                    MessageDigest.isEqual(previousSecret.toByteArray(), join.resumeToken.toByteArray())
-                if (closed || !identityMatches ||
-                    (previousPeer == null && peers.size >= MAX_PARTICIPANTS) ||
-                    (previousSecret == null && identitySecrets.size >= MAX_IDENTITIES)
-                ) {
-                    false
-                } else {
-                    identitySecrets[join.participantId] = join.resumeToken
-                    peers[join.participantId] = candidate
-                    // Queueing the snapshot while holding the same lock as updates eliminates
-                    // the race where a joining client misses an operation between snapshot and subscription.
-                    candidate.enqueue(snapshot())
-                    broadcast(ParticipantsChangedResponse(participants()))
-                    // A lost Wi-Fi link can leave its old socket alive until heartbeat expiry.
-                    // Only possession of the private resume credential can replace that socket.
-                    previousPeer?.session?.cancel(CancellationException("Participant reconnected."))
-                    true
+            val admitted =
+                mutex.withLock {
+                    val previousSecret = identitySecrets[join.participantId]
+                    val previousPeer = peers[join.participantId]
+                    val identityMatches =
+                        previousSecret == null ||
+                            MessageDigest.isEqual(previousSecret.toByteArray(), join.resumeToken.toByteArray())
+                    if (closed || !identityMatches ||
+                        (previousPeer == null && peers.size >= MAX_PARTICIPANTS) ||
+                        (previousSecret == null && identitySecrets.size >= MAX_IDENTITIES)
+                    ) {
+                        false
+                    } else {
+                        identitySecrets[join.participantId] = join.resumeToken
+                        peers[join.participantId] = candidate
+                        // Queueing the snapshot while holding the same lock as updates eliminates
+                        // the race where a joining client misses an operation between snapshot and subscription.
+                        candidate.enqueue(snapshot())
+                        broadcast(ParticipantsChangedResponse(participants()))
+                        // A lost Wi-Fi link can leave its old socket alive until heartbeat expiry.
+                        // Only possession of the private resume credential can replace that socket.
+                        previousPeer?.session?.cancel(CancellationException("Participant reconnected."))
+                        true
+                    }
                 }
-            }
             if (!admitted) {
                 session.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Room full or identity not admitted."))
                 return
             }
             peer = candidate
-            val writer = session.launch {
-                for (message in candidate.outgoing) session.send(message)
-            }
+            val writer =
+                session.launch {
+                    for (message in candidate.outgoing) session.send(message)
+                }
             try {
                 for (frame in session.incoming) {
                     val request = decode(frame)
@@ -224,19 +237,24 @@ private class HostedSession {
         }
     }
 
-    suspend fun clearBoard() = mutex.withLock {
-        check(!closed) { "This room has ended." }
-        board = board.clear()
-        broadcast(BoardClearedResponse(board.revision, board.generation))
-    }
+    suspend fun clearBoard() =
+        mutex.withLock {
+            check(!closed) { "This room has ended." }
+            board = board.clear()
+            broadcast(BoardClearedResponse(board.revision, board.generation))
+        }
 
-    suspend fun close() = mutex.withLock {
-        closed = true
-        peers.values.forEach { it.session.cancel(CancellationException("Room ended.")) }
-        peers.clear()
-    }
+    suspend fun close() =
+        mutex.withLock {
+            closed = true
+            peers.values.forEach { it.session.cancel(CancellationException("Room ended.")) }
+            peers.clear()
+        }
 
-    private suspend fun update(peer: Peer, request: UpdateStrokeRequest) = mutex.withLock {
+    private suspend fun update(
+        peer: Peer,
+        request: UpdateStrokeRequest,
+    ) = mutex.withLock {
         if (closed || peers[peer.participant.id] !== peer) return@withLock
         if (request.boardGeneration != board.generation) {
             peer.enqueue(RoomErrorResponse("The board was cleared. Start a new stroke."))
@@ -259,20 +277,22 @@ private class HostedSession {
         }
     }
 
-    private fun validJoin(join: JoinRoomRequest): Boolean = join.protocolVersion == DrawingProtocol.VERSION &&
-        MessageDigest.isEqual(join.token.toByteArray(), token.toByteArray()) &&
-        join.resumeToken.matches(Regex("[a-f0-9]{32}")) &&
-        join.participantId.matches(Regex("[A-Za-z0-9-]{1,64}")) &&
-        join.name.trim().length in 1..DrawingLimits.MAX_NAME_LENGTH &&
-        join.name.none { it.isISOControl() }
+    private fun validJoin(join: JoinRoomRequest): Boolean =
+        join.protocolVersion == DrawingProtocol.VERSION &&
+            MessageDigest.isEqual(join.token.toByteArray(), token.toByteArray()) &&
+            join.resumeToken.matches(Regex("[a-f0-9]{32}")) &&
+            join.participantId.matches(Regex("[A-Za-z0-9-]{1,64}")) &&
+            join.name.trim().length in 1..DrawingLimits.MAX_NAME_LENGTH &&
+            join.name.none { it.isISOControl() }
 
     private fun participants() = peers.values.map { it.participant.asResponse() }
 
-    private fun snapshot(value: DrawingBoard = board) = RoomSnapshotResponse(
-        roomId = roomId,
-        board = value.asResponse(),
-        participants = participants(),
-    )
+    private fun snapshot(value: DrawingBoard = board) =
+        RoomSnapshotResponse(
+            roomId = roomId,
+            board = value.asResponse(),
+            participants = participants(),
+        )
 
     private fun broadcast(message: ServerMessageResponse) {
         val encoded = encode(message)
@@ -314,11 +334,14 @@ private fun decode(frame: Frame): ClientMessageRequest {
 
 private fun encode(message: ServerMessageResponse): String = DrawingProtocol.json.encodeToString(message)
 
-private fun localAddresses(): List<String> = NetworkInterface.getNetworkInterfaces().toList()
-    .filter { it.isUp && !it.isLoopback && !it.isVirtual }
-    .flatMap { it.inetAddresses.toList() }
-    .filterIsInstance<Inet4Address>()
-    .filter { it.isSiteLocalAddress }
-    .map { it.hostAddress }
-    .distinct()
-    .sorted()
+private fun localAddresses(): List<String> =
+    NetworkInterface
+        .getNetworkInterfaces()
+        .toList()
+        .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+        .flatMap { it.inetAddresses.toList() }
+        .filterIsInstance<Inet4Address>()
+        .filter { it.isSiteLocalAddress }
+        .map { it.hostAddress }
+        .distinct()
+        .sorted()

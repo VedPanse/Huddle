@@ -12,7 +12,11 @@ interface CanvasSavedWorkDao {
     @Query("SELECT * FROM canvas_saved_work WHERE id = :id")
     suspend fun getById(id: String): CanvasSavedWorkEntity?
 
-    @Query("SELECT id, title, kind, owner_id, participants_json, element_count, started_at_epoch_millis, updated_at_epoch_millis, preview_json FROM canvas_saved_work ORDER BY updated_at_epoch_millis DESC, id DESC LIMIT :limit")
+    @Query(
+        "SELECT id, title, kind, owner_id, participants_json, element_count, started_at_epoch_millis, " +
+            "updated_at_epoch_millis, preview_json FROM canvas_saved_work ORDER BY updated_at_epoch_millis " +
+            "DESC, id DESC LIMIT :limit",
+    )
     fun observeSummaries(limit: Int): Flow<List<CanvasSavedWorkSummaryEntity>>
 
     @Upsert

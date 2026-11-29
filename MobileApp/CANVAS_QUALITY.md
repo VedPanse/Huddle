@@ -30,3 +30,37 @@ The user subsequently confirmed physical profile discovery, admission and iPhone
 In the requested offline-phone retest, the user reported that Mac was nearly in sync, under one second behind. New phone strokes and presence were observed in the Mac canvas. Radio settings were not independently inspected, and this was not an instrumented benchmark. Full recovery/range/sustained-session checks remain open.
 
 The final debug APK is 24,594,119 bytes, 37% smaller than before cleanup. Actual phone/desktop previews were inspected again. The packaged Mac app passes deep strict signature verification.
+
+
+## Black canvas and frosted Freeform workspace
+
+The final approved reference uses a collapsible desktop huddles sidebar, compact top controls and a small bottom drawing capsule. The board, thumbnails and PNG export share a pure black background; the grid is removed. Controls use cached 20 dp backdrop blur, a neutral tint and a faint uniform border. Refraction, dispersion, lens edges, sheen and glossy shadows are disabled. Composables retain immutable inputs and typed events. Leaving Select clears its selection and releases reservations so later ink-color changes cannot recolor the old object.
+
+`/tmp/huddle-frost-final.log` passes in 36 seconds: zero configured Spotless/ktlint violations; 230 JVM tests and 158 Android host executions including 30 previews, with zero failures, errors or skips. Android debug assembly, shared JS/Wasm compilation, actual iOS source metadata compilation and desktop packaging pass. The debug APK is 25,345,921 bytes.
+
+Real PNGs for desktop, phone, tablet, short-window/large-text, read-only, contextual selection, empty desktop and game states were inspected. Native Skia captures in `shared/build/reports/canvas-ui/` supplement Android screenshots. A native game capture asserts visible accepted ink; another native rendering test verifies the material samples a changing backdrop. UI regressions cover insertion/settings reachability, sidebar hide/show and real history navigation. All stored models, schema migrations and native consent/transport boundaries remain intact.
+
+Robolectric lacks the native RuntimeShader-effect binding, so Android screenshots use the app's genuine API-32 blur/tint path. Native Skia exercises production frosted rendering without an inspection-mode material bypass. These checks establish rendering and interaction behavior; physical radios and device performance retain the hardware acceptance limits in CANVAS.md.
+
+
+## Contest platform parity
+
+The original canvas/game/replay/template work remains implemented. The current audit and remaining work are in `../CONTEST_TODO.md`. New iOS/browser image preparation normalizes orientation, bounds decoding/output, flattens alpha and removes private metadata; image/profile preparation is suspendable for browser-native decoding. Browser local-file reads handle error/abort/cancellation, PNG output checks encoded size before copying bytes, and download handoff URLs have an eight-item/32 MiB retention cap.
+
+The iPhone saver exports a complete unique staging file through UIKit rather than the library's empty-placeholder flow. It retains its local delegate through cancellation/dismissal and removes only its own staging directory; picked destination URLs never enter app-side deletion logic. Physical picker/provider behavior remains an acceptance task.
+
+`/tmp/huddle-contest-gates.log` passes in 1m24s: zero configured Spotless/ktlint violations, 231 JVM tests, 160 Android host executions including 32 previews, 133 JS browser tests, 133 Wasm browser tests, and nine selected iOS simulator tests; no failures, errors or skips. Browser tests use real Chromium APIs and the public Compose runtime bootstrap with a software renderer. Native tests cover all eight EXIF orientations, metadata/alpha/bounds and export staging/cleanup/isolation. Android assembly, shared JS/Wasm/iOS metadata compilation and desktop packaging pass; the Mac deep strict signature check passes. Actual phone/desktop local-canvas-entry PNGs were inspected.
+
+These tests do not establish physical Bluetooth interoperability, filesystem-provider UI behavior, browser OPFS persistence/offline reload or Windows/Linux runtime acceptance. Those remain explicitly unchecked in the current platform matrix.
+
+## Behavior-preserving conventions pass
+
+The five blanket ktlint opt-outs are removed. `.editorconfig` explicitly enables naming, wildcard-import, parameter-comment and 140-character line rules with `ktlint_official`; only annotated Compose function naming is exempted. Root/convention-plugin build sources are included in Spotless. A fresh-JVM negative probe rejected invalid naming and oversized code lines, confirming effective enforcement after the pinned engine's EditorConfig cache was refreshed.
+
+Peer framing, invitation expiry, accepted-history buffering and client admission state have focused internal owners. The canvas bridge keeps its mutex/admitted-endpoint authority while game projections, bounded media requests and transient previews have separate owners. Editor gestures, object commands, pure reconciliation and geometry are separate from runtime IO; checkpoint coalescing/replay is separate from effect routing. Mac process lifetime, write watchdog and wire codec are separate. UI controls, glyphs, panel content, typed events and previews are organized by concern. The Swift host calls the idiomatically named shared factory; its entry-point file and application identifiers remain stable.
+
+The final source scan covers 277 authored Kotlin/Gradle files: no physical lines over 140 characters, wildcard imports or source-level ktlint suppressions. SQL/image fixtures retain their original content. Source sharing was regenerated using the unchanged counting method; formatting changes line counts without adding product capability.
+
+`/tmp/huddle-conventions-gates-final-2.log` passed in one minute: strict Spotless/ktlint, 231 JVM tests, 160 Android host executions including 32 previews, 133 JS browser tests and 133 Wasm browser tests; zero failures/errors/skips. Android assembly, JS/Wasm and actual iOS source metadata compilation, and desktop packaging passed. The Mac package passes deep strict signature verification; the updated Swift wrapper also parses. All 32 current preview PNGs match their earlier captures byte for byte, including previews moved to another file; phone/desktop canvas renders were inspected. Room schema output is unchanged.
+
+The conventions checklist is complete; physical radio/provider acceptance remains in `../CONTEST_TODO.md`. These checks establish the refactor's tested behavior and appearance, not a numerical code-quality or contest score.

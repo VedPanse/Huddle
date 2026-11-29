@@ -24,18 +24,31 @@ import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiState
 /** Display fixtures only. Production lists come exclusively from persisted accepted sessions. */
 private fun historyPreviewState(): HuddleUiState {
     val room = HuddlePreviewData.connected().room
-    val history = List(6) { index ->
-        HuddleHistorySummary(
-            id = "preview-history-$index",
-            title = listOf("Sunday sketches", "A tiny mountain", "After the workshop", "Ideas over coffee", "Our next adventure", "Just one more drawing")[index],
-            participants = room.participants,
-            preview = room.board,
-            strokeCount = room.board.strokes.size,
-            startedAtEpochMillis = 1_795_737_600_000L - index * 86_400_000L,
-            updatedAtEpochMillis = 1_795_737_600_000L - index * 86_400_000L,
-        )
-    }
-    return HuddleUiState(stage = HuddleStage.NEARBY, nearby = NearbyPeopleState(profile = PeerProfile("preview-self", "Ved"), isLoadingProfile = false), history = history)
+    val history =
+        List(6) { index ->
+            HuddleHistorySummary(
+                id = "preview-history-$index",
+                title =
+                    listOf(
+                        "Sunday sketches",
+                        "A tiny mountain",
+                        "After the workshop",
+                        "Ideas over coffee",
+                        "Our next adventure",
+                        "Just one more drawing",
+                    )[index],
+                participants = room.participants,
+                preview = room.board,
+                strokeCount = room.board.strokes.size,
+                startedAtEpochMillis = 1_795_737_600_000L - index * 86_400_000L,
+                updatedAtEpochMillis = 1_795_737_600_000L - index * 86_400_000L,
+            )
+        }
+    return HuddleUiState(
+        stage = HuddleStage.NEARBY,
+        nearby = NearbyPeopleState(profile = PeerProfile("preview-self", "Ved"), isLoadingProfile = false),
+        history = history,
+    )
 }
 
 @Composable
@@ -64,7 +77,15 @@ private fun OrbitalHistoryDesktopPreview() = HistoryFeedPreview()
 private fun OrbitalSavedCanvasPreview() {
     val state = historyPreviewState()
     val summary = state.history.first()
-    val saved = HuddleHistory(summary.id, summary.title, summary.participants, summary.preview, summary.startedAtEpochMillis, summary.updatedAtEpochMillis)
+    val saved =
+        HuddleHistory(
+            summary.id,
+            summary.title,
+            summary.participants,
+            summary.preview,
+            summary.startedAtEpochMillis,
+            summary.updatedAtEpochMillis,
+        )
     AppTheme { HuddleScreen(state.copy(stage = HuddleStage.HISTORY, selectedHistory = saved), {}) }
 }
 

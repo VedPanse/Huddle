@@ -42,8 +42,14 @@ kotlin {
 
     android {
         namespace = "com.kotlinfoundation.koko.shared"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        compileSdk =
+            libs.versions.android.compileSdk
+                .get()
+                .toInt()
+        minSdk =
+            libs.versions.android.minSdk
+                .get()
+                .toInt()
         androidResources { enable = true }
         compilerOptions {
             jvmTarget = JvmTarget.JVM_17
@@ -64,12 +70,26 @@ kotlin {
     }
 
     jvm()
-    // Browser test tasks need a headless browser (Karma) that isn't available in CI / `check`,
-    // and they'd just re-run the same commonTest already covered by jvmTest + testAndroidHostTest.
-    // Disable the test run only; the browser() app target is unaffected.
-    js { browser { testTask { enabled = false } } }
+    // Browser codecs need real browser APIs. Enable their opt-in headless checks locally with
+    // -Phuddle.webTests=true; ordinary source/build gates do not require Chrome in CI.
+    val browserTestsEnabled = providers.gradleProperty("huddle.webTests").map(String::toBoolean).getOrElse(false)
+    js {
+        browser {
+            testTask {
+                enabled = browserTestsEnabled
+                useKarma { useChromeHeadless() }
+            }
+        }
+    }
     @OptIn(ExperimentalWasmDsl::class)
-    wasmJs { browser { testTask { enabled = false } } }
+    wasmJs {
+        browser {
+            testTask {
+                enabled = browserTestsEnabled
+                useKarma { useChromeHeadless() }
+            }
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -78,6 +98,7 @@ kotlin {
             api(libs.compose.ui)
             api(libs.koin.core)
             implementation(libs.compose.foundation)
+            implementation(libs.liquid)
             implementation(libs.compose.material3)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.ui.tooling.preview)

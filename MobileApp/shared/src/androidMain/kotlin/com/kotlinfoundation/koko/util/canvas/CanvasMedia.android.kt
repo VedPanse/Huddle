@@ -21,46 +21,60 @@ internal actual fun encodeCanvasPng(image: ImageBitmap): ByteArray {
     return output.toByteArray().also(::validateCanvasPng)
 }
 
-internal actual fun prepareCanvasImage(source: ByteArray): PreparedCanvasImage {
+internal actual suspend fun prepareCanvasImage(source: ByteArray): PreparedCanvasImage {
     require(source.size in 1..CanvasAssetLimits.MAX_SOURCE_BYTES)
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(source, 0, source.size, bounds)
-    require(bounds.outWidth in 1..32768 && bounds.outHeight in 1..32768 && bounds.outWidth.toLong() * bounds.outHeight <= 100_000_000) { "This photo has unsupported dimensions." }
+    require(bounds.outWidth in 1..32768 && bounds.outHeight in 1..32768 && bounds.outWidth.toLong() * bounds.outHeight <= 100_000_000) {
+        "This photo has unsupported dimensions."
+    }
     var sample = 1
     while (maxOf(bounds.outWidth, bounds.outHeight) / sample / 2 >= 1024) sample *= 2
-    val decoded = BitmapFactory.decodeByteArray(
-        source,
-        0,
-        source.size,
-        BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        },
-    )
-        ?: error("This photo could not be decoded.")
-    val matrix = Matrix().apply {
-        when (profilePhotoOrientation(source)) {
-            2 -> setScale(-1f, 1f)
+    val decoded =
+        BitmapFactory.decodeByteArray(
+            source,
+            0,
+            source.size,
+            BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            },
+        )
+            ?: error("This photo could not be decoded.")
+    val matrix =
+        Matrix().apply {
+            when (profilePhotoOrientation(source)) {
+                2 -> {
+                    setScale(-1f, 1f)
+                }
 
-            3 -> setRotate(180f)
+                3 -> {
+                    setRotate(180f)
+                }
 
-            4 -> setScale(1f, -1f)
+                4 -> {
+                    setScale(1f, -1f)
+                }
 
-            5 -> {
-                setRotate(90f)
-                postScale(-1f, 1f)
+                5 -> {
+                    setRotate(90f)
+                    postScale(-1f, 1f)
+                }
+
+                6 -> {
+                    setRotate(90f)
+                }
+
+                7 -> {
+                    setRotate(-90f)
+                    postScale(-1f, 1f)
+                }
+
+                8 -> {
+                    setRotate(-90f)
+                }
             }
-
-            6 -> setRotate(90f)
-
-            7 -> {
-                setRotate(-90f)
-                postScale(-1f, 1f)
-            }
-
-            8 -> setRotate(-90f)
         }
-    }
     var oriented = decoded
     try {
         if (!matrix.isIdentity) oriented = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
@@ -90,3 +104,8 @@ internal actual fun prepareCanvasImage(source: ByteArray): PreparedCanvasImage {
         decoded.recycle()
     }
 }
+
+internal actual suspend fun saveCanvasBytes(
+    bytes: ByteArray,
+    suggestedName: String,
+): Boolean = saveCanvasWithPicker(bytes, suggestedName)

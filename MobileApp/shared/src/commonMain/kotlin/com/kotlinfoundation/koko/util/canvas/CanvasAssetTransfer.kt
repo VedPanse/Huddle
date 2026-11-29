@@ -23,25 +23,28 @@ data class CanvasAssetManifestResponse(
     init {
         val parsed = CanvasAssetKind.valueOf(kind)
         CanvasAsset(id, name, mimeType, width, height, sha256, listOf(0), parsed)
-        require(byteCount in 1..if (parsed == CanvasAssetKind.PHOTO) CanvasAssetLimits.MAX_PHOTO_BYTES else CanvasAssetLimits.MAX_FILE_BYTES)
+        val maximumBytes = if (parsed == CanvasAssetKind.PHOTO) CanvasAssetLimits.MAX_PHOTO_BYTES else CanvasAssetLimits.MAX_FILE_BYTES
+        require(byteCount in 1..maximumBytes)
         require(chunkBytes in 1024..16 * 1024)
     }
 
     val chunkCount: Int get() = (byteCount + chunkBytes - 1) / chunkBytes
 
-    fun asDomain(bytes: ByteArray): CanvasAsset = CanvasAsset(id, name, mimeType, width, height, sha256, bytes.toList(), CanvasAssetKind.valueOf(kind))
+    fun asDomain(bytes: ByteArray): CanvasAsset =
+        CanvasAsset(id, name, mimeType, width, height, sha256, bytes.toList(), CanvasAssetKind.valueOf(kind))
 
     companion object {
-        fun from(asset: CanvasAsset): CanvasAssetManifestResponse = CanvasAssetManifestResponse(
-            asset.id,
-            asset.name,
-            asset.mimeType,
-            asset.width,
-            asset.height,
-            asset.sha256,
-            asset.bytes.size,
-            asset.kind.name,
-        )
+        fun from(asset: CanvasAsset): CanvasAssetManifestResponse =
+            CanvasAssetManifestResponse(
+                asset.id,
+                asset.name,
+                asset.mimeType,
+                asset.width,
+                asset.height,
+                asset.sha256,
+                asset.bytes.size,
+                asset.kind.name,
+            )
     }
 }
 
@@ -53,10 +56,15 @@ data class CanvasAssetChunkRequest(
 )
 
 /** Four transfers globally/two per peer, each <=2MiB, expire after 30s; completed bytes are verified. */
-class CanvasAssetTransfers(private val nowMillis: () -> Long = assetTransferClock()) {
+class CanvasAssetTransfers(
+    private val nowMillis: () -> Long = assetTransferClock(),
+) {
     private val pending = mutableMapOf<Pair<String, String>, Incoming>()
 
-    fun begin(endpointId: String, manifest: CanvasAssetManifestResponse) {
+    fun begin(
+        endpointId: String,
+        manifest: CanvasAssetManifestResponse,
+    ) {
         expire()
         require(endpointId.isNotBlank() && endpointId.length <= 128 && endpointId.none { it < ' ' })
         val key = endpointId to manifest.id
@@ -68,7 +76,10 @@ class CanvasAssetTransfers(private val nowMillis: () -> Long = assetTransferCloc
         pending[key] = Incoming(manifest, nowMillis())
     }
 
-    fun accept(endpointId: String, chunk: CanvasAssetChunkRequest): CanvasAsset? {
+    fun accept(
+        endpointId: String,
+        chunk: CanvasAssetChunkRequest,
+    ): CanvasAsset? {
         expire()
         val key = endpointId to chunk.assetId
         val transfer = requireNotNull(pending[key]) { "An asset manifest is required before its data." }
@@ -93,6 +104,7 @@ class CanvasAssetTransfers(private val nowMillis: () -> Long = assetTransferCloc
     fun forget(endpointId: String) {
         pending.keys.removeAll { it.first == endpointId }
     }
+
     fun clear() {
         pending.clear()
     }
@@ -102,7 +114,18 @@ class CanvasAssetTransfers(private val nowMillis: () -> Long = assetTransferCloc
             validateCanvasAsset(asset)
             val manifest = CanvasAssetManifestResponse.from(asset)
             return List(manifest.chunkCount) { index ->
-                CanvasAssetChunkRequest(asset.id, index, asset.bytes.subList(index * manifest.chunkBytes, minOf(asset.bytes.size, (index + 1) * manifest.chunkBytes)).toList())
+                CanvasAssetChunkRequest(
+                    asset.id,
+                    index,
+                    asset.bytes
+                        .subList(
+                            index * manifest.chunkBytes,
+                            minOf(
+                                asset.bytes.size,
+                                (index + 1) * manifest.chunkBytes,
+                            ),
+                        ).toList(),
+                )
             }
         }
     }
@@ -112,7 +135,10 @@ class CanvasAssetTransfers(private val nowMillis: () -> Long = assetTransferCloc
         pending.entries.removeAll { now - it.value.started >= 30_000 }
     }
 
-    private class Incoming(val manifest: CanvasAssetManifestResponse, val started: Long) {
+    private class Incoming(
+        val manifest: CanvasAssetManifestResponse,
+        val started: Long,
+    ) {
         val parts = arrayOfNulls<ByteArray>(manifest.chunkCount)
     }
 }

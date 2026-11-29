@@ -19,35 +19,38 @@ import kotlin.test.assertTrue
  */
 class BackgroundExecutorTest {
     @Test
-    fun `failure is reported and returned without requiring application startup`() = runTest {
-        val reports = mutableListOf<Exception>()
-        val executor = BackgroundExecutor(StandardTestDispatcher(testScheduler), reports::add)
-        val error = IllegalArgumentException("Invalid drawing")
-        val result = executor.execute<Unit> { throw error }
+    fun `failure is reported and returned without requiring application startup`() =
+        runTest {
+            val reports = mutableListOf<Exception>()
+            val executor = BackgroundExecutor(StandardTestDispatcher(testScheduler), reports::add)
+            val error = IllegalArgumentException("Invalid drawing")
+            val result = executor.execute<Unit> { throw error }
 
-        assertSame(error, result.exceptionOrNull())
-        assertEquals(1, reports.size)
-        assertSame(error, reports.single())
-    }
-
-    @Test
-    fun `cancellation propagates without being reported as a failure`() = runTest {
-        val reports = mutableListOf<Exception>()
-        val executor = BackgroundExecutor(StandardTestDispatcher(testScheduler), reports::add)
-
-        assertFailsWith<CancellationException> {
-            executor.execute<Unit> { throw CancellationException("Leaving room") }
+            assertSame(error, result.exceptionOrNull())
+            assertEquals(1, reports.size)
+            assertSame(error, reports.single())
         }
-        assertTrue(reports.isEmpty())
-    }
 
     @Test
-    fun `execute returns success result from happy-path block`() = runTest {
-        val executor = BackgroundExecutor(StandardTestDispatcher(testScheduler))
+    fun `cancellation propagates without being reported as a failure`() =
+        runTest {
+            val reports = mutableListOf<Exception>()
+            val executor = BackgroundExecutor(StandardTestDispatcher(testScheduler), reports::add)
 
-        val result = executor.execute { Result.success(42) }
+            assertFailsWith<CancellationException> {
+                executor.execute<Unit> { throw CancellationException("Leaving room") }
+            }
+            assertTrue(reports.isEmpty())
+        }
 
-        assertTrue(result.isSuccess)
-        assertEquals(42, result.getOrNull())
-    }
+    @Test
+    fun `execute returns success result from happy-path block`() =
+        runTest {
+            val executor = BackgroundExecutor(StandardTestDispatcher(testScheduler))
+
+            val result = executor.execute { Result.success(42) }
+
+            assertTrue(result.isSuccess)
+            assertEquals(42, result.getOrNull())
+        }
 }

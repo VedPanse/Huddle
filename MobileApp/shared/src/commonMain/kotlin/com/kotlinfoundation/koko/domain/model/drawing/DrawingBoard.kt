@@ -42,11 +42,12 @@ data class DrawingBoard(
     }
 
     /** Clear accepted work and invalidate outstanding requests from the previous generation. */
-    fun clear(): DrawingBoard = copy(
-        revision = nextRevision(),
-        strokes = emptyList(),
-        generation = generation + 1,
-    )
+    fun clear(): DrawingBoard =
+        copy(
+            revision = nextRevision(),
+            strokes = emptyList(),
+            generation = generation + 1,
+        )
 
     /**
      * Apply the next ordered host update. Old events are harmless; gaps require a fresh snapshot.
@@ -66,7 +67,10 @@ data class DrawingBoard(
     }
 
     /** Apply the next host clear without accepting a skipped or inconsistent generation. */
-    fun applyRemoteClear(revision: Long, generation: Long): DrawingBoard {
+    fun applyRemoteClear(
+        revision: Long,
+        generation: Long,
+    ): DrawingBoard {
         if (revision <= this.revision) return this
         require(revision == nextRevision() && generation == this.generation + 1) {
             "A board update is missing; reconnect to refresh the board."

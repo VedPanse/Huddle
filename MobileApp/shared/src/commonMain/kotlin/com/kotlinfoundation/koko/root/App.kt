@@ -18,11 +18,12 @@ fun App(nearbyDemo: Boolean = false) {
         if (nearbyDemo) {
             HuddleNearbyDemo(showProfileOnLaunch = AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH)
         } else {
-            val owner = remember {
-                object : ViewModelStoreOwner {
-                    override val viewModelStore = ViewModelStore()
+            val owner =
+                remember {
+                    object : ViewModelStoreOwner {
+                        override val viewModelStore = ViewModelStore()
+                    }
                 }
-            }
             DisposableEffect(owner) {
                 onDispose { owner.viewModelStore.clear() }
             }

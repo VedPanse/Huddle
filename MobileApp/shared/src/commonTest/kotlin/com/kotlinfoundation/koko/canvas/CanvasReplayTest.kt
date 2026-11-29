@@ -17,11 +17,23 @@ class CanvasReplayTest {
     @Test
     fun `replay round trips accepted edits removal and clear without changing the current document`() {
         val start = CanvasDocument(id = "drawing")
-        val ink = CanvasElement("ink", "artist", CanvasBounds(-600.0, 1200.0, 40.0, 60.0), CanvasContent.Ink(listOf(CanvasPoint(0.0, 0.0), CanvasPoint(1.0, 1.0)), 0xFFA9F4C5, 3.0), version = 1)
+        val ink =
+            CanvasElement(
+                "ink",
+                "artist",
+                CanvasBounds(-600.0, 1200.0, 40.0, 60.0),
+                CanvasContent.Ink(listOf(CanvasPoint(0.0, 0.0), CanvasPoint(1.0, 1.0)), 0xFFA9F4C5, 3.0),
+                version = 1,
+            )
         val added = start.copy(revision = 1, elements = listOf(ink))
         val moved = added.copy(revision = 2, elements = listOf(ink.copy(bounds = ink.bounds.copy(x = 500.0), version = 2)))
         val cleared = moved.copy(revision = 3, generation = 1, elements = emptyList())
-        val replay = listOf(added, moved, cleared).fold(CanvasReplay(start)) { journal, document -> CanvasReplayCodec.appendBounded(journal, document) }
+        val replay =
+            listOf(
+                added,
+                moved,
+                cleared,
+            ).fold(CanvasReplay(start)) { journal, document -> CanvasReplayCodec.appendBounded(journal, document) }
         val decoded = CanvasReplayCodec.decode(CanvasReplayCodec.encode(replay))
         assertEquals(listOf(start, added, moved, cleared), (0 until decoded.frameCount).map(decoded::frame))
         assertEquals(cleared, decoded.frame(decoded.frameCount - 1))
@@ -46,7 +58,19 @@ class CanvasReplayTest {
     fun `history preview samples ink endpoints and text while preserving the canonical document`() {
         val points = List(1000) { CanvasPoint(it / 999.0, it / 999.0) }
         val content = CanvasContent.Ink(points, 0xFFA9F4C5, 3.0)
-        val document = CanvasDocument(id = "large", elements = List(16) { index -> CanvasElement("ink-$index", "artist", CanvasBounds(index * 300.0, 0.0, 200.0, 200.0), content) })
+        val document =
+            CanvasDocument(
+                id = "large",
+                elements =
+                    List(16) { index ->
+                        CanvasElement(
+                            "ink-$index",
+                            "artist",
+                            CanvasBounds(index * 300.0, 0.0, 200.0, 200.0),
+                            content,
+                        )
+                    },
+            )
         val preview = CanvasPreviewCodec.decode(CanvasPreviewCodec.encode(document))
         assertEquals(12, preview.elements.size)
         val sampled = (preview.elements.first().content as CanvasContent.Ink).points

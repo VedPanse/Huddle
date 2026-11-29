@@ -13,17 +13,25 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Persists only this device's public profile; no discovered person's data is stored. */
-class PeerProfileRepository(private val dao: PeerProfileDao, private val backgroundExecutor: BackgroundExecutor) {
+class PeerProfileRepository(
+    private val dao: PeerProfileDao,
+    private val backgroundExecutor: BackgroundExecutor,
+) {
     private val edits = Mutex()
     val profile: Flow<PeerProfile?> = dao.observeOwn().map { it?.toModel() }
 
     suspend fun load(): Result<PeerProfile?> = backgroundExecutor.execute { Result.success(dao.getOwn()?.toModel()) }
 
-    suspend fun save(name: String, photoBytes: List<Byte>, orbColor: OrbColor = OrbColor.EMERALD): Result<PeerProfile> = backgroundExecutor.execute {
-        edits.withLock {
-            val saved = PeerProfile(dao.getOwn()?.id ?: uuid4().toString(), name.trim(), photoBytes.toList(), orbColor)
-            dao.upsert(saved.toEntity())
-            Result.success(saved)
+    suspend fun save(
+        name: String,
+        photoBytes: List<Byte>,
+        orbColor: OrbColor = OrbColor.EMERALD,
+    ): Result<PeerProfile> =
+        backgroundExecutor.execute {
+            edits.withLock {
+                val saved = PeerProfile(dao.getOwn()?.id ?: uuid4().toString(), name.trim(), photoBytes.toList(), orbColor)
+                dao.upsert(saved.toEntity())
+                Result.success(saved)
+            }
         }
-    }
 }

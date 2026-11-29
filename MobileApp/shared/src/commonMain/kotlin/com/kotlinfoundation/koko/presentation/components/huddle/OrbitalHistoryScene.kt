@@ -33,7 +33,12 @@ import org.jetbrains.compose.resources.stringResource
 
 /** A bounded preview comes from accepted local history, never a fabricated past session. */
 @Composable
-internal fun OrbitalHistoryCard(history: HuddleHistorySummary, onOpen: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+internal fun OrbitalHistoryCard(
+    history: HuddleHistorySummary,
+    onOpen: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val description = stringResource(Res.string.orbital_history_open, history.title)
     Surface(
         onClick = onOpen,
@@ -52,19 +57,30 @@ internal fun OrbitalHistoryCard(history: HuddleHistorySummary, onOpen: () -> Uni
                 onStrokeStarted = {},
                 onStrokeMoved = {},
                 onStrokeEnded = {},
-                modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(12.dp))
-                    .background(Brush.horizontalGradient(listOf(Color.Black, Color(0xFF101B36))))
-                    .clearAndSetSemantics {},
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(4f / 3f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.horizontalGradient(listOf(Color.Black, Color(0xFF101B36))))
+                        .clearAndSetSemantics {},
             )
             Text(history.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(history.updatedAtEpochMillis.asFormattedDate(), style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.muted)
+            Text(
+                history.updatedAtEpochMillis.asFormattedDate(),
+                style = MaterialTheme.typography.labelSmall,
+                color = HuddleStyle.colors.muted,
+            )
         }
     }
 }
 
 /** Opening an archive renders its saved board and never changes admission to a live activity. */
 @Composable
-internal fun OrbitalHistoryScene(state: HuddleUiState, modifier: Modifier = Modifier) {
+internal fun OrbitalHistoryScene(
+    state: HuddleUiState,
+    modifier: Modifier = Modifier,
+) {
     val history = state.selectedHistory ?: return
     Column(modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(history.title, style = MaterialTheme.typography.titleLarge)
@@ -80,6 +96,10 @@ internal fun OrbitalHistoryScene(state: HuddleUiState, modifier: Modifier = Modi
             onStrokeEnded = {},
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
-        Text(stringResource(Res.string.orbital_history_read_only), style = MaterialTheme.typography.labelMedium, color = HuddleStyle.colors.muted)
+        Text(
+            stringResource(Res.string.orbital_history_read_only),
+            style = MaterialTheme.typography.labelMedium,
+            color = HuddleStyle.colors.muted,
+        )
     }
 }

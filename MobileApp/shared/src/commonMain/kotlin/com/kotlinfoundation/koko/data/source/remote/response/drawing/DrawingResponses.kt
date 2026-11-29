@@ -62,13 +62,14 @@ data class DrawingStrokeResponse(
     @SerialName("width") val width: Float,
     @SerialName("points") val points: List<DrawingPointResponse>,
 ) {
-    fun asDomain(): DrawingStroke = DrawingStroke(
-        id = id,
-        authorId = authorId,
-        colorArgb = colorArgb,
-        width = width,
-        points = points.map { it.asDomain() },
-    )
+    fun asDomain(): DrawingStroke =
+        DrawingStroke(
+            id = id,
+            authorId = authorId,
+            colorArgb = colorArgb,
+            width = width,
+            points = points.map { it.asDomain() },
+        )
 }
 
 @Serializable
@@ -77,11 +78,12 @@ data class DrawingBoardResponse(
     @SerialName("strokes") val strokes: List<DrawingStrokeResponse>,
     @SerialName("generation") val generation: Long = 0,
 ) {
-    fun asDomain(): DrawingBoard = DrawingBoard(
-        revision = revision,
-        strokes = strokes.map { it.asDomain() },
-        generation = generation,
-    )
+    fun asDomain(): DrawingBoard =
+        DrawingBoard(
+            revision = revision,
+            strokes = strokes.map { it.asDomain() },
+            generation = generation,
+        )
 }
 
 @Serializable
@@ -94,18 +96,20 @@ data class ParticipantResponse(
 
 fun DrawingPoint.asResponse(): DrawingPointResponse = DrawingPointResponse(x, y)
 
-fun DrawingStroke.asResponse(): DrawingStrokeResponse = DrawingStrokeResponse(
-    id = id,
-    authorId = authorId,
-    colorArgb = colorArgb,
-    width = width,
-    points = points.map { it.asResponse() },
-)
+fun DrawingStroke.asResponse(): DrawingStrokeResponse =
+    DrawingStrokeResponse(
+        id = id,
+        authorId = authorId,
+        colorArgb = colorArgb,
+        width = width,
+        points = points.map { it.asResponse() },
+    )
 
-fun DrawingBoard.asResponse(): DrawingBoardResponse = DrawingBoardResponse(
-    revision = revision,
-    strokes = strokes.map { it.asResponse() },
-    generation = generation,
-)
+fun DrawingBoard.asResponse(): DrawingBoardResponse =
+    DrawingBoardResponse(
+        revision = revision,
+        strokes = strokes.map { it.asResponse() },
+        generation = generation,
+    )
 
 fun Participant.asResponse(): ParticipantResponse = ParticipantResponse(id, name)

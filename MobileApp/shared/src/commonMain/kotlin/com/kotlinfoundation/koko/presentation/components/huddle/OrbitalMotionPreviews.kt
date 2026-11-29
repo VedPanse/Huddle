@@ -30,7 +30,11 @@ private fun OrbitalMaterialsPreview() {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Orbital / Material and motion", style = MaterialTheme.typography.titleLarge)
-            Text("Six optical palettes · Original texture · Deterministic inspection phases", style = MaterialTheme.typography.bodySmall, color = HuddleStyle.colors.muted)
+            Text(
+                "Six optical palettes · Original texture · Deterministic inspection phases",
+                style = MaterialTheme.typography.bodySmall,
+                color = HuddleStyle.colors.muted,
+            )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 OrbColor.entries.forEach { color ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -40,13 +44,25 @@ private fun OrbitalMaterialsPreview() {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 MaterialPhase(.14f, "EMERALD / 0.14")
                 MaterialPhase(.66f, "EMERALD / 0.66")
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Internal convection", style = MaterialTheme.typography.titleMedium)
-                    Text("The silhouette stays still.\nLiquid texture, gel masses, and light circulate inside.", style = MaterialTheme.typography.bodySmall, color = HuddleStyle.colors.muted)
-                    Text("12-second circulation / reduced-motion aware", style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.muted)
+                    Text(
+                        "The silhouette stays still.\nLiquid texture, gel masses, and light circulate inside.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HuddleStyle.colors.muted,
+                    )
+                    Text(
+                        "12-second circulation / reduced-motion aware",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HuddleStyle.colors.muted,
+                    )
                 }
             }
         }
@@ -54,7 +70,10 @@ private fun OrbitalMaterialsPreview() {
 }
 
 @Composable
-private fun MaterialPhase(phase: Float, label: String) {
+private fun MaterialPhase(
+    phase: Float,
+    label: String,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OrbitalOrb(Modifier.size(224.dp), animated = false, phaseOverride = phase)
         Text(label, style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.muted)

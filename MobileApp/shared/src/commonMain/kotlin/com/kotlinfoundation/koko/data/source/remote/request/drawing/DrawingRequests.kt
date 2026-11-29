@@ -20,7 +20,9 @@ data class JoinRoomRequest(
     @SerialName("protocol_version") val protocolVersion: Int = DrawingProtocol.VERSION,
     @SerialName("resume_token") val resumeToken: String = "",
 ) : ClientMessageRequest {
-    override fun toString(): String = "JoinRoomRequest(token=<redacted>, participantId=$participantId, name=$name, protocolVersion=$protocolVersion, resumeToken=<redacted>)"
+    override fun toString(): String =
+        "JoinRoomRequest(token=<redacted>, participantId=$participantId, name=$name, " +
+            "protocolVersion=$protocolVersion, resumeToken=<redacted>)"
 }
 
 @Serializable
@@ -38,18 +40,20 @@ data class DrawingStrokeRequest(
     @SerialName("width") val width: Float,
     @SerialName("points") val points: List<DrawingPointResponse>,
 ) {
-    fun asDomain(authorId: String): DrawingStroke = DrawingStroke(
-        id = id,
-        authorId = authorId,
-        colorArgb = colorArgb,
-        width = width,
-        points = points.map { it.asDomain() },
-    )
+    fun asDomain(authorId: String): DrawingStroke =
+        DrawingStroke(
+            id = id,
+            authorId = authorId,
+            colorArgb = colorArgb,
+            width = width,
+            points = points.map { it.asDomain() },
+        )
 }
 
-fun DrawingStroke.asRequest(): DrawingStrokeRequest = DrawingStrokeRequest(
-    id = id,
-    colorArgb = colorArgb,
-    width = width,
-    points = points.map { it.asResponse() },
-)
+fun DrawingStroke.asRequest(): DrawingStrokeRequest =
+    DrawingStrokeRequest(
+        id = id,
+        colorArgb = colorArgb,
+        width = width,
+        points = points.map { it.asResponse() },
+    )

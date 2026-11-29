@@ -1,6 +1,8 @@
 # Huddle — Implementation Progress
 
-Current authorized scope: Android and macOS discover nearby public profiles and share drawing without external internet or a shared Wi-Fi network/hotspot. No room codes or routine connection-status badges in the live flow. UI, domain rules, persistence, and native transport remain separate. Games and photo editing remain future scope.
+> Current contest backlog: [CONTEST_TODO.md](CONTEST_TODO.md). It distinguishes completed code, current parity work, physical acceptance and submission tasks. Historical milestone statements below do not override the current canvas/platform documentation.
+
+Current implementation: Android, macOS and physical iPhone have native nearby adapters without internet or a shared Wi-Fi/hotspot. The rich canvas, selected Draw & Guess game, media, persistence and replay are implemented; current platform parity and physical acceptance are tracked in `CONTEST_TODO.md`. UI, domain rules, persistence and native transport remain separate. Earlier limited-scope milestones below are historical.
 
 The sections below record earlier milestones. LAN verification is historical evidence and does not verify the current Bluetooth transport. Current implementation and verification status appears in the final section.
 
@@ -184,3 +186,33 @@ The signed device app was installed and launched. Physical iPhone↔Mac profiles
 The responsiveness and plain-button-label update passed `/tmp/huddle-responsive-quality.log` in 53 seconds: zero configured lint issues, 221 JVM tests, 153 Android host executions including 26 previews, Android assembly, shared JS/Wasm compilation, actual iOS metadata compilation and Mac packaging. Four codec tests and two bridge traffic regressions cover 3-second host/client gestures, 2 KiB/16-point limits, immediate clearing, compact host relay with endpoint-derived identity and exact canonical 2,048-point geometry. All tests pass with zero failures/errors/skips. The final signed device build passed, was installed/launched again, and the updated Mac reopened with plain Save profile text. Profile/room phone PNGs were inspected; the Mac package signature passes. The previous accepted session was left normally before refreshing the apps.
 
 The user then reported that the new three-second curve test was nearly in sync, with Mac under one second behind. The retest requested iPhone Wi-Fi/mobile data off and Bluetooth on; settings were not independently inspected. Actual new phone strokes and presence were observed in the Mac canvas. This establishes a qualitative improvement on the tested pair, not a guaranteed latency or frame rate. Reconnect/range/sustained-session acceptance remains open.
+
+## Approved dark Freeform canvas refinement
+
+- [x] Follow the final desktop Freeform composition: collapsible huddles sidebar, compact top tools, small bottom-centered drawing capsule and private zoom.
+- [x] Use a plain black board without grid, soft backdrop frost, neutral tint and faint borders; disable optical refraction, sheen and lens lighting.
+- [x] Preserve every existing feature, real history/participants, typed state/events, immediate tool selection and reservation release when leaving Select.
+- [x] Finish scoped checks and inspect the updated phone/desktop/tablet/short-screen/read-only/game and empty-board captures.
+
+Robolectric lacks the native RuntimeShader-effect binding. Android screenshots exercise the genuine API-32 blur/tint material, while native Skia tests/captures exercise the production frosted effect and changing live backdrops. Production code has no inspection-mode effect bypass.
+
+Final visual-pass validation: `/tmp/huddle-frost-final.log` passes in 36 seconds with zero configured Spotless/ktlint violations, 230 JVM tests and 158 Android host executions including 30 previews; no test failures, errors or skips. Android assembly, shared JS/Wasm compilation, actual iOS source metadata compilation and Mac packaging pass. Native Skia captures cover desktop, phone, an empty desktop and the active game. The game capture additionally checks accepted ink pixels; a separate live-backdrop test verifies the frosted surface samples changing content. Sidebar toggle/history routing, small-screen tool/settings access, read-only behavior and reservation release are covered. Updated screenshots and current game ink were inspected. The debug APK is 25,345,921 bytes. Physical transport behavior remains the earlier hardware acceptance boundary.
+
+## Contest parity and submission audit
+
+- [x] Audit original plans, current implementation and the 2026/2027 official contest rules; record a prioritized platform/checklist in `CONTEST_TODO.md`.
+- [x] Complete iOS and browser media/profile implementation, promote private-canvas entry, prepare reproducible shared-source evidence and draft submission materials.
+- [x] Validate the implementation and update the checklist with precise source versus hardware evidence.
+
+The rich canvas, persistence/replay, templates/widgets and selected Draw & Guess game are present. Lost Together was an alternative, not another required game. iOS/browser codec stubs and browser downloads are being replaced; native Windows/Linux and browser nearby adapters remain unsupported. The current rules require two platforms, a comprehensive launch/readme and a roughly 300-word essay; a short screencast is encouraged.
+
+Contest-parity validation: `/tmp/huddle-contest-gates.log` passed in 1m24s with zero configured lint violations, 231 JVM tests, 160 Android host executions including 32 previews, 133 JS and 133 Wasm browser tests, and nine selected iOS simulator tests. Zero failures/errors/skips. Android assembly, iOS metadata/JS/Wasm compilation and desktop packaging passed; the Mac package passes deep strict signature verification. Actual phone/desktop unsupported-nearby screens show the immediate private-canvas action. Source accounting, all-target launch instructions, a four-minute demo script and the essay project section are prepared. Hardware/provider acceptance, the personal essay introduction/final 300-word edit, the actual recording and the remaining product/platform work stay open in `CONTEST_TODO.md`.
+
+## Kotlin conventions and responsibility cleanup
+
+- [x] Remove all five blanket lint opt-outs and enforce the official profile, explicit imports, naming/comment rules and 140-character lines. Keep only the annotated-Compose naming exception.
+- [x] Separate peer channels, invitations/checkpoints/client admission, canvas game/media/transient state, editor gestures/object commands/reconciliation, runtime checkpoint journals and Mac IPC responsibilities.
+- [x] Separate UI glyphs/controls/panels, state/events and previews; apply platform source suffixes and idiomatic factory naming without changing application behavior.
+- [x] Verify effective lint with a fresh-process negative probe, rerun scoped gates and compare the actual rendered screens.
+
+`/tmp/huddle-conventions-gates-final-2.log` passed in one minute with strict Spotless, 231 JVM tests, 160 Android host executions including 32 previews, 133 JS browser tests and 133 Wasm browser tests; no failures/errors/skips. Android assembly, shared JS/Wasm/iOS metadata compilation, desktop packaging, Mac signature verification and Swift wrapper parsing passed. All 32 current previews are byte-identical to the earlier captures; desktop/phone PNGs were also inspected. All 277 authored Kotlin/Gradle files have no lines over 140 characters or wildcard imports; no source-level ktlint suppressions were added. The source-sharing report was regenerated. Hardware/provider acceptance and submission work remain unchecked in the current contest checklist.

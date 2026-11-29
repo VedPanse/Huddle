@@ -66,51 +66,119 @@ internal fun HuddleUiState.withRoomState(room: DrawingRoomState): HuddleUiState 
     val next = copy(room = room)
     val entryStage = stage == HuddleStage.ENTRY || stage == HuddleStage.JOIN
     return next.copy(
-        stage = when {
-            next.hasRoom && entryStage -> HuddleStage.ROOM
-            room.status == RoomConnectionStatus.IDLE && !isPrivateCanvas && !entryStage && stage != HuddleStage.NEARBY && stage != HuddleStage.HISTORY -> if (nearby != null) HuddleStage.NEARBY else HuddleStage.ENTRY
-            else -> stage
-        },
+        stage =
+            when {
+                next.hasRoom && entryStage -> HuddleStage.ROOM
+
+                room.status == RoomConnectionStatus.IDLE && !isPrivateCanvas && !entryStage && stage != HuddleStage.NEARBY &&
+                    stage != HuddleStage.HISTORY -> if (nearby != null) HuddleStage.NEARBY else HuddleStage.ENTRY
+
+                else -> stage
+            },
     )
 }
 
 /** User intent only; the ViewModel owns stroke identity, scheduling, and room actions. */
 sealed interface HuddleUiEvent {
-    data class NameChanged(val value: String) : HuddleUiEvent
-    data class ConnectionTextChanged(val value: String) : HuddleUiEvent
-    data class ColorSelected(val argb: Long) : HuddleUiEvent
-    data class BrushWidthChanged(val value: Float) : HuddleUiEvent
-    data class PeerSelected(val endpointId: String) : HuddleUiEvent
-    data class PeerInvitationAccepted(val id: String) : HuddleUiEvent
-    data class PeerInvitationDeclined(val id: String) : HuddleUiEvent
-    data class ProfilePhotoSelected(val file: PlatformFile) : HuddleUiEvent
-    data class ProfileOrbColorSelected(val color: OrbColor) : HuddleUiEvent
-    data class HistorySelected(val id: String) : HuddleUiEvent
-    data class Workspace(val event: CanvasWorkspaceUiEvent) : HuddleUiEvent
-    data class SavedCanvasSelected(val id: String) : HuddleUiEvent
+    data class NameChanged(
+        val value: String,
+    ) : HuddleUiEvent
+
+    data class ConnectionTextChanged(
+        val value: String,
+    ) : HuddleUiEvent
+
+    data class ColorSelected(
+        val argb: Long,
+    ) : HuddleUiEvent
+
+    data class BrushWidthChanged(
+        val value: Float,
+    ) : HuddleUiEvent
+
+    data class PeerSelected(
+        val endpointId: String,
+    ) : HuddleUiEvent
+
+    data class PeerInvitationAccepted(
+        val id: String,
+    ) : HuddleUiEvent
+
+    data class PeerInvitationDeclined(
+        val id: String,
+    ) : HuddleUiEvent
+
+    data class ProfilePhotoSelected(
+        val file: PlatformFile,
+    ) : HuddleUiEvent
+
+    data class ProfileOrbColorSelected(
+        val color: OrbColor,
+    ) : HuddleUiEvent
+
+    data class HistorySelected(
+        val id: String,
+    ) : HuddleUiEvent
+
+    data class Workspace(
+        val event: CanvasWorkspaceUiEvent,
+    ) : HuddleUiEvent
+
+    data class SavedCanvasSelected(
+        val id: String,
+    ) : HuddleUiEvent
+
     data object LoadMoreCanvases : HuddleUiEvent
+
     data object DuplicateSavedCanvas : HuddleUiEvent
+
     data object NewPrivateCanvas : HuddleUiEvent
+
     data object LoadMoreHistory : HuddleUiEvent
-    data class StrokeStarted(val point: DrawingPoint) : HuddleUiEvent
-    data class StrokeMoved(val point: DrawingPoint) : HuddleUiEvent
+
+    data class StrokeStarted(
+        val point: DrawingPoint,
+    ) : HuddleUiEvent
+
+    data class StrokeMoved(
+        val point: DrawingPoint,
+    ) : HuddleUiEvent
+
     data object StrokeEnded : HuddleUiEvent
+
     data object OpenJoin : HuddleUiEvent
+
     data object OpenNearby : HuddleUiEvent
+
     data object StartDiscovery : HuddleUiEvent
+
     data object StopDiscovery : HuddleUiEvent
+
     data object EditProfile : HuddleUiEvent
+
     data object DismissProfile : HuddleUiEvent
+
     data object SaveProfile : HuddleUiEvent
+
     data object RemoveProfilePhoto : HuddleUiEvent
+
     data object OpenRoom : HuddleUiEvent
+
     data object OpenCanvas : HuddleUiEvent
+
     data object CreateHuddle : HuddleUiEvent
+
     data object OpenTools : HuddleUiEvent
+
     data object Back : HuddleUiEvent
+
     data object Host : HuddleUiEvent
+
     data object Join : HuddleUiEvent
+
     data object Reconnect : HuddleUiEvent
+
     data object Leave : HuddleUiEvent
+
     data object ClearBoard : HuddleUiEvent
 }

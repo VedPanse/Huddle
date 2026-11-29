@@ -13,23 +13,18 @@ plugins {
 
 val ktlintVersion = libs.versions.ktlint.get()
 
-// Rules disabled because they fight Compose conventions or are stylistic preferences,
-// not correctness issues. `function-naming` collides with @Composable PascalCase and
-// backtick test names; the comment / line-length rules just nag.
-val ktlintRuleOverrides =
-    mapOf(
-        "ktlint_standard_function-naming" to "disabled",
-        "ktlint_standard_value-parameter-comment" to "disabled",
-        "ktlint_standard_max-line-length" to "disabled",
-        "ktlint_standard_no-wildcard-imports" to "disabled",
-        "ktlint_standard_property-naming" to "disabled",
-    )
-
-// Root project: only format Gradle KTS at the root.
+// Include the convention plugin build as well as runtime/test sources in subprojects.
 spotless {
+    kotlin {
+        target("build-logic/src/**/*.kt")
+        ktlint(ktlintVersion)
+            .setEditorConfigPath(rootProject.file(".editorconfig"))
+    }
     kotlinGradle {
-        target("*.gradle.kts")
-        ktlint(ktlintVersion).editorConfigOverride(ktlintRuleOverrides)
+        target("*.gradle.kts", "build-logic/**/*.gradle.kts")
+        targetExclude("**/build/**", "**/generated/**")
+        ktlint(ktlintVersion)
+            .setEditorConfigPath(rootProject.file(".editorconfig"))
     }
 }
 
@@ -40,11 +35,13 @@ subprojects {
         kotlin {
             target("src/**/*.kt")
             targetExclude("**/build/**", "**/generated/**")
-            ktlint(ktlintVersion).editorConfigOverride(ktlintRuleOverrides)
+            ktlint(ktlintVersion)
+                .setEditorConfigPath(rootProject.file(".editorconfig"))
         }
         kotlinGradle {
             target("*.gradle.kts")
-            ktlint(ktlintVersion).editorConfigOverride(ktlintRuleOverrides)
+            ktlint(ktlintVersion)
+                .setEditorConfigPath(rootProject.file(".editorconfig"))
         }
     }
 

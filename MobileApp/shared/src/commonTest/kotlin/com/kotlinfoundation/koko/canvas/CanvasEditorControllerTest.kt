@@ -33,19 +33,57 @@ import kotlin.test.assertTrue
 
 class CanvasEditorControllerTest {
     @Test
+    fun `leaving selection releases its reservations and ink color cannot recolor the old object`() {
+        val effects = mutableListOf<CanvasWorkspaceEffect>()
+        val editor = CanvasEditorController(effects::add)
+        editor.updateShared(
+            CanvasWorkspaceSharedState(
+                document = CanvasDocument(revision = 1, elements = listOf(note())),
+                userId = "host",
+                isConnected = true,
+            ),
+        )
+        editor.onUiEvent(CanvasWorkspaceUiEvent.SelectElement("note"))
+        editor.onUiEvent(CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.DRAW))
+        editor.onUiEvent(CanvasWorkspaceUiEvent.ColorSelected(0xFF93ACFF))
+        assertEquals(emptySet(), editor.uiState.value.selection)
+        assertEquals(CanvasPanel.NONE, editor.uiState.value.panel)
+        assertEquals(
+            listOf(CanvasCommand.ReleaseLease("note")),
+            effects.filterIsInstance<CanvasWorkspaceEffect.Commit>().map { it.command },
+        )
+    }
+
+    @Test
     fun `zoom preserves the world under its anchor and never submits a camera operation`() {
         val effects = mutableListOf<CanvasWorkspaceEffect>()
         val editor = CanvasEditorController(effects::add)
         val anchor = CanvasPoint(100.0, 220.0)
-        val before = editor.uiState.value.viewport.worldAt(anchor)
+        val before =
+            editor.uiState.value.viewport
+                .worldAt(anchor)
         editor.onUiEvent(CanvasWorkspaceUiEvent.Navigate(zoomFactor = 2.0, anchor = anchor))
-        val after = editor.uiState.value.viewport.worldAt(anchor)
+        val after =
+            editor.uiState.value.viewport
+                .worldAt(anchor)
         assertEquals(before.x, after.x, 0.00001)
         assertEquals(before.y, after.y, 0.00001)
         assertTrue(effects.none { it is CanvasWorkspaceEffect.Commit })
         editor.onUiEvent(CanvasWorkspaceUiEvent.Navigate(panX = 140.0, panY = -70.0))
-        assertEquals(after.x - 100.0, editor.uiState.value.viewport.worldAt(anchor).x, 0.00001)
-        assertEquals(after.y + 50.0, editor.uiState.value.viewport.worldAt(anchor).y, 0.00001)
+        assertEquals(
+            after.x - 100.0,
+            editor.uiState.value.viewport
+                .worldAt(anchor)
+                .x,
+            0.00001,
+        )
+        assertEquals(
+            after.y + 50.0,
+            editor.uiState.value.viewport
+                .worldAt(anchor)
+                .y,
+            0.00001,
+        )
     }
 
     @Test
@@ -88,10 +126,14 @@ class CanvasEditorControllerTest {
     fun `long gestures keep bounded live samples and preserve endpoints`() {
         var largest = 0
         var committed: CanvasElement? = null
-        val editor = CanvasEditorController { effect ->
-            if (effect is CanvasWorkspaceEffect.InkPreview) largest = maxOf(largest, (effect.element?.content as? CanvasContent.Ink)?.points?.size ?: 0)
-            if (effect is CanvasWorkspaceEffect.Commit && effect.command is CanvasCommand.Add) committed = effect.command.element
-        }
+        val editor =
+            CanvasEditorController { effect ->
+                if (effect is CanvasWorkspaceEffect.InkPreview) {
+                    largest =
+                        maxOf(largest, (effect.element?.content as? CanvasContent.Ink)?.points?.size ?: 0)
+                }
+                if (effect is CanvasWorkspaceEffect.Commit && effect.command is CanvasCommand.Add) committed = effect.command.element
+            }
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerDown(CanvasPoint(0.0, 0.0)))
         repeat(3000) { editor.onUiEvent(CanvasWorkspaceUiEvent.PointerMoved(CanvasPoint((it + 1) * 2.0, 20.0))) }
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerUp)
@@ -106,17 +148,35 @@ class CanvasEditorControllerTest {
     fun `selection move uses accepted versions and a canceled move never submits a transform`() {
         val effects = mutableListOf<CanvasWorkspaceEffect>()
         val editor = CanvasEditorController(effects::add)
-        editor.updateShared(CanvasWorkspaceSharedState(document = CanvasDocument(revision = 3, elements = listOf(note())), userId = "host", isConnected = true))
+        editor.updateShared(
+            CanvasWorkspaceSharedState(
+                document = CanvasDocument(revision = 3, elements = listOf(note())),
+                userId = "host",
+                isConnected = true,
+            ),
+        )
         editor.onUiEvent(CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.SELECT))
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerDown(CanvasPoint(150.0, 150.0)))
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerMoved(CanvasPoint(190.0, 180.0)))
         editor.onUiEvent(CanvasWorkspaceUiEvent.CancelGesture)
         assertTrue(effects.filterIsInstance<CanvasWorkspaceEffect.Commit>().none { it.command is CanvasCommand.Transform })
-        assertEquals(100.0, editor.uiState.value.elements.single().bounds.x)
+        assertEquals(
+            100.0,
+            editor.uiState.value.elements
+                .single()
+                .bounds.x,
+        )
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerDown(CanvasPoint(150.0, 150.0)))
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerMoved(CanvasPoint(190.0, 180.0)))
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerUp)
-        val transform = assertIs<CanvasCommand.Transform>(effects.filterIsInstance<CanvasWorkspaceEffect.Commit>().single { it.command is CanvasCommand.Transform }.command)
+        val transform =
+            assertIs<CanvasCommand.Transform>(
+                effects
+                    .filterIsInstance<CanvasWorkspaceEffect.Commit>()
+                    .single {
+                        it.command is CanvasCommand.Transform
+                    }.command,
+            )
         assertEquals(3L, transform.targets.single().version)
         assertEquals(40.0, transform.transform.translationX)
         assertEquals(30.0, transform.transform.translationY)
@@ -126,7 +186,13 @@ class CanvasEditorControllerTest {
     fun `read only archive and another participant's lease reject edit intents`() {
         val effects = mutableListOf<CanvasWorkspaceEffect>()
         val editor = CanvasEditorController(effects::add)
-        val shared = CanvasWorkspaceSharedState(document = CanvasDocument(revision = 3, elements = listOf(note())), userId = "host", isConnected = true, readOnly = true)
+        val shared =
+            CanvasWorkspaceSharedState(
+                document = CanvasDocument(revision = 3, elements = listOf(note())),
+                userId = "host",
+                isConnected = true,
+                readOnly = true,
+            )
         editor.updateShared(shared)
         editor.onUiEvent(CanvasWorkspaceUiEvent.Add(CanvasAddKind.DICE))
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerDown(CanvasPoint(1.0, 1.0)))
@@ -184,7 +250,12 @@ class CanvasEditorControllerTest {
         assertEquals(4, elements.map { it.id }.distinct().size)
         assertEquals(3, elements.count { it.content is CanvasContent.Note })
         assertEquals(1, elements.count { it.content is CanvasContent.Frame })
-        assertEquals(elements.map { it.id }.toSet(), editor.uiState.value.elements.map { it.id }.toSet())
+        assertEquals(
+            elements.map { it.id }.toSet(),
+            editor.uiState.value.elements
+                .map { it.id }
+                .toSet(),
+        )
     }
 
     @Test
@@ -206,11 +277,21 @@ class CanvasEditorControllerTest {
         editor.onUiEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.REPLAY))
         assertFalse(editor.uiState.value.canEdit)
         editor.onUiEvent(CanvasWorkspaceUiEvent.ReplayPositionChanged(0))
-        assertTrue(editor.uiState.value.document.elements.isEmpty())
+        assertTrue(
+            editor.uiState.value.document.elements
+                .isEmpty(),
+        )
         editor.onUiEvent(CanvasWorkspaceUiEvent.Add(CanvasAddKind.DICE))
         assertTrue(effects.none { it is CanvasWorkspaceEffect.Commit })
         editor.onUiEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.ALL))
-        assertEquals(0L, effects.filterIsInstance<CanvasWorkspaceEffect.Export>().single().document?.revision)
+        assertEquals(
+            0L,
+            effects
+                .filterIsInstance<CanvasWorkspaceEffect.Export>()
+                .single()
+                .document
+                ?.revision,
+        )
         editor.onUiEvent(CanvasWorkspaceUiEvent.ReplayPositionChanged(null))
         assertEquals(current, editor.uiState.value.document)
         assertEquals(current, editor.uiState.value.shared.document)
@@ -248,9 +329,13 @@ class CanvasEditorControllerTest {
         assertNull(editor.uiState.value.replayIndex)
         assertNull(editor.uiState.value.editor)
         assertNull(editor.uiState.value.galleryRoundIndex)
-        assertTrue(editor.uiState.value.selection.isEmpty())
+        assertTrue(
+            editor.uiState.value.selection
+                .isEmpty(),
+        )
         assertTrue(editor.uiState.value.canEdit)
     }
 
-    private fun note() = CanvasElement("note", "host", CanvasBounds(100.0, 100.0, 100.0, 100.0), CanvasContent.Note("Keep this"), version = 3)
+    private fun note() =
+        CanvasElement("note", "host", CanvasBounds(100.0, 100.0, 100.0, 100.0), CanvasContent.Note("Keep this"), version = 3)
 }

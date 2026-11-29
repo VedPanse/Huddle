@@ -23,17 +23,18 @@ data class HuddleColors(
 
 /** Orbital is deliberately dark in both system appearance modes. */
 object HuddlePalette {
-    val orbital = HuddleColors(
-        background = Color(0xFF000000),
-        paper = Color(0xFF161616),
-        ink = Color(0xFFF8F9F7),
-        muted = Color(0xFFB0B2B2),
-        line = Color(0xFF262A29),
-        accent = Color(0xFFA9F4C5),
-        accentText = Color(0xFFA9F4C5),
-        accentSoft = Color(0xFF153328),
-        green = Color(0xFFA9F4C5),
-    )
+    val orbital =
+        HuddleColors(
+            background = Color(0xFF000000),
+            paper = Color(0xFF161616),
+            ink = Color(0xFFF8F9F7),
+            muted = Color(0xFFB0B2B2),
+            line = Color(0xFF262A29),
+            accent = Color(0xFFA9F4C5),
+            accentText = Color(0xFFA9F4C5),
+            accentSoft = Color(0xFF153328),
+            green = Color(0xFFA9F4C5),
+        )
     val light: HuddleColors = orbital
     val dark: HuddleColors = orbital
     val coral = Color(0xFFFF535B)

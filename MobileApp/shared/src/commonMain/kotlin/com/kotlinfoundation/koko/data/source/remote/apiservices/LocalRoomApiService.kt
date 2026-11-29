@@ -19,11 +19,18 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
 /** Raw local WebSocket I/O; no Firebase interceptor, remote base URL, or credential logging. */
-class LocalRoomApiService(private val client: HttpClient) {
-    suspend fun connect(invite: RoomInvite, participant: Participant, resumeToken: String): DefaultClientWebSocketSession {
-        val session = withTimeoutOrNull(10_000) {
-            client.webSocketSession { url("ws://${invite.host}:${invite.port}/room") }
-        } ?: error("The desktop did not respond. Check the Wi-Fi and firewall, then try again.")
+class LocalRoomApiService(
+    private val client: HttpClient,
+) {
+    suspend fun connect(
+        invite: RoomInvite,
+        participant: Participant,
+        resumeToken: String,
+    ): DefaultClientWebSocketSession {
+        val session =
+            withTimeoutOrNull(10_000) {
+                client.webSocketSession { url("ws://${invite.host}:${invite.port}/room") }
+            } ?: error("The desktop did not respond. Check the Wi-Fi and firewall, then try again.")
         try {
             send(session, JoinRoomRequest(invite.token, participant.id, participant.name, resumeToken = resumeToken))
             return session
@@ -33,13 +40,17 @@ class LocalRoomApiService(private val client: HttpClient) {
         }
     }
 
-    suspend fun send(session: DefaultClientWebSocketSession, request: ClientMessageRequest) {
+    suspend fun send(
+        session: DefaultClientWebSocketSession,
+        request: ClientMessageRequest,
+    ) {
         val text = DrawingProtocol.json.encodeToString<ClientMessageRequest>(request)
         require(text.encodeToByteArray().size <= DrawingProtocol.MAX_FRAME_BYTES) { "The drawing update is too large." }
-        val sent = withTimeoutOrNull(5_000) {
-            session.send(text)
-            true
-        } ?: false
+        val sent =
+            withTimeoutOrNull(5_000) {
+                session.send(text)
+                true
+            } ?: false
         if (!sent) {
             session.cancel()
             error("The connection stopped responding. Reconnect to refresh the canvas.")

@@ -6,7 +6,8 @@ import com.kotlinfoundation.koko.data.source.nearby.IosNearbyPlatform
 import com.kotlinfoundation.koko.data.source.nearby.NearbyTransport
 import org.koin.dsl.module
 
-actual val nearbyPlatformModule = module {
-    single<DatabaseProvider> { DatabaseProviderImpl() }
-    factory<NearbyTransport> { IosNearbyPlatform.createTransport() }
-}
+actual val nearbyPlatformModule =
+    module {
+        single<DatabaseProvider> { DatabaseProviderImpl() }
+        factory<NearbyTransport> { IosNearbyPlatform.createTransport() }
+    }

@@ -31,21 +31,24 @@ actual fun rememberLocalNetworkPermissionState(onResult: (Boolean) -> Unit): App
     val activity = context.findActivity()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val callback by rememberUpdatedState(onResult)
+
     fun granted() = context.checkSelfPermission(LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED
     var permissionGranted by remember { mutableStateOf(granted()) }
     var rationale by remember { mutableStateOf(activity?.shouldShowRequestPermissionRationale(LOCAL_NETWORK_PERMISSION) == true) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { accepted ->
-        permissionGranted = accepted
-        rationale = activity?.shouldShowRequestPermissionRationale(LOCAL_NETWORK_PERMISSION) == true
-        callback(accepted)
-    }
-    DisposableEffect(lifecycle, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                permissionGranted = granted()
-                rationale = activity?.shouldShowRequestPermissionRationale(LOCAL_NETWORK_PERMISSION) == true
-            }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { accepted ->
+            permissionGranted = accepted
+            rationale = activity?.shouldShowRequestPermissionRationale(LOCAL_NETWORK_PERMISSION) == true
+            callback(accepted)
         }
+    DisposableEffect(lifecycle, context) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    permissionGranted = granted()
+                    rationale = activity?.shouldShowRequestPermissionRationale(LOCAL_NETWORK_PERMISSION) == true
+                }
+            }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
@@ -53,7 +56,9 @@ actual fun rememberLocalNetworkPermissionState(onResult: (Boolean) -> Unit): App
         object : AppPermissionState {
             override val isGranted get() = permissionGranted
             override val shouldShowRationale get() = rationale
+
             override fun request() = launcher.launch(LOCAL_NETWORK_PERMISSION)
+
             override fun openSettings() {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))

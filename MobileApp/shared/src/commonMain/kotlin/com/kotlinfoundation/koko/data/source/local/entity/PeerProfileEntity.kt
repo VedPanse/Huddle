@@ -22,4 +22,5 @@ data class PeerProfileEntity(
 
 fun PeerProfileEntity.toModel(): PeerProfile = PeerProfile(id, displayName, photoBytes.toList(), OrbColor.fromId(orbColor))
 
-fun PeerProfile.toEntity(): PeerProfileEntity = PeerProfileEntity(id = id, displayName = displayName, photoBytes = photoBytes.toByteArray(), orbColor = orbColor.id)
+fun PeerProfile.toEntity(): PeerProfileEntity =
+    PeerProfileEntity(id = id, displayName = displayName, photoBytes = photoBytes.toByteArray(), orbColor = orbColor.id)

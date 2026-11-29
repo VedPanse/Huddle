@@ -25,42 +25,49 @@ import kotlin.test.assertTrue
 
 class CanvasMediaImportTest {
     @Test
-    fun `wide transparent local image becomes a bounded aspect preserving metadata free JPEG`() {
-        val source = BufferedImage(2400, 1200, BufferedImage.TYPE_INT_ARGB)
-        val graphics = source.createGraphics()
-        graphics.color = Color(220, 120, 40, 180)
-        graphics.fillRect(0, 0, 2400, 1200)
-        graphics.dispose()
-        val bytes = ByteArrayOutputStream().also { ImageIO.write(source, "png", it) }.toByteArray()
-        source.flush()
-        val result = prepareCanvasImage(bytes)
-        assertEquals(2.0, result.width.toDouble() / result.height, .02)
-        assertTrue(maxOf(result.width, result.height) <= 1024)
-        assertTrue(result.bytes.size <= CanvasAssetLimits.MAX_PHOTO_BYTES)
-        assertEquals(result.width to result.height, canvasJpegDimensions(result.bytes))
-        ImageIO.read(ByteArrayInputStream(result.bytes)).also {
-            assertEquals(result.width, it.width)
-            it.flush()
+    fun `wide transparent local image becomes a bounded aspect preserving metadata free JPEG`() =
+        runTest {
+            val source = BufferedImage(2400, 1200, BufferedImage.TYPE_INT_ARGB)
+            val graphics = source.createGraphics()
+            graphics.color = Color(220, 120, 40, 180)
+            graphics.fillRect(0, 0, 2400, 1200)
+            graphics.dispose()
+            val bytes = ByteArrayOutputStream().also { ImageIO.write(source, "png", it) }.toByteArray()
+            source.flush()
+            val result = prepareCanvasImage(bytes)
+            assertEquals(2.0, result.width.toDouble() / result.height, .02)
+            assertTrue(maxOf(result.width, result.height) <= 1024)
+            assertTrue(result.bytes.size <= CanvasAssetLimits.MAX_PHOTO_BYTES)
+            assertEquals(result.width to result.height, canvasJpegDimensions(result.bytes))
+            ImageIO.read(ByteArrayInputStream(result.bytes)).also {
+                assertEquals(result.width, it.width)
+                it.flush()
+            }
+            assertFailsWith<IllegalArgumentException> { prepareCanvasImage("not an image".encodeToByteArray()) }
         }
-        assertFailsWith<IllegalArgumentException> { prepareCanvasImage("not an image".encodeToByteArray()) }
-    }
 
     @Test
-    fun `portable SHA matches JDK at block boundaries and file reads stop at their configured cap`() = runTest {
-        for (size in listOf(55, 56, 63, 64, 65, 100_000)) {
-            val bytes = ByteArray(size) { it.toByte() }
-            val expected = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
-            assertEquals(expected, canvasSha256(bytes))
+    fun `portable SHA matches JDK at block boundaries and file reads stop at their configured cap`() =
+        runTest {
+            for (size in listOf(55, 56, 63, 64, 65, 100_000)) {
+                val bytes = ByteArray(size) { it.toByte() }
+                val expected =
+                    MessageDigest
+                        .getInstance(
+                            "SHA-256",
+                        ).digest(bytes)
+                        .joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+                assertEquals(expected, canvasSha256(bytes))
+            }
+            val file = Files.createTempFile("huddle-canvas-media", ".bin")
+            try {
+                Files.write(file, ByteArray(128))
+                assertFailsWith<IllegalArgumentException> { readCanvasSource(PlatformFile(file.toString()), 100) }
+                assertEquals(128, readCanvasSource(PlatformFile(file.toString()), 128).size)
+            } finally {
+                Files.deleteIfExists(file)
+            }
         }
-        val file = Files.createTempFile("huddle-canvas-media", ".bin")
-        try {
-            Files.write(file, ByteArray(128))
-            assertFailsWith<IllegalArgumentException> { readCanvasSource(PlatformFile(file.toString()), 100) }
-            assertEquals(128, readCanvasSource(PlatformFile(file.toString()), 128).size)
-        } finally {
-            Files.deleteIfExists(file)
-        }
-    }
 
     @Test
     fun `PNG export and downloaded names reject invalid envelopes and path components`() {

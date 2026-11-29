@@ -70,10 +70,12 @@ fun SharedDrawingCanvas(
                     if (!enabled) return@pointerInput
                     awaitEachGesture {
                         val first = awaitFirstDown(requireUnconsumed = false)
-                        fun normalized(position: Offset) = DrawingPoint(
-                            x = (position.x / size.width).coerceIn(0f, 1f),
-                            y = (position.y / size.height).coerceIn(0f, 1f),
-                        )
+
+                        fun normalized(position: Offset) =
+                            DrawingPoint(
+                                x = (position.x / size.width).coerceIn(0f, 1f),
+                                y = (position.y / size.height).coerceIn(0f, 1f),
+                            )
                         first.consume()
                         start.value(normalized(first.position))
                         try {
@@ -136,10 +138,11 @@ private fun DrawScope.renderStroke(stroke: DrawingStroke) {
     if (stroke.points.size == 1) {
         drawCircle(color, radius = width / 2, center = Offset(first.x * size.width, first.y * size.height))
     } else {
-        val path = Path().apply {
-            moveTo(first.x * size.width, first.y * size.height)
-            stroke.points.drop(1).forEach { point -> lineTo(point.x * size.width, point.y * size.height) }
-        }
+        val path =
+            Path().apply {
+                moveTo(first.x * size.width, first.y * size.height)
+                stroke.points.drop(1).forEach { point -> lineTo(point.x * size.width, point.y * size.height) }
+            }
         drawPath(path, color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }

@@ -16,7 +16,9 @@ import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyLimits
 
 /** Host-only authority. Public connections never appear in this activity until explicit admission. */
-internal class NearbyHostedActivity(private var owner: PeerProfile) {
+internal class NearbyHostedActivity(
+    private var owner: PeerProfile,
+) {
     val id: String = uuid4().toString()
     var board: DrawingBoard = DrawingBoard()
         private set
@@ -25,14 +27,18 @@ internal class NearbyHostedActivity(private var owner: PeerProfile) {
     val endpoints: Set<String> get() = admitted.keys.toSet()
     val hasGuests: Boolean get() = admitted.isNotEmpty()
 
-    fun admit(endpointId: String, profile: PeerProfile) {
+    fun admit(
+        endpointId: String,
+        profile: PeerProfile,
+    ) {
         require(profile.id != owner.id) { "The host is already in this room." }
         require(admitted.none { it.key != endpointId && it.value.id == profile.id }) { "This person is already connected." }
         require(endpointId in admitted || admitted.size < NearbyLimits.MAX_PARTICIPANTS - 1) { "This room already has eight people." }
         if (profile.id !in credentials) {
             while (credentials.size >= NearbyLimits.MAX_PARTICIPANTS - 1) {
-                val inactive = credentials.keys.firstOrNull { id -> admitted.values.none { it.id == id } }
-                    ?: error("This room already has eight people.")
+                val inactive =
+                    credentials.keys.firstOrNull { id -> admitted.values.none { it.id == id } }
+                        ?: error("This room already has eight people.")
                 credentials.remove(inactive)
             }
             credentials[profile.id] = uuid4().toString().replace("-", "")
@@ -40,18 +46,28 @@ internal class NearbyHostedActivity(private var owner: PeerProfile) {
         admitted[endpointId] = profile
     }
 
-    fun resume(endpointId: String, profile: PeerProfile, credential: String) {
+    fun resume(
+        endpointId: String,
+        profile: PeerProfile,
+        credential: String,
+    ) {
         require(credential.length == 32 && credentials[profile.id] == credential) { "This person needs a new activity invitation." }
         admit(endpointId, profile)
     }
 
-    fun remove(endpointId: String, revoke: Boolean): Boolean {
+    fun remove(
+        endpointId: String,
+        revoke: Boolean,
+    ): Boolean {
         val removed = admitted.remove(endpointId) ?: return false
         if (revoke) credentials.remove(removed.id)
         return true
     }
 
-    fun updateProfile(endpointId: String, profile: PeerProfile) {
+    fun updateProfile(
+        endpointId: String,
+        profile: PeerProfile,
+    ) {
         val previous = admitted[endpointId] ?: return
         require(previous.id == profile.id)
         admitted[endpointId] = profile
@@ -62,18 +78,27 @@ internal class NearbyHostedActivity(private var owner: PeerProfile) {
         owner = profile
     }
 
-    fun update(endpointId: String, request: ActivityStrokeRequest): ActivityHostResponse? {
+    fun update(
+        endpointId: String,
+        request: ActivityStrokeRequest,
+    ): ActivityHostResponse? {
         require(request.activityId == id) { "This drawing activity has ended." }
         val profile = requireNotNull(admitted[endpointId]) { "Accept an activity invitation before drawing." }
         return update(request.stroke.asDomain(profile.id), request.generation)
     }
 
-    fun updateOwn(stroke: DrawingStroke, generation: Long): ActivityHostResponse? {
+    fun updateOwn(
+        stroke: DrawingStroke,
+        generation: Long,
+    ): ActivityHostResponse? {
         require(stroke.authorId == owner.id) { "You can only send your own strokes." }
         return update(stroke, generation)
     }
 
-    private fun update(stroke: DrawingStroke, generation: Long): ActivityHostResponse? {
+    private fun update(
+        stroke: DrawingStroke,
+        generation: Long,
+    ): ActivityHostResponse? {
         require(generation == board.generation) { "The canvas was cleared. Start a new stroke." }
         val next = board.update(stroke)
         if (next === board) return null
@@ -94,17 +119,26 @@ internal class NearbyHostedActivity(private var owner: PeerProfile) {
 
     fun members(): ActivityHostResponse = ActivityHostResponse(id, ParticipantsChangedResponse(participants().map { it.asResponse() }))
 
-    fun asRoomState(): DrawingRoomState = DrawingRoomState(
-        status = RoomConnectionStatus.CONNECTED,
-        board = board,
-        participants = participants(),
-        participantId = owner.id,
-        isHost = true,
-    )
+    fun asRoomState(): DrawingRoomState =
+        DrawingRoomState(
+            status = RoomConnectionStatus.CONNECTED,
+            board = board,
+            participants = participants(),
+            participantId = owner.id,
+            isHost = true,
+        )
 
-    private fun participants(): List<Participant> = listOf(Participant(owner.id, owner.displayName)) + admitted.values.map { Participant(it.id, it.displayName) }
+    private fun participants(): List<Participant> =
+        listOf(Participant(owner.id, owner.displayName)) + admitted.values.map { Participant(it.id, it.displayName) }
 
-    private fun snapshotBody(value: DrawingBoard = board): RoomSnapshotResponse = RoomSnapshotResponse(id, value.asResponse(), participants().map { it.asResponse() })
+    private fun snapshotBody(value: DrawingBoard = board): RoomSnapshotResponse =
+        RoomSnapshotResponse(
+            id,
+            value.asResponse(),
+            participants().map {
+                it.asResponse()
+            },
+        )
 
     private fun ensureSnapshotFits(value: DrawingBoard) {
         require(NearbyProtocol.encode(ActivityHostResponse(id, snapshotBody(value))).size <= DrawingProtocol.MAX_FRAME_BYTES - 4096) {

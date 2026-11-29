@@ -18,7 +18,9 @@ data class GenerationOutputEntity(
     @ColumnInfo(name = "input_params_as_string") val inputParamsAsString: String = "",
     @ColumnInfo(name = "output_file_name") val outputFileName: String? = null,
     @ColumnInfo(name = "output_file_type") val outputFileType: String? = null,
-    @ColumnInfo("created_at") val createdAt: Long = Clock.System.now()
-        .toEpochMilliseconds(),
+    @ColumnInfo("created_at") val createdAt: Long =
+        Clock.System
+            .now()
+            .toEpochMilliseconds(),
     @ColumnInfo(name = "status") val status: String? = null,
 )

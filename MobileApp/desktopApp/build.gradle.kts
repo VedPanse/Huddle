@@ -23,7 +23,11 @@ val buildNearbyMacHelper by tasks.registering(Exec::class) {
     enabled = hostIsMac
     workingDir(nativeHelperDirectory)
     commandLine("/bin/bash", nativeHelperDirectory.file("scripts/build-helper.sh").asFile.absolutePath, "debug")
-    inputs.files(nativeHelperDirectory.file("Package.swift"), nativeHelperDirectory.file("Package.resolved"), nativeHelperDirectory.file("Info.plist"))
+    inputs.files(
+        nativeHelperDirectory.file("Package.swift"),
+        nativeHelperDirectory.file("Package.resolved"),
+        nativeHelperDirectory.file("Info.plist"),
+    )
     inputs.dir(nativeHelperDirectory.dir("Sources"))
     inputs.file(nativeHelperDirectory.file("scripts/build-helper.sh"))
     outputs.dir(nativeHelperDirectory.dir("build/HuddleNearbyHelper.app"))
@@ -48,10 +52,11 @@ compose.desktop {
                 bundleID = "com.kotlinfoundation.koko"
                 iconFile.set(rootProject.file("branding/icons/huddle-macos.icns"))
                 infoPlist {
-                    extraKeysRawXml = """
+                    extraKeysRawXml =
+                        """
                         <key>NSBluetoothAlwaysUsageDescription</key>
                         <string>Huddle uses Bluetooth to find people nearby and share your chosen public profile and drawings.</string>
-                    """.trimIndent()
+                        """.trimIndent()
                 }
             }
             windows {
@@ -69,9 +74,13 @@ compose.desktop {
 tasks.matching { it.name in setOf("createDistributable", "createReleaseDistributable") }.configureEach {
     if (hostIsMac) {
         val distribution = if (name == "createReleaseDistributable") "main-release" else "main"
-        val helperExecutable = layout.buildDirectory.file(
-            "compose/binaries/$distribution/app/Huddle.app/Contents/app/resources/nearby/HuddleNearbyHelper.app/Contents/MacOS/huddle-nearby-bridge",
-        ).get().asFile
+        val helperExecutable =
+            layout.buildDirectory
+                .file(
+                    "compose/binaries/$distribution/app/Huddle.app/Contents/app/resources/nearby/" +
+                        "HuddleNearbyHelper.app/Contents/MacOS/huddle-nearby-bridge",
+                ).get()
+                .asFile
         outputs.upToDateWhen { helperExecutable.canExecute() }
         doLast {
             check(helperExecutable.isFile && helperExecutable.setExecutable(true, false)) {

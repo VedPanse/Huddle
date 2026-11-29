@@ -18,18 +18,35 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 /** Local data and presentation graph; platform modules provide Room and native Nearby adapters. */
-private val huddleModule = module {
-    single<Logger> { NapierLogger() }
-    single { PeerProfileRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
-    single { HuddleHistoryRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
-    single { CanvasStorageRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
-    single { CanvasAssetRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
-    factory { ProfilePhotoLoader(BackgroundExecutor(defaultAsyncDispatcher)) }
-    factory { NearbyRoomRepository(get(), get(), defaultAsyncDispatcher, BackgroundExecutor(defaultAsyncDispatcher), historyRepository = get(), assets = get()) }
-    // Add new view models below
-    viewModel {
-        HuddleViewModel(get<NearbyRoomRepository>(), get<ProfilePhotoLoader>(), get<HuddleHistoryRepository>(), get<CanvasStorageRepository>(), get<CanvasAssetRepository>(), showProfileOnLaunch = AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH)
+private val huddleModule =
+    module {
+        single<Logger> { NapierLogger() }
+        single { PeerProfileRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
+        single { HuddleHistoryRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
+        single { CanvasStorageRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
+        single { CanvasAssetRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
+        factory { ProfilePhotoLoader(BackgroundExecutor(defaultAsyncDispatcher)) }
+        factory {
+            NearbyRoomRepository(
+                get(),
+                get(),
+                defaultAsyncDispatcher,
+                BackgroundExecutor(defaultAsyncDispatcher),
+                historyRepository = get(),
+                assets = get(),
+            )
+        }
+        // Add new view models below
+        viewModel {
+            HuddleViewModel(
+                get<NearbyRoomRepository>(),
+                get<ProfilePhotoLoader>(),
+                get<HuddleHistoryRepository>(),
+                get<CanvasStorageRepository>(),
+                get<CanvasAssetRepository>(),
+                showProfileOnLaunch = AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH,
+            )
+        }
     }
-}
 
 internal val appModules: List<Module> = listOf(huddleModule, nearbyPlatformModule, databaseModule)

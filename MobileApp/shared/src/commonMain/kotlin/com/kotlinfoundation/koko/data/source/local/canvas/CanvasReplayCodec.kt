@@ -13,25 +13,30 @@ import kotlinx.serialization.encodeToString
 object CanvasReplayCodec {
     const val MAX_BYTES = 8 * 1024 * 1024
 
-    fun encode(replay: CanvasReplay): String = DrawingProtocol.json.encodeToString(replay.asResponse()).also {
-        require(it.encodeToByteArray().size <= MAX_BYTES) { "The saved replay is too large." }
-    }
+    fun encode(replay: CanvasReplay): String =
+        DrawingProtocol.json.encodeToString(replay.asResponse()).also {
+            require(it.encodeToByteArray().size <= MAX_BYTES) { "The saved replay is too large." }
+        }
 
     fun decode(value: String): CanvasReplay {
         require(value.encodeToByteArray().size in 1..MAX_BYTES) { "Invalid saved replay size." }
         val response = DrawingProtocol.json.decodeFromString<CanvasReplayResponse>(value)
         require(response.schemaVersion == 1 && response.steps.size <= CanvasReplay.MAX_STEPS) { "Unsupported saved replay." }
         val base = CanvasDocumentCodec.decode(response.base)
-        val steps = response.steps.map { step ->
-            val changes = CanvasDocumentCodec.decode(step.changes)
-            require(changes.id == base.id && changes.revision == step.revision && changes.generation == step.generation)
-            CanvasReplayStep(step.revision, step.generation, changes.elements, step.deleted.toSet())
-        }
+        val steps =
+            response.steps.map { step ->
+                val changes = CanvasDocumentCodec.decode(step.changes)
+                require(changes.id == base.id && changes.revision == step.revision && changes.generation == step.generation)
+                CanvasReplayStep(step.revision, step.generation, changes.elements, step.deleted.toSet())
+            }
         return CanvasReplay(base, steps).also { it.frame(it.frameCount - 1) }
     }
 
     /** Retains recent observations within both the transition count and serialized byte budget. */
-    fun appendBounded(previous: CanvasReplay?, document: CanvasDocument): CanvasReplay {
+    fun appendBounded(
+        previous: CanvasReplay?,
+        document: CanvasDocument,
+    ): CanvasReplay {
         var replay = previous?.append(document) ?: CanvasReplay(document)
         while (true) {
             try {
@@ -44,12 +49,19 @@ object CanvasReplayCodec {
         }
     }
 
-    private fun CanvasReplay.asResponse() = CanvasReplayResponse(
-        base = CanvasDocumentCodec.encode(base),
-        steps = steps.map { step ->
-            CanvasReplayStepResponse(step.revision, step.generation, CanvasDocumentCodec.encode(CanvasDocument(base.id, step.revision, step.generation, step.changed)), step.deleted.sorted())
-        },
-    )
+    private fun CanvasReplay.asResponse() =
+        CanvasReplayResponse(
+            base = CanvasDocumentCodec.encode(base),
+            steps =
+                steps.map { step ->
+                    CanvasReplayStepResponse(
+                        step.revision,
+                        step.generation,
+                        CanvasDocumentCodec.encode(CanvasDocument(base.id, step.revision, step.generation, step.changed)),
+                        step.deleted.sorted(),
+                    )
+                },
+        )
 }
 
 @Serializable

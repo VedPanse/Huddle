@@ -15,10 +15,30 @@ data class CanvasAsset(
 ) {
     init {
         requireValidDrawingId(id)
-        require(name.isNotBlank() && name.length <= 128 && name.none { it < ' ' || it == '\u007f' || it == '/' || it == '\\' }) { "Invalid asset filename." }
-        require(mimeType.length in 1..96 && mimeType.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "/.+-" }) { "Invalid asset type." }
+        require(
+            name.isNotBlank() && name.length <= 128 &&
+                name.none {
+                    it < ' ' || it == '\u007f' || it == '/' || it == '\\'
+                },
+        ) { "Invalid asset filename." }
+        require(
+            mimeType.length in 1..96 &&
+                mimeType.all {
+                    it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "/.+-"
+                },
+        ) { "Invalid asset type." }
         require(sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' }) { "Invalid asset digest." }
-        require(bytes.isNotEmpty() && bytes.size <= if (kind == CanvasAssetKind.PHOTO) CanvasAssetLimits.MAX_PHOTO_BYTES else CanvasAssetLimits.MAX_FILE_BYTES) { "The canvas asset is too large." }
+        require(
+            bytes.isNotEmpty() &&
+                bytes.size <=
+                if (kind ==
+                    CanvasAssetKind.PHOTO
+                ) {
+                    CanvasAssetLimits.MAX_PHOTO_BYTES
+                } else {
+                    CanvasAssetLimits.MAX_FILE_BYTES
+                },
+        ) { "The canvas asset is too large." }
         if (kind == CanvasAssetKind.PHOTO) {
             require(mimeType == "image/jpeg" && width in 1..1024 && height in 1..1024) { "Invalid canvas photo dimensions or type." }
         } else {

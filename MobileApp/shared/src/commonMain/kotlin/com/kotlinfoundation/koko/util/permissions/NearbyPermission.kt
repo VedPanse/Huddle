@@ -10,6 +10,8 @@ expect fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit = {}): AppP
 internal object GrantedNearbyPermission : AppPermissionState {
     override val isGranted = true
     override val shouldShowRationale = false
+
     override fun request() = Unit
+
     override fun openSettings() = Unit
 }

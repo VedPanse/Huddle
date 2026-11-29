@@ -15,105 +15,189 @@ import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiEvent
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiState
 
 /** Explicit demo data never enters a repository or native transport. */
-internal fun nearbyDemoState() = HuddleUiState(
-    stage = HuddleStage.NEARBY,
-    displayName = "Ved",
-    nearby = NearbyPeopleState(
-        profile = PeerProfile("demo-self", "Ved"),
-        isLoadingProfile = false,
-        people = listOf(
-            "Alex" to OrbColor.LAVA,
-            "Mia" to OrbColor.GLACIER,
-            "Sam" to OrbColor.VIOLET,
-            "Zara" to OrbColor.ROSE,
-            "Noah" to OrbColor.AMBER,
-        ).mapIndexed { index, (name, color) ->
-            NearbyPerson("demo-endpoint-$index", PeerProfile("demo-person-$index", name, orbColor = color))
-        },
-    ),
-)
+internal fun nearbyDemoState() =
+    HuddleUiState(
+        stage = HuddleStage.NEARBY,
+        displayName = "Ved",
+        nearby =
+            NearbyPeopleState(
+                profile = PeerProfile("demo-self", "Ved"),
+                isLoadingProfile = false,
+                people =
+                    listOf(
+                        "Alex" to OrbColor.LAVA,
+                        "Mia" to OrbColor.GLACIER,
+                        "Sam" to OrbColor.VIOLET,
+                        "Zara" to OrbColor.ROSE,
+                        "Noah" to OrbColor.AMBER,
+                    ).mapIndexed { index, (name, color) ->
+                        NearbyPerson("demo-endpoint-$index", PeerProfile("demo-person-$index", name, orbColor = color))
+                    },
+            ),
+    )
 
 /** Local demonstration actions. Canvas state stays in memory and never admits simulated invitees. */
 internal fun HuddleUiState.withNearbyDemoEvent(event: HuddleUiEvent): HuddleUiState {
     val people = nearby ?: return this
     return when (event) {
-        is HuddleUiEvent.PeerSelected -> if (people.people.any { it.endpointId == event.endpointId }) {
-            copy(nearby = people.copy(outgoingInvitations = people.outgoingInvitations + event.endpointId))
-        } else {
-            this
-        }
-
-        HuddleUiEvent.CreateHuddle -> when {
-            !canCreateHuddle -> this
-
-            hasRoom -> finishDemoStroke().copy(stage = HuddleStage.CANVAS)
-
-            else -> {
-                val profile = people.profile ?: return this
-                copy(
-                    stage = HuddleStage.CANVAS,
-                    room = DrawingRoomState(
-                        status = RoomConnectionStatus.CONNECTED,
-                        participantId = profile.id,
-                        participants = listOf(Participant(profile.id, profile.displayName)),
-                        isHost = true,
-                    ),
-                )
+        is HuddleUiEvent.PeerSelected -> {
+            if (people.people.any { it.endpointId == event.endpointId }) {
+                copy(nearby = people.copy(outgoingInvitations = people.outgoingInvitations + event.endpointId))
+            } else {
+                this
             }
         }
 
-        HuddleUiEvent.OpenCanvas -> if (hasRoom) finishDemoStroke().copy(stage = HuddleStage.CANVAS) else this
+        HuddleUiEvent.CreateHuddle -> {
+            when {
+                !canCreateHuddle -> {
+                    this
+                }
 
-        HuddleUiEvent.OpenRoom -> if (hasRoom) finishDemoStroke().copy(stage = HuddleStage.ROOM) else this
+                hasRoom -> {
+                    finishDemoStroke().copy(stage = HuddleStage.CANVAS)
+                }
 
-        HuddleUiEvent.OpenTools -> if (hasRoom) finishDemoStroke().copy(stage = HuddleStage.TOOLS) else this
-
-        HuddleUiEvent.OpenNearby -> finishDemoStroke().copy(stage = HuddleStage.NEARBY)
-
-        HuddleUiEvent.Back -> finishDemoStroke().copy(stage = if (stage == HuddleStage.TOOLS || stage == HuddleStage.ROOM) HuddleStage.CANVAS else HuddleStage.NEARBY)
-
-        HuddleUiEvent.Leave -> copy(stage = HuddleStage.NEARBY, room = DrawingRoomState(), draftStroke = null, nearby = people.copy(outgoingInvitations = emptySet()))
-
-        is HuddleUiEvent.ColorSelected -> if (event.argb in HuddleUiState.BRUSH_COLORS) copy(selectedColor = event.argb) else this
-
-        is HuddleUiEvent.BrushWidthChanged -> if (event.value.isFinite()) copy(brushWidth = event.value.coerceIn(HuddleUiState.MIN_BRUSH_WIDTH, HuddleUiState.MAX_BRUSH_WIDTH)) else this
-
-        is HuddleUiEvent.StrokeStarted -> if (canDraw && room.board.strokes.size < DrawingLimits.MAX_STROKES) {
-            finishDemoStroke().copy(draftStroke = DrawingStroke(uuid4().toString(), room.participantId, selectedColor, brushWidth, listOf(event.point)))
-        } else {
-            this
+                else -> {
+                    val profile = people.profile ?: return this
+                    copy(
+                        stage = HuddleStage.CANVAS,
+                        room =
+                            DrawingRoomState(
+                                status = RoomConnectionStatus.CONNECTED,
+                                participantId = profile.id,
+                                participants = listOf(Participant(profile.id, profile.displayName)),
+                                isHost = true,
+                            ),
+                    )
+                }
+            }
         }
 
-        is HuddleUiEvent.StrokeMoved -> if (canDraw && draftStroke != null && draftStroke.points.size < DrawingLimits.MAX_POINTS_PER_STROKE && draftStroke.points.last() != event.point) {
-            copy(draftStroke = draftStroke.copy(points = draftStroke.points + event.point))
-        } else {
-            this
+        HuddleUiEvent.OpenCanvas -> {
+            if (hasRoom) finishDemoStroke().copy(stage = HuddleStage.CANVAS) else this
         }
 
-        HuddleUiEvent.StrokeEnded -> finishDemoStroke()
-
-        HuddleUiEvent.ClearBoard -> if (isConnected && room.isHost) copy(room = room.copy(board = room.board.clear()), draftStroke = null) else this
-
-        HuddleUiEvent.EditProfile -> copy(isEditingProfile = true)
-
-        HuddleUiEvent.DismissProfile -> copy(isEditingProfile = false, displayName = people.profile?.displayName.orEmpty(), profileOrbColor = people.profile?.orbColor ?: OrbColor.EMERALD)
-
-        is HuddleUiEvent.NameChanged -> copy(displayName = event.value.filter { it >= ' ' && it != '\u007f' }.take(DrawingLimits.MAX_NAME_LENGTH))
-
-        is HuddleUiEvent.ProfileOrbColorSelected -> copy(profileOrbColor = event.color)
-
-        HuddleUiEvent.SaveProfile -> if (displayName.trim().isNotEmpty()) {
-            copy(isEditingProfile = false, nearby = people.copy(profile = people.profile?.copy(displayName = displayName.trim(), orbColor = profileOrbColor)))
-        } else {
-            this
+        HuddleUiEvent.OpenRoom -> {
+            if (hasRoom) finishDemoStroke().copy(stage = HuddleStage.ROOM) else this
         }
 
-        else -> this
+        HuddleUiEvent.OpenTools -> {
+            if (hasRoom) finishDemoStroke().copy(stage = HuddleStage.TOOLS) else this
+        }
+
+        HuddleUiEvent.OpenNearby -> {
+            finishDemoStroke().copy(stage = HuddleStage.NEARBY)
+        }
+
+        HuddleUiEvent.Back -> {
+            finishDemoStroke().copy(
+                stage =
+                    if (stage == HuddleStage.TOOLS ||
+                        stage == HuddleStage.ROOM
+                    ) {
+                        HuddleStage.CANVAS
+                    } else {
+                        HuddleStage.NEARBY
+                    },
+            )
+        }
+
+        HuddleUiEvent.Leave -> {
+            copy(
+                stage = HuddleStage.NEARBY,
+                room = DrawingRoomState(),
+                draftStroke = null,
+                nearby = people.copy(outgoingInvitations = emptySet()),
+            )
+        }
+
+        is HuddleUiEvent.ColorSelected -> {
+            if (event.argb in HuddleUiState.BRUSH_COLORS) copy(selectedColor = event.argb) else this
+        }
+
+        is HuddleUiEvent.BrushWidthChanged -> {
+            if (event.value.isFinite()) {
+                copy(
+                    brushWidth = event.value.coerceIn(HuddleUiState.MIN_BRUSH_WIDTH, HuddleUiState.MAX_BRUSH_WIDTH),
+                )
+            } else {
+                this
+            }
+        }
+
+        is HuddleUiEvent.StrokeStarted -> {
+            if (canDraw && room.board.strokes.size < DrawingLimits.MAX_STROKES) {
+                finishDemoStroke().copy(
+                    draftStroke = DrawingStroke(uuid4().toString(), room.participantId, selectedColor, brushWidth, listOf(event.point)),
+                )
+            } else {
+                this
+            }
+        }
+
+        is HuddleUiEvent.StrokeMoved -> {
+            if (canDraw && draftStroke != null && draftStroke.points.size < DrawingLimits.MAX_POINTS_PER_STROKE &&
+                draftStroke.points.last() != event.point
+            ) {
+                copy(draftStroke = draftStroke.copy(points = draftStroke.points + event.point))
+            } else {
+                this
+            }
+        }
+
+        HuddleUiEvent.StrokeEnded -> {
+            finishDemoStroke()
+        }
+
+        HuddleUiEvent.ClearBoard -> {
+            if (isConnected && room.isHost) copy(room = room.copy(board = room.board.clear()), draftStroke = null) else this
+        }
+
+        HuddleUiEvent.EditProfile -> {
+            copy(isEditingProfile = true)
+        }
+
+        HuddleUiEvent.DismissProfile -> {
+            copy(
+                isEditingProfile = false,
+                displayName = people.profile?.displayName.orEmpty(),
+                profileOrbColor =
+                    people.profile?.orbColor ?: OrbColor.EMERALD,
+            )
+        }
+
+        is HuddleUiEvent.NameChanged -> {
+            copy(displayName = event.value.filter { it >= ' ' && it != '\u007f' }.take(DrawingLimits.MAX_NAME_LENGTH))
+        }
+
+        is HuddleUiEvent.ProfileOrbColorSelected -> {
+            copy(profileOrbColor = event.color)
+        }
+
+        HuddleUiEvent.SaveProfile -> {
+            if (displayName.trim().isNotEmpty()) {
+                copy(
+                    isEditingProfile = false,
+                    nearby = people.copy(profile = people.profile?.copy(displayName = displayName.trim(), orbColor = profileOrbColor)),
+                )
+            } else {
+                this
+            }
+        }
+
+        else -> {
+            this
+        }
     }
 }
 
 private fun HuddleUiState.finishDemoStroke(): HuddleUiState {
     val stroke = draftStroke ?: return this
-    if (room.board.strokes.size >= DrawingLimits.MAX_STROKES && room.board.strokes.none { it.id == stroke.id }) return copy(draftStroke = null)
+    if (room.board.strokes.size >= DrawingLimits.MAX_STROKES &&
+        room.board.strokes.none { it.id == stroke.id }
+    ) {
+        return copy(draftStroke = null)
+    }
     return copy(room = room.copy(board = room.board.update(stroke)), draftStroke = null)
 }

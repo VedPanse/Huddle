@@ -18,12 +18,14 @@ fun main() {
     FileKit.init("com.kotlinfoundation.koko")
     AppInitializer.initialize {}
     application {
-        val windowIcon = remember {
-            val source = checkNotNull(Thread.currentThread().contextClassLoader.getResourceAsStream("huddle-window-icon.png")) {
-                "The bundled Huddle window icon is missing."
+        val windowIcon =
+            remember {
+                val source =
+                    checkNotNull(Thread.currentThread().contextClassLoader.getResourceAsStream("huddle-window-icon.png")) {
+                        "The bundled Huddle window icon is missing."
+                    }
+                source.use { BitmapPainter(loadImageBitmap(it)) }
             }
-            source.use { BitmapPainter(loadImageBitmap(it)) }
-        }
         Window(
             onCloseRequest = ::exitApplication,
             title = if (nearbyDemo) "Huddle · Nearby demo" else "Huddle",

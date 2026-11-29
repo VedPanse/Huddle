@@ -3,6 +3,7 @@ package com.kotlinfoundation.koko.data.source.nearby
 /** Creates an independent native session for each repository; simulator capability stays explicit. */
 interface IosNearbyDriverFactory {
     val isSupported: Boolean
+
     fun create(): NativeNearbyDriver
 }
 
@@ -15,7 +16,8 @@ object IosNearbyPlatform {
         driverFactory = factory
     }
 
-    internal fun createTransport(): NearbyTransport = driverFactory?.takeIf { it.isSupported }?.let {
-        NativeNearbyTransport(it.create(), kotlinx.coroutines.Dispatchers.Main.immediate)
-    } ?: UnsupportedNearbyTransport()
+    internal fun createTransport(): NearbyTransport =
+        driverFactory?.takeIf { it.isSupported }?.let {
+            NativeNearbyTransport(it.create(), kotlinx.coroutines.Dispatchers.Main.immediate)
+        } ?: UnsupportedNearbyTransport()
 }

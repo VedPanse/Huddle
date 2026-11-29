@@ -25,18 +25,40 @@ enum class NativeNearbyCommand { START, CONNECT, APPROVE, REJECT, SEND, DISCONNE
  */
 interface NativeNearbyDriver {
     fun setListener(listener: NativeNearbyListener?)
-    fun execute(command: NativeNearbyCommand, endpointId: String?, bytes: ByteArray?, completion: (String?) -> Unit)
+
+    fun execute(
+        command: NativeNearbyCommand,
+        endpointId: String?,
+        bytes: ByteArray?,
+        completion: (String?) -> Unit,
+    )
+
     fun close()
 }
 
 /** Bounded byte callbacks; native streams and native resource/file payloads are deliberately absent. */
 interface NativeNearbyListener {
-    fun found(endpointId: String, endpointInfo: ByteArray)
+    fun found(
+        endpointId: String,
+        endpointInfo: ByteArray,
+    )
+
     fun lost(endpointId: String)
-    fun connectionRequested(endpointId: String, endpointInfo: ByteArray)
+
+    fun connectionRequested(
+        endpointId: String,
+        endpointInfo: ByteArray,
+    )
+
     fun connected(endpointId: String)
+
     fun disconnected(endpointId: String)
-    fun bytesReceived(endpointId: String, bytes: ByteArray)
+
+    fun bytesReceived(
+        endpointId: String,
+        bytes: ByteArray,
+    )
+
     fun failure(message: String)
 }
 
@@ -57,86 +79,136 @@ internal class NativeNearbyTransport(
     private val commands = Mutex()
 
     override val isSupported = true
-    override val events: Flow<NearbyTransportEvent> = flow {
-        val discovered = linkedSetOf<String>()
-        val connected = linkedSetOf<String>()
-        for (event in callbacks) {
-            when (event) {
-                is NearbyTransportEvent.Found -> discovered.add(event.endpointId)
-                is NearbyTransportEvent.Lost -> discovered.remove(event.endpointId)
-                is NearbyTransportEvent.ConnectionRequested -> connected.add(event.endpointId)
-                is NearbyTransportEvent.Connected -> connected.add(event.endpointId)
-                is NearbyTransportEvent.Disconnected -> connected.remove(event.endpointId)
-                else -> Unit
+    override val events: Flow<NearbyTransportEvent> =
+        flow {
+            val discovered = linkedSetOf<String>()
+            val connected = linkedSetOf<String>()
+            for (event in callbacks) {
+                when (event) {
+                    is NearbyTransportEvent.Found -> discovered.add(event.endpointId)
+                    is NearbyTransportEvent.Lost -> discovered.remove(event.endpointId)
+                    is NearbyTransportEvent.ConnectionRequested -> connected.add(event.endpointId)
+                    is NearbyTransportEvent.Connected -> connected.add(event.endpointId)
+                    is NearbyTransportEvent.Disconnected -> connected.remove(event.endpointId)
+                    else -> Unit
+                }
+                if (discovered.size > MAX_ENDPOINTS || connected.size > MAX_ENDPOINTS) {
+                    finish("Too many native nearby endpoints. Reopen Huddle to retry.")
+                    break
+                }
+                emit(event)
             }
-            if (discovered.size > MAX_ENDPOINTS || connected.size > MAX_ENDPOINTS) {
-                finish("Too many native nearby endpoints. Reopen Huddle to retry.")
-                break
+            terminalFailure.value?.let { message ->
+                emit(NearbyTransportEvent.Failure(message))
+                discovered.forEach { emit(NearbyTransportEvent.Lost(it)) }
+                connected.forEach { emit(NearbyTransportEvent.Disconnected(it)) }
             }
-            emit(event)
         }
-        terminalFailure.value?.let { message ->
-            emit(NearbyTransportEvent.Failure(message))
-            discovered.forEach { emit(NearbyTransportEvent.Lost(it)) }
-            connected.forEach { emit(NearbyTransportEvent.Disconnected(it)) }
-        }
-    }
 
     init {
         require(commandTimeoutMillis > 0)
-        driver.setListener(object : NativeNearbyListener {
-            override fun found(endpointId: String, endpointInfo: ByteArray) = profile(endpointId, endpointInfo, false)
-            override fun connectionRequested(endpointId: String, endpointInfo: ByteArray) = profile(endpointId, endpointInfo, true)
-            override fun lost(endpointId: String) = endpoint(endpointId, NearbyTransportEvent.Lost(endpointId))
-            override fun connected(endpointId: String) = endpoint(endpointId, NearbyTransportEvent.Connected(endpointId))
-            override fun disconnected(endpointId: String) = endpoint(endpointId, NearbyTransportEvent.Disconnected(endpointId))
-            override fun bytesReceived(endpointId: String, bytes: ByteArray) {
-                if (!validEndpoint(endpointId) || bytes.size > NearbyConfiguration.MAX_PAYLOAD_BYTES) {
-                    finish("Invalid native nearby payload. Reopen Huddle to retry.")
-                    return
+        driver.setListener(
+            object : NativeNearbyListener {
+                override fun found(
+                    endpointId: String,
+                    endpointInfo: ByteArray,
+                ) = profile(endpointId, endpointInfo, false)
+
+                override fun connectionRequested(
+                    endpointId: String,
+                    endpointInfo: ByteArray,
+                ) = profile(endpointId, endpointInfo, true)
+
+                override fun lost(endpointId: String) = endpoint(endpointId, NearbyTransportEvent.Lost(endpointId))
+
+                override fun connected(endpointId: String) = endpoint(endpointId, NearbyTransportEvent.Connected(endpointId))
+
+                override fun disconnected(endpointId: String) = endpoint(endpointId, NearbyTransportEvent.Disconnected(endpointId))
+
+                override fun bytesReceived(
+                    endpointId: String,
+                    bytes: ByteArray,
+                ) {
+                    if (!validEndpoint(endpointId) || bytes.size > NearbyConfiguration.MAX_PAYLOAD_BYTES) {
+                        finish("Invalid native nearby payload. Reopen Huddle to retry.")
+                        return
+                    }
+                    emitCallback(NearbyTransportEvent.BytesReceived(endpointId, bytes.copyOf()))
                 }
-                emitCallback(NearbyTransportEvent.BytesReceived(endpointId, bytes.copyOf()))
-            }
-            override fun failure(message: String) {
-                emitCallback(NearbyTransportEvent.Failure(message.take(512).ifBlank { "Nearby Bluetooth failed." }))
-            }
-            private fun endpoint(endpointId: String, event: NearbyTransportEvent) {
-                if (validEndpoint(endpointId)) emitCallback(event) else finish("Invalid native nearby endpoint. Reopen Huddle to retry.")
-            }
-            private fun profile(endpointId: String, info: ByteArray, requested: Boolean) {
-                if (!validEndpoint(endpointId) || info.isEmpty() || info.size > NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) {
-                    finish("Invalid native nearby announcement. Reopen Huddle to retry.")
-                    return
+
+                override fun failure(message: String) {
+                    emitCallback(NearbyTransportEvent.Failure(message.take(512).ifBlank { "Nearby Bluetooth failed." }))
                 }
-                emitCallback(
-                    if (requested) {
-                        NearbyTransportEvent.ConnectionRequested(endpointId, info.copyOf())
+
+                private fun endpoint(
+                    endpointId: String,
+                    event: NearbyTransportEvent,
+                ) {
+                    if (validEndpoint(
+                            endpointId,
+                        )
+                    ) {
+                        emitCallback(event)
                     } else {
-                        NearbyTransportEvent.Found(endpointId, info.copyOf())
-                    },
-                )
-            }
-        })
+                        finish("Invalid native nearby endpoint. Reopen Huddle to retry.")
+                    }
+                }
+
+                private fun profile(
+                    endpointId: String,
+                    info: ByteArray,
+                    requested: Boolean,
+                ) {
+                    if (!validEndpoint(endpointId) || info.isEmpty() || info.size > NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) {
+                        finish("Invalid native nearby announcement. Reopen Huddle to retry.")
+                        return
+                    }
+                    emitCallback(
+                        if (requested) {
+                            NearbyTransportEvent.ConnectionRequested(endpointId, info.copyOf())
+                        } else {
+                            NearbyTransportEvent.Found(endpointId, info.copyOf())
+                        },
+                    )
+                }
+            },
+        )
     }
 
     override suspend fun start(endpointInfo: ByteArray) {
         requireProfile(endpointInfo)
         command(NativeNearbyCommand.START, bytes = endpointInfo)
     }
-    override suspend fun connect(endpointId: String, endpointInfo: ByteArray) {
+
+    override suspend fun connect(
+        endpointId: String,
+        endpointInfo: ByteArray,
+    ) {
         requireProfile(endpointInfo)
         command(NativeNearbyCommand.CONNECT, endpointId, endpointInfo)
     }
+
     override suspend fun approve(endpointId: String) = command(NativeNearbyCommand.APPROVE, endpointId)
+
     override suspend fun reject(endpointId: String) = command(NativeNearbyCommand.REJECT, endpointId)
-    override suspend fun send(endpointId: String, bytes: ByteArray) {
+
+    override suspend fun send(
+        endpointId: String,
+        bytes: ByteArray,
+    ) {
         require(bytes.size <= NearbyConfiguration.MAX_PAYLOAD_BYTES)
         command(NativeNearbyCommand.SEND, endpointId, bytes)
     }
+
     override suspend fun disconnect(endpointId: String) = command(NativeNearbyCommand.DISCONNECT, endpointId)
+
     override suspend fun stopDiscovery() = command(NativeNearbyCommand.STOP_DISCOVERY)
 
-    private suspend fun command(type: NativeNearbyCommand, endpointId: String? = null, bytes: ByteArray? = null) {
+    private suspend fun command(
+        type: NativeNearbyCommand,
+        endpointId: String? = null,
+        bytes: ByteArray? = null,
+    ) {
         val snapshot = bytes?.copyOf()
         withContext(dispatcher) {
             if (endpointId != null) require(validEndpoint(endpointId)) { "Invalid nearby endpoint." }
@@ -173,7 +245,11 @@ internal class NativeNearbyTransport(
         if (!closed.compareAndSet(expect = false, update = true)) return
         terminalFailure.value = message
         pendingCommand.getAndUpdate { null }?.let { continuation ->
-            if (continuation.isActive) continuation.resumeWithException(IllegalStateException(message ?: "The native nearby session was closed."))
+            if (continuation.isActive) {
+                continuation.resumeWithException(
+                    IllegalStateException(message ?: "The native nearby session was closed."),
+                )
+            }
         }
         driver.setListener(null)
         driver.close()
@@ -188,7 +264,9 @@ internal class NativeNearbyTransport(
 
     private companion object {
         const val MAX_ENDPOINTS = 128
-        fun validEndpoint(endpoint: String) = endpoint.isNotBlank() && endpoint.encodeToByteArray().size <= 128 &&
-            endpoint.none { it < ' ' || it == '\u007f' }
+
+        fun validEndpoint(endpoint: String) =
+            endpoint.isNotBlank() && endpoint.encodeToByteArray().size <= 128 &&
+                endpoint.none { it < ' ' || it == '\u007f' }
     }
 }

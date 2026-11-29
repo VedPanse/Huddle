@@ -45,7 +45,10 @@ private const val FRAME_INTERVAL_NANOS = 16_000_000L
  * infinite-animation testing policy. A fixed phase never starts an animation coroutine.
  */
 @Composable
-internal fun rememberOrbitalPhase(animated: Boolean, phaseOverride: Float?): State<Float> {
+internal fun rememberOrbitalPhase(
+    animated: Boolean,
+    phaseOverride: Float?,
+): State<Float> {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val phase = remember { mutableFloatStateOf(ORBITAL_STILL_PHASE) }
     val fixedPhase = phaseOverride?.takeIf { it.isFinite() }?.let { ((it % 1f) + 1f) % 1f }
@@ -93,14 +96,15 @@ internal fun OrbitalFlowSurface(
     modifier: Modifier = Modifier,
     lowDetail: Boolean = false,
 ) {
-    val paint = remember(image, filter) {
-        Paint().apply {
-            shader = ImageShader(image)
-            colorFilter = filter
-            isAntiAlias = true
-            filterQuality = FilterQuality.Low
+    val paint =
+        remember(image, filter) {
+            Paint().apply {
+                shader = ImageShader(image)
+                colorFilter = filter
+                isAntiAlias = true
+                filterQuality = FilterQuality.Low
+            }
         }
-    }
     Box(
         modifier.drawWithCache {
             val mesh = OrbitalFluidMesh(size, image.width, image.height, lowDetail)
@@ -118,7 +122,13 @@ internal fun OrbitalFlowSurface(
     )
 }
 
-private fun DrawScope.drawGelMass(palette: OrbitalMaterialPalette, center: Offset, radius: Float, angle: Float, index: Int) {
+private fun DrawScope.drawGelMass(
+    palette: OrbitalMaterialPalette,
+    center: Offset,
+    radius: Float,
+    angle: Float,
+    index: Int,
+) {
     val local = angle + index * 2.0944f
     val origin = center + Offset(sin(local) * radius * .39f, cos(local * 2 + .4f) * radius * .31f)
     val width = radius * (.54f + .08f * sin(local * 2))
@@ -150,21 +160,29 @@ private fun DrawScope.drawGelMass(palette: OrbitalMaterialPalette, center: Offse
     )
 }
 
-private fun DrawScope.drawSoftGelField(origin: Offset, width: Float, height: Float, rotation: Float, light: Color, liquid: Color) {
+private fun DrawScope.drawSoftGelField(
+    origin: Offset,
+    width: Float,
+    height: Float,
+    rotation: Float,
+    light: Color,
+    liquid: Color,
+) {
     withTransform({
         translate(origin.x, origin.y)
         rotate(rotation, pivot = Offset.Zero)
         scale(width, height, pivot = Offset.Zero)
     }) {
         drawCircle(
-            brush = Brush.radialGradient(
-                0f to light,
-                .30f to liquid,
-                .62f to liquid.copy(alpha = liquid.alpha * .30f),
-                1f to Color.Transparent,
-                center = Offset.Zero,
-                radius = 1f,
-            ),
+            brush =
+                Brush.radialGradient(
+                    0f to light,
+                    .30f to liquid,
+                    .62f to liquid.copy(alpha = liquid.alpha * .30f),
+                    1f to Color.Transparent,
+                    center = Offset.Zero,
+                    radius = 1f,
+                ),
             radius = 1f,
             center = Offset.Zero,
             blendMode = BlendMode.Screen,
@@ -172,7 +190,12 @@ private fun DrawScope.drawSoftGelField(origin: Offset, width: Float, height: Flo
     }
 }
 
-private fun DrawScope.drawSphericalDepth(palette: OrbitalMaterialPalette, center: Offset, radius: Float, angle: Float) {
+private fun DrawScope.drawSphericalDepth(
+    palette: OrbitalMaterialPalette,
+    center: Offset,
+    radius: Float,
+    angle: Float,
+) {
     val shadow = center + Offset(cos(angle) * radius * .30f, sin(angle * 2) * radius * .23f)
     drawCircle(
         brush = Brush.radialGradient(listOf(palette.shade.copy(alpha = .30f), Color.Transparent), shadow, radius * .68f),

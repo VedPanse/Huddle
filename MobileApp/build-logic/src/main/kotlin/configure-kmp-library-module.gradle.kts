@@ -13,9 +13,18 @@ pluginManager.apply("org.jetbrains.kotlin.multiplatform")
 pluginManager.apply("com.android.kotlin.multiplatform.library")
 
 private val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
-private val androidCompileSdk = libs.findVersion("android-compileSdk").get().requiredVersion.toInt()
-private val androidMinSdk = libs.findVersion("android-minSdk").get().requiredVersion.toInt()
-
+private val androidCompileSdk =
+    libs
+        .findVersion("android-compileSdk")
+        .get()
+        .requiredVersion
+        .toInt()
+private val androidMinSdk =
+    libs
+        .findVersion("android-minSdk")
+        .get()
+        .requiredVersion
+        .toInt()
 
 kotlinMultiplatform {
 

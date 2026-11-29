@@ -88,10 +88,11 @@ class DrawingBoardTest {
 
     @Test
     fun `board rejects too many strokes without losing accepted work`() {
-        val full = DrawingBoard(
-            revision = DrawingLimits.MAX_STROKES.toLong(),
-            strokes = List(DrawingLimits.MAX_STROKES) { stroke().copy(id = "stroke-$it") },
-        )
+        val full =
+            DrawingBoard(
+                revision = DrawingLimits.MAX_STROKES.toLong(),
+                strokes = List(DrawingLimits.MAX_STROKES) { stroke().copy(id = "stroke-$it") },
+            )
 
         assertFailsWith<IllegalArgumentException> { full.update(stroke().copy(id = "overflow")) }
         assertEquals(DrawingLimits.MAX_STROKES, full.strokes.size)
@@ -148,11 +149,12 @@ class DrawingBoardTest {
         }
     }
 
-    private fun stroke(): DrawingStroke = DrawingStroke(
-        id = "stroke-1",
-        authorId = "artist",
-        colorArgb = 0xFF142850L,
-        width = 0.005f,
-        points = listOf(DrawingPoint(0.1f, 0.2f), DrawingPoint(0.3f, 0.4f)),
-    )
+    private fun stroke(): DrawingStroke =
+        DrawingStroke(
+            id = "stroke-1",
+            authorId = "artist",
+            colorArgb = 0xFF142850L,
+            width = 0.005f,
+            points = listOf(DrawingPoint(0.1f, 0.2f), DrawingPoint(0.3f, 0.4f)),
+        )
 }

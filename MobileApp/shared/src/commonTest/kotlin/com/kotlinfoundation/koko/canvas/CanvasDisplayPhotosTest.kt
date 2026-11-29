@@ -13,8 +13,21 @@ import kotlin.test.assertTrue
 class CanvasDisplayPhotosTest {
     @Test
     fun `display chooses visible frontmost photos and excludes files and offscreen photos`() {
-        val photos = (0..39).map { CanvasElement("photo-$it", "self", CanvasBounds(0.0, 0.0, 100.0, 100.0), CanvasContent.Photo("asset-$it"), zIndex = it) }
-        val document = CanvasDocument(elements = photos + CanvasElement("file", "self", CanvasBounds(0.0, 0.0, 100.0, 100.0), CanvasContent.FileCard("file-data", "notes.pdf", "application/pdf", 100)))
+        val photos =
+            (0..39).map {
+                CanvasElement("photo-$it", "self", CanvasBounds(0.0, 0.0, 100.0, 100.0), CanvasContent.Photo("asset-$it"), zIndex = it)
+            }
+        val document =
+            CanvasDocument(
+                elements =
+                    photos +
+                        CanvasElement(
+                            "file",
+                            "self",
+                            CanvasBounds(0.0, 0.0, 100.0, 100.0),
+                            CanvasContent.FileCard("file-data", "notes.pdf", "application/pdf", 100),
+                        ),
+            )
         val ids = visibleCanvasPhotoIds(document, CanvasBounds(0.0, 0.0, 100.0, 100.0))
         assertEquals(32, ids.size)
         assertEquals("asset-39", ids.first())

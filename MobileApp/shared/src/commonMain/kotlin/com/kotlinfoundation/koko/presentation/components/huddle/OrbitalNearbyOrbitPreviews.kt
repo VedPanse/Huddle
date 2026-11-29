@@ -10,7 +10,16 @@ import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiState
 private fun orbitPreviewState(): HuddleUiState {
     val state = nearbyDemoState()
     val nearby = requireNotNull(state.nearby)
-    return state.copy(nearby = nearby.copy(outgoingInvitations = nearby.people.take(3).map { it.endpointId }.toSet()))
+    return state.copy(
+        nearby =
+            nearby.copy(
+                outgoingInvitations =
+                    nearby.people
+                        .take(3)
+                        .map { it.endpointId }
+                        .toSet(),
+            ),
+    )
 }
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=420")

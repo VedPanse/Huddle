@@ -12,6 +12,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -41,157 +44,192 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class OrbitalNearbyOrbitTest {
     @Test
-    fun `selecting a person creates a rich local demo canvas with tools clear and leave`() = runComposeUiTest {
-        mainClock.autoAdvance = false
-        var latest: HuddleUiState? = null
-        setContent { AppTheme { com.kotlinfoundation.koko.presentation.components.huddle.HuddleNearbyDemo(onState = { latest = it }) } }
-        onNodeWithText("Your people, right here.").assertIsDisplayed()
-        onNodeWithTag("nearby-create-huddle").assertDoesNotExist()
-        onNodeWithContentDescription("Huddle with Alex").performClick()
-        mainClock.advanceTimeBy(100)
-        onNodeWithTag("nearby-create-huddle").assertIsDisplayed().assertIsEnabled().performClick()
-        mainClock.advanceTimeBy(100)
-        onNodeWithTag("huddle_canvas").assertIsDisplayed().assertIsEnabled()
-        runOnIdle {
-            val state = assertNotNull(latest)
-            assertEquals(HuddleStage.CANVAS, state.stage)
-            assertEquals(listOf("demo-self"), state.room.participants.map { it.id }, "Pending demo invitations never imply another person's real consent.")
+    fun `selecting a person creates a rich local demo canvas with tools clear and leave`() =
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            var latest: HuddleUiState? = null
+            setContent {
+                AppTheme {
+                    com.kotlinfoundation.koko.presentation.components.huddle
+                        .HuddleNearbyDemo(onState = { latest = it })
+                }
+            }
+            onNodeWithText("Your people, right here.").assertIsDisplayed()
+            onNodeWithTag("nearby-create-huddle").assertDoesNotExist()
+            onNodeWithContentDescription("Huddle with Alex").performClick()
+            mainClock.advanceTimeBy(100)
+            onNodeWithTag("nearby-create-huddle").assertIsDisplayed().assertIsEnabled().performClick()
+            mainClock.advanceTimeBy(100)
+            onNodeWithTag("huddle_canvas").assertIsDisplayed().assertIsEnabled()
+            runOnIdle {
+                val state = assertNotNull(latest)
+                assertEquals(HuddleStage.CANVAS, state.stage)
+                assertEquals(
+                    listOf("demo-self"),
+                    state.room.participants.map {
+                        it.id
+                    },
+                    "Pending demo invitations never imply another person's real consent.",
+                )
+            }
+            onNodeWithTag("huddle_canvas").performTouchInput {
+                down(Offset(width * .25f, height * .30f))
+                moveTo(Offset(width * .70f, height * .35f))
+                up()
+            }
+            mainClock.advanceTimeBy(200)
+            runOnIdle {
+                val element =
+                    assertNotNull(latest)
+                        .workspace.document.elements
+                        .single()
+                assertEquals("demo-self", element.authorId)
+                assertTrue((element.content as com.kotlinfoundation.koko.domain.model.canvas.CanvasContent.Ink).points.size >= 2)
+            }
+            onNodeWithTag("canvas-tool-draw").performClick()
+            mainClock.advanceTimeBy(100)
+            onNode(hasContentDescription("Color #93acff") and hasAnyAncestor(hasTestTag("canvas-panel"))).performClick()
+            onNodeWithContentDescription("Width").performSemanticsAction(SemanticsActions.SetProgress) { it(8f) }
+            onNodeWithContentDescription("Close").performClick()
+            mainClock.advanceTimeBy(100)
+            onNodeWithTag("huddle_canvas").performTouchInput {
+                down(Offset(width * .25f, height * .60f))
+                moveTo(Offset(width * .70f, height * .65f))
+                up()
+            }
+            mainClock.advanceTimeBy(200)
+            runOnIdle {
+                val elements = assertNotNull(latest).workspace.document.elements
+                assertEquals(2, elements.size)
+                val ink = elements.last().content as com.kotlinfoundation.koko.domain.model.canvas.CanvasContent.Ink
+                assertEquals(0xFF93ACFF, ink.colorArgb)
+                assertEquals(8.0, ink.width)
+            }
+            onNodeWithTag("canvas-tool-undo").assertIsEnabled().performClick()
+            mainClock.advanceTimeBy(200)
+            runOnIdle {
+                assertEquals(
+                    1,
+                    assertNotNull(latest)
+                        .workspace.document.elements.size,
+                )
+            }
+            onNodeWithTag("canvas-board-menu").performClick()
+            mainClock.advanceTimeBy(100)
+            onNodeWithText("Clear canvas").performClick()
+            mainClock.advanceTimeBy(100)
+            onNodeWithText("Clear the shared canvas?").assertIsDisplayed()
+            runOnIdle {
+                assertEquals(
+                    1,
+                    assertNotNull(latest)
+                        .workspace.document.elements.size,
+                )
+            }
+            onNodeWithTag("canvas-confirm-clear").performClick()
+            mainClock.advanceTimeBy(400)
+            runOnIdle {
+                assertTrue(
+                    assertNotNull(latest)
+                        .workspace.document.elements
+                        .isEmpty(),
+                )
+                assertEquals(1L, assertNotNull(latest).workspace.document.generation)
+            }
+            onNodeWithTag("canvas-board-menu").performClick()
+            mainClock.advanceTimeBy(100)
+            onNodeWithText("Leave huddle").performClick()
+            mainClock.advanceTimeBy(200)
+            onNodeWithTag("nearby-center-orb").assertIsDisplayed()
+            onNodeWithTag("huddle_canvas").assertDoesNotExist()
+            runOnIdle { assertFalse(assertNotNull(latest).hasRoom) }
         }
-        onNodeWithTag("huddle_canvas").performTouchInput {
-            down(Offset(width * .25f, height * .30f))
-            moveTo(Offset(width * .70f, height * .35f))
-            up()
-        }
-        mainClock.advanceTimeBy(200)
-        runOnIdle {
-            val element = assertNotNull(latest).workspace.document.elements.single()
-            assertEquals("demo-self", element.authorId)
-            assertTrue((element.content as com.kotlinfoundation.koko.domain.model.canvas.CanvasContent.Ink).points.size >= 2)
-        }
-        onNodeWithTag("canvas-tool-draw").performClick()
-        mainClock.advanceTimeBy(100)
-        onNodeWithContentDescription("Color #93acff").performClick()
-        onNodeWithContentDescription("Width").performSemanticsAction(SemanticsActions.SetProgress) { it(8f) }
-        onNodeWithText("Close").performClick()
-        mainClock.advanceTimeBy(100)
-        onNodeWithTag("huddle_canvas").performTouchInput {
-            down(Offset(width * .25f, height * .60f))
-            moveTo(Offset(width * .70f, height * .65f))
-            up()
-        }
-        mainClock.advanceTimeBy(200)
-        runOnIdle {
-            val elements = assertNotNull(latest).workspace.document.elements
-            assertEquals(2, elements.size)
-            val ink = elements.last().content as com.kotlinfoundation.koko.domain.model.canvas.CanvasContent.Ink
-            assertEquals(0xFF93ACFF, ink.colorArgb)
-            assertEquals(8.0, ink.width)
-        }
-        onNodeWithTag("canvas-tool-undo").assertIsEnabled().performClick()
-        mainClock.advanceTimeBy(200)
-        runOnIdle { assertEquals(1, assertNotNull(latest).workspace.document.elements.size) }
-        onNodeWithText("More").performClick()
-        mainClock.advanceTimeBy(100)
-        onNodeWithText("Clear canvas").performClick()
-        mainClock.advanceTimeBy(100)
-        onNodeWithText("Clear the shared canvas?").assertIsDisplayed()
-        runOnIdle { assertEquals(1, assertNotNull(latest).workspace.document.elements.size) }
-        onNodeWithTag("canvas-confirm-clear").performClick()
-        mainClock.advanceTimeBy(400)
-        runOnIdle {
-            assertTrue(assertNotNull(latest).workspace.document.elements.isEmpty())
-            assertEquals(1L, assertNotNull(latest).workspace.document.generation)
-        }
-        onNodeWithText("More").performClick()
-        mainClock.advanceTimeBy(100)
-        onNodeWithText("Leave huddle").performClick()
-        mainClock.advanceTimeBy(200)
-        onNodeWithTag("nearby-center-orb").assertIsDisplayed()
-        onNodeWithTag("huddle_canvas").assertDoesNotExist()
-        runOnIdle { assertFalse(assertNotNull(latest).hasRoom) }
-    }
 
     @Test
-    fun `five nearby people stay in the rail and selecting two adds satellites around the central orb`() = runComposeUiTest {
-        mainClock.autoAdvance = false
-        val events = mutableListOf<HuddleUiEvent>()
-        setContent { NearbyOrbitFixture(OrbitLifecycleOwner(), events::add) }
+    fun `five nearby people stay in the rail and selecting two adds satellites around the central orb`() =
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            val events = mutableListOf<HuddleUiEvent>()
+            setContent { NearbyOrbitFixture(OrbitLifecycleOwner(), events::add) }
 
-        listOf("Alex", "Mia", "Sam", "Zara", "Noah").forEach { name ->
-            onNodeWithText(name).assertIsDisplayed()
-            onNodeWithContentDescription("Huddle with $name").assertIsDisplayed()
+            listOf("Alex", "Mia", "Sam", "Zara", "Noah").forEach { name ->
+                onNodeWithText(name).assertIsDisplayed()
+                onNodeWithContentDescription("Huddle with $name").assertIsDisplayed()
+            }
+            onNodeWithTag("nearby-center-orb").assertIsDisplayed()
+            onNodeWithTag("nearby-people-orbit").assertIsDisplayed()
+            onNodeWithTag("nearby-orbit-demo-endpoint-0").assertDoesNotExist()
+            onNodeWithTag("nearby-orbit-demo-endpoint-1").assertDoesNotExist()
+
+            onNodeWithContentDescription("Huddle with Alex").performClick()
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("nearby-orbit-demo-endpoint-0").assertIsDisplayed()
+            onNodeWithTag("nearby-orbit-demo-endpoint-1").assertDoesNotExist()
+            onNodeWithTag("nearby-center-orb").assertIsDisplayed()
+
+            onNodeWithContentDescription("Huddle with Mia").performClick()
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("nearby-orbit-demo-endpoint-0").assertIsDisplayed()
+            onNodeWithTag("nearby-orbit-demo-endpoint-1").assertIsDisplayed()
+            onNodeWithTag("nearby-orbit-demo-endpoint-2").assertDoesNotExist()
+            onNodeWithTag("nearby-center-orb").assertIsDisplayed()
+            assertEquals(
+                listOf<HuddleUiEvent>(HuddleUiEvent.PeerSelected("demo-endpoint-0"), HuddleUiEvent.PeerSelected("demo-endpoint-1")),
+                events,
+            )
         }
-        onNodeWithTag("nearby-center-orb").assertIsDisplayed()
-        onNodeWithTag("nearby-people-orbit").assertIsDisplayed()
-        onNodeWithTag("nearby-orbit-demo-endpoint-0").assertDoesNotExist()
-        onNodeWithTag("nearby-orbit-demo-endpoint-1").assertDoesNotExist()
-
-        onNodeWithContentDescription("Huddle with Alex").performClick()
-        mainClock.advanceTimeByFrame()
-        onNodeWithTag("nearby-orbit-demo-endpoint-0").assertIsDisplayed()
-        onNodeWithTag("nearby-orbit-demo-endpoint-1").assertDoesNotExist()
-        onNodeWithTag("nearby-center-orb").assertIsDisplayed()
-
-        onNodeWithContentDescription("Huddle with Mia").performClick()
-        mainClock.advanceTimeByFrame()
-        onNodeWithTag("nearby-orbit-demo-endpoint-0").assertIsDisplayed()
-        onNodeWithTag("nearby-orbit-demo-endpoint-1").assertIsDisplayed()
-        onNodeWithTag("nearby-orbit-demo-endpoint-2").assertDoesNotExist()
-        onNodeWithTag("nearby-center-orb").assertIsDisplayed()
-        assertEquals(
-            listOf<HuddleUiEvent>(HuddleUiEvent.PeerSelected("demo-endpoint-0"), HuddleUiEvent.PeerSelected("demo-endpoint-1")),
-            events,
-        )
-    }
 
     @Test
-    fun `past huddles remain reachable after selecting a nearby person`() = runComposeUiTest {
-        mainClock.autoAdvance = false
-        setContent { NearbyOrbitFixture(OrbitLifecycleOwner()) }
-        onNodeWithContentDescription("Huddle with Alex").performClick()
-        onNodeWithTag("nearby-center-orb").assertIsDisplayed()
-        onNodeWithText("Past huddles ↓").performScrollTo().performClick()
-        mainClock.advanceTimeBy(1_000)
-        onNodeWithText("Past huddles").assertIsDisplayed()
-    }
+    fun `past huddles remain reachable after selecting a nearby person`() =
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent { NearbyOrbitFixture(OrbitLifecycleOwner()) }
+            onNodeWithContentDescription("Huddle with Alex").performClick()
+            onNodeWithTag("nearby-center-orb").assertIsDisplayed()
+            onNodeWithText("Past huddles ↓").performScrollTo().performClick()
+            mainClock.advanceTimeBy(1_000)
+            onNodeWithText("Past huddles").assertIsDisplayed()
+        }
 
     @Test
-    fun `selected satellite travels around the center and pauses with the lifecycle`() = runComposeUiTest {
-        mainClock.autoAdvance = false
-        val owner = OrbitLifecycleOwner()
-        setContent { NearbyOrbitFixture(owner) }
-        onNodeWithContentDescription("Huddle with Alex").performClick()
-        mainClock.advanceTimeBy(100)
-        val first = onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center
-        mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
-        val moved = onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center
-        assertTrue((moved - first).getDistance() > 2f, "A selected person's satellite must visibly change position around the center.")
-        onNodeWithTag("nearby-center-orb").assertIsDisplayed()
+    fun `selected satellite travels around the center and pauses with the lifecycle`() =
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            val owner = OrbitLifecycleOwner()
+            setContent { NearbyOrbitFixture(owner) }
+            onNodeWithContentDescription("Huddle with Alex").performClick()
+            mainClock.advanceTimeBy(100)
+            val first = onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center
+            mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
+            val moved = onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center
+            assertTrue((moved - first).getDistance() > 2f, "A selected person's satellite must visibly change position around the center.")
+            onNodeWithTag("nearby-center-orb").assertIsDisplayed()
 
-        runOnIdle { owner.lifecycle.currentState = Lifecycle.State.CREATED }
-        mainClock.advanceTimeBy(100)
-        val paused = onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center
-        mainClock.advanceTimeBy(2_000)
-        assertEquals(paused, onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center)
+            runOnIdle { owner.lifecycle.currentState = Lifecycle.State.CREATED }
+            mainClock.advanceTimeBy(100)
+            val paused = onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center
+            mainClock.advanceTimeBy(2_000)
+            assertEquals(paused, onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center)
 
-        runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
-        mainClock.advanceTimeBy(1_000)
-        val resumed = onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center
-        assertTrue((resumed - paused).getDistance() > 2f, "Satellite motion must resume with the foreground lifecycle.")
-    }
+            runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            mainClock.advanceTimeBy(1_000)
+            val resumed = onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center
+            assertTrue((resumed - paused).getDistance() > 2f, "Satellite motion must resume with the foreground lifecycle.")
+        }
 
     @Test
-    fun `reduced motion keeps selected satellites still and available`() = runComposeUiTest(effectContext = NoOrbitMotion) {
-        mainClock.autoAdvance = false
-        setContent { NearbyOrbitFixture(OrbitLifecycleOwner()) }
-        onNodeWithContentDescription("Huddle with Alex").performClick()
-        mainClock.advanceTimeBy(100)
-        val first = onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center
-        mainClock.advanceTimeBy(2_000)
-        assertEquals(first, onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center)
-        onNodeWithTag("nearby-center-orb").assertIsDisplayed()
-        onNodeWithTag("nearby-orbit-demo-endpoint-0").assertIsDisplayed()
-    }
+    fun `reduced motion keeps selected satellites still and available`() =
+        runComposeUiTest(effectContext = NoOrbitMotion) {
+            mainClock.autoAdvance = false
+            setContent { NearbyOrbitFixture(OrbitLifecycleOwner()) }
+            onNodeWithContentDescription("Huddle with Alex").performClick()
+            mainClock.advanceTimeBy(100)
+            val first = onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center
+            mainClock.advanceTimeBy(2_000)
+            assertEquals(first, onNodeWithTag("nearby-orbit-demo-endpoint-0").fetchSemanticsNode().boundsInRoot.center)
+            onNodeWithTag("nearby-center-orb").assertIsDisplayed()
+            onNodeWithTag("nearby-orbit-demo-endpoint-0").assertIsDisplayed()
+        }
 
     @Composable
     private fun NearbyOrbitFixture(

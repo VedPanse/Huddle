@@ -20,9 +20,13 @@ import kotlin.test.assertTrue
 class CanvasInkPreviewCodecTest {
     @Test
     fun `long precise stroke becomes a small preview without changing canonical geometry`() {
-        val points = List(CanvasLimits.MAX_POINTS_PER_INK) { index ->
-            CanvasPoint(0.123456789012345 + 0.86419753197531 * index / (CanvasLimits.MAX_POINTS_PER_INK - 1), 0.5 + 0.4 * sin(index * 0.127))
-        }
+        val points =
+            List(CanvasLimits.MAX_POINTS_PER_INK) { index ->
+                CanvasPoint(
+                    0.123456789012345 + 0.86419753197531 * index / (CanvasLimits.MAX_POINTS_PER_INK - 1),
+                    0.5 + 0.4 * sin(index * 0.127),
+                )
+            }
         val source = stroke(points)
         val canonical = CanvasDocument(id = "canvas", revision = 9, generation = 2, elements = listOf(source))
         val saved = CanvasDocumentCodec.encode(canonical)
@@ -74,15 +78,16 @@ class CanvasInkPreviewCodecTest {
     @Test
     fun `metadata over the utf8 budget skips a preview deterministically without truncation`() {
         val points = List(CanvasInkPreviewCodec.MAX_POINTS) { CanvasPoint(it / 100.0, 0.123) }
-        val source = stroke(points).copy(
-            id = "中".repeat(128),
-            authorId = "文".repeat(128),
-            groupId = "群".repeat(128),
-            bounds = CanvasBounds(123456.12345678901, 98765.987654321, 555555.123456789, 123456.987654321),
-            rotationDegrees = 180.12345678901235,
-            zIndex = Int.MAX_VALUE,
-            version = Long.MAX_VALUE,
-        )
+        val source =
+            stroke(points).copy(
+                id = "中".repeat(128),
+                authorId = "文".repeat(128),
+                groupId = "群".repeat(128),
+                bounds = CanvasBounds(123456.12345678901, 98765.987654321, 555555.123456789, 123456.987654321),
+                rotationDegrees = 180.12345678901235,
+                zIndex = Int.MAX_VALUE,
+                version = Long.MAX_VALUE,
+            )
         val documentId = "界".repeat(128)
         val canonical = CanvasDocument(id = documentId, elements = listOf(source))
         val saved = CanvasDocumentCodec.encode(canonical)
@@ -94,18 +99,22 @@ class CanvasInkPreviewCodecTest {
         assertEquals(saved, CanvasDocumentCodec.encode(canonical))
     }
 
-    private fun stroke(points: List<CanvasPoint>) = CanvasElement(
-        id = "stroke-id",
-        authorId = "artist-id",
-        bounds = CanvasBounds(-123.456789, 321.987654, 812.3456789, 456.7891234),
-        content = CanvasContent.Ink(points, 0x55A9F4C5, 12.3456789),
-        rotationDegrees = 42.123456789,
-        zIndex = 17,
-        version = 7,
-        groupId = "group-id",
-    )
+    private fun stroke(points: List<CanvasPoint>) =
+        CanvasElement(
+            id = "stroke-id",
+            authorId = "artist-id",
+            bounds = CanvasBounds(-123.456789, 321.987654, 812.3456789, 456.7891234),
+            content = CanvasContent.Ink(points, 0x55A9F4C5, 12.3456789),
+            rotationDegrees = 42.123456789,
+            zIndex = 17,
+            version = 7,
+            groupId = "group-id",
+        )
 
-    private fun assertClose(original: CanvasPoint, preview: CanvasPoint) {
+    private fun assertClose(
+        original: CanvasPoint,
+        preview: CanvasPoint,
+    ) {
         assertTrue(abs(original.x - preview.x) <= 0.000500000001)
         assertTrue(abs(original.y - preview.y) <= 0.000500000001)
     }

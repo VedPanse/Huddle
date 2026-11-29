@@ -3,10 +3,16 @@ package com.kotlinfoundation.koko.domain.model.nearby
 import com.kotlinfoundation.koko.domain.model.PeerProfile
 
 /** A public profile on an encrypted native channel, not an admitted drawing participant. */
-data class NearbyPerson(val endpointId: String, val profile: PeerProfile)
+data class NearbyPerson(
+    val endpointId: String,
+    val profile: PeerProfile,
+)
 
 /** A separate activity request that always needs the recipient's explicit acceptance. */
-data class NearbyInvitation(val id: String, val from: NearbyPerson)
+data class NearbyInvitation(
+    val id: String,
+    val from: NearbyPerson,
+)
 
 /** Profile/discovery state is independent of admission to a shared drawing activity. */
 data class NearbyPeopleState(

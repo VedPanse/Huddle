@@ -21,7 +21,13 @@ data class CanvasSavedWork(
         requireValidDrawingId(id)
         requireValidDrawingId(ownerId)
         require(title.isNotBlank() && title.length <= 160 && title.none { it < ' ' }) { "Invalid saved canvas title." }
-        require(participants.size in 1..48 && participants.map { it.id }.distinct().size == participants.size) { "Invalid saved canvas participants." }
+        require(
+            participants.size in 1..48 && participants
+                .map {
+                    it.id
+                }.distinct()
+                .size == participants.size,
+        ) { "Invalid saved canvas participants." }
         require(documentJson.isNotBlank() && documentJson.length <= 8 * 1024 * 1024) { "The saved canvas is too large." }
         require(startedAtEpochMillis >= 0 && updatedAtEpochMillis >= startedAtEpochMillis) { "Invalid saved canvas dates." }
         require(assetIds.size <= 256 && assetIds.distinct().size == assetIds.size) { "Too many canvas assets." }

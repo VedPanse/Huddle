@@ -49,6 +49,7 @@ import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.canvas_new_draft
 import com.kotlinfoundation.koko.generated.resources.canvas_saved_more
+import com.kotlinfoundation.koko.generated.resources.canvas_start_private
 import com.kotlinfoundation.koko.generated.resources.huddle_cancel
 import com.kotlinfoundation.koko.generated.resources.huddle_name
 import com.kotlinfoundation.koko.generated.resources.huddle_name_placeholder
@@ -126,25 +127,68 @@ internal fun OrbitalNearbyScene(
                             loading = state.isWorking,
                         )
                     } else {
-                        Text(stringResource(if (nearby.isSupported) Res.string.nearby_empty_title else Res.string.nearby_unavailable), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                        Text(
+                            stringResource(if (nearby.isSupported) Res.string.nearby_empty_title else Res.string.nearby_unavailable),
+                            style = MaterialTheme.typography.titleLarge,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                     if (nearby.isSupported) {
                         Spacer(Modifier.height(16.dp))
-                        Text(stringResource(if (hasPeople) Res.string.nearby_people_caption else Res.string.nearby_empty_caption), style = MaterialTheme.typography.bodySmall, color = HuddleStyle.colors.muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 520.dp))
+                        Text(
+                            stringResource(if (hasPeople) Res.string.nearby_people_caption else Res.string.nearby_empty_caption),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HuddleStyle.colors.muted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.widthIn(max = 520.dp),
+                        )
+                    }
+                    if (!state.canCreateHuddle) {
+                        Spacer(Modifier.height(16.dp))
+                        TextButton(
+                            onClick = {
+                                onEvent(HuddleUiEvent.NewPrivateCanvas)
+                            },
+                            enabled = !state.isWorking,
+                            modifier =
+                                Modifier
+                                    .huddlePointer(
+                                        !state.isWorking,
+                                    ).testTag("nearby-private-canvas"),
+                        ) {
+                            Text(stringResource(Res.string.canvas_start_private), color = HuddleStyle.colors.ink)
+                        }
                     }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { scope.launch { grid.animateScrollToItem(1) } }, modifier = Modifier.huddlePointer()) {
-                        Text(stringResource(Res.string.orbital_history_scroll), style = MaterialTheme.typography.labelMedium, color = HuddleStyle.colors.muted)
+                        Text(
+                            stringResource(Res.string.orbital_history_scroll),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = HuddleStyle.colors.muted,
+                        )
                     }
                 }
             }
             item(key = "history-heading", span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth().padding(top = 36.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(Res.string.orbital_past_huddles), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = { onEvent(HuddleUiEvent.NewPrivateCanvas) }, enabled = !state.isWorking, modifier = Modifier.huddlePointer(!state.isWorking)) { Text(stringResource(Res.string.canvas_new_draft)) }
+                    TextButton(
+                        onClick = {
+                            onEvent(HuddleUiEvent.NewPrivateCanvas)
+                        },
+                        enabled = !state.isWorking,
+                        modifier =
+                            Modifier.huddlePointer(
+                                !state.isWorking,
+                            ),
+                    ) { Text(stringResource(Res.string.canvas_new_draft)) }
                     if (state.history.isEmpty() && state.savedCanvases.isEmpty()) {
                         Text(stringResource(Res.string.orbital_history_empty), style = MaterialTheme.typography.bodyMedium)
-                        Text(stringResource(Res.string.orbital_history_empty_caption), style = MaterialTheme.typography.bodySmall, color = HuddleStyle.colors.muted)
+                        Text(
+                            stringResource(Res.string.orbital_history_empty_caption),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HuddleStyle.colors.muted,
+                        )
                     }
                 }
             }
@@ -153,15 +197,33 @@ internal fun OrbitalNearbyScene(
             }
             if (state.hasMoreCanvases) {
                 item(key = "canvas-more", span = { GridItemSpan(maxLineSpan) }) {
-                    TextButton(onClick = { onEvent(HuddleUiEvent.LoadMoreCanvases) }, enabled = !state.isWorking, modifier = Modifier.huddlePointer(!state.isWorking)) { Text(stringResource(Res.string.canvas_saved_more)) }
+                    TextButton(
+                        onClick = {
+                            onEvent(HuddleUiEvent.LoadMoreCanvases)
+                        },
+                        enabled = !state.isWorking,
+                        modifier =
+                            Modifier.huddlePointer(
+                                !state.isWorking,
+                            ),
+                    ) { Text(stringResource(Res.string.canvas_saved_more)) }
                 }
             }
-            items(state.history.filterNot { legacy -> state.savedCanvases.any { it.id == legacy.id } }, key = { "history-${it.id}" }) { history ->
+            items(
+                state.history.filterNot { legacy ->
+                    state.savedCanvases.any { it.id == legacy.id }
+                },
+                key = { "history-${it.id}" },
+            ) { history ->
                 OrbitalHistoryCard(history, onOpen = { onEvent(HuddleUiEvent.HistorySelected(history.id)) }, enabled = !state.isWorking)
             }
             if (state.hasMoreHistory) {
                 item(key = "history-more", span = { GridItemSpan(maxLineSpan) }) {
-                    TextButton(onClick = { onEvent(HuddleUiEvent.LoadMoreHistory) }, enabled = !state.isLoadingHistory, modifier = Modifier.huddlePointer(!state.isLoadingHistory)) { Text(stringResource(Res.string.orbital_history_more)) }
+                    TextButton(onClick = {
+                        onEvent(HuddleUiEvent.LoadMoreHistory)
+                    }, enabled = !state.isLoadingHistory, modifier = Modifier.huddlePointer(!state.isLoadingHistory)) {
+                        Text(stringResource(Res.string.orbital_history_more))
+                    }
                 }
             }
             item(key = "history-footer", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(48.dp)) }
@@ -171,7 +233,12 @@ internal fun OrbitalNearbyScene(
 
 /** Photos remain local byte models; Coil never receives a remote profile URL. */
 @Composable
-internal fun OrbitalProfilePhoto(photo: List<Byte>, modifier: Modifier = Modifier, color: OrbColor = OrbColor.EMERALD, animated: Boolean = true) {
+internal fun OrbitalProfilePhoto(
+    photo: List<Byte>,
+    modifier: Modifier = Modifier,
+    color: OrbColor = OrbColor.EMERALD,
+    animated: Boolean = true,
+) {
     Box(modifier.clip(CircleShape).background(HuddleStyle.colors.paper), contentAlignment = Alignment.Center) {
         if (photo.isEmpty()) {
             OrbitalOrb(Modifier.fillMaxSize(), color = color, animated = animated)
@@ -184,22 +251,54 @@ internal fun OrbitalProfilePhoto(photo: List<Byte>, modifier: Modifier = Modifie
 
 /** First-use profile setup and later editing share the same local settings, without an account. */
 @Composable
-internal fun OrbitalProfileDialog(state: HuddleUiState, onEvent: (HuddleUiEvent) -> Unit) {
-    val gallery = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
-        if (file != null) onEvent(HuddleUiEvent.ProfilePhotoSelected(file))
-    }
+internal fun OrbitalProfileDialog(
+    state: HuddleUiState,
+    onEvent: (HuddleUiEvent) -> Unit,
+) {
+    val gallery =
+        rememberFilePickerLauncher(type = FileKitType.Image) { file ->
+            if (file != null) onEvent(HuddleUiEvent.ProfilePhotoSelected(file))
+        }
     val existing = state.nearby?.profile != null
     AlertDialog(
         onDismissRequest = { if (existing) onEvent(HuddleUiEvent.DismissProfile) },
         title = { Text(stringResource(Res.string.nearby_profile_title), style = MaterialTheme.typography.titleLarge) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 OrbitalProfilePhoto(state.profilePhoto, Modifier.size(104.dp), color = state.profileOrbColor)
                 OrbitalColorPicker(state.profileOrbColor, !state.isWorking) { onEvent(HuddleUiEvent.ProfileOrbColorSelected(it)) }
-                if (state.profilePhoto.isNotEmpty()) Text(stringResource(Res.string.orbital_color_hint), style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.muted)
-                TextButton(onClick = { gallery.launch() }, enabled = !state.isWorking, modifier = Modifier.huddlePointer(!state.isWorking)) { Text(stringResource(Res.string.nearby_choose_photo)) }
                 if (state.profilePhoto.isNotEmpty()) {
-                    TextButton(onClick = { onEvent(HuddleUiEvent.RemoveProfilePhoto) }, enabled = !state.isWorking, modifier = Modifier.huddlePointer(!state.isWorking)) { Text(stringResource(Res.string.nearby_remove_photo)) }
+                    Text(
+                        stringResource(Res.string.orbital_color_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HuddleStyle.colors.muted,
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        gallery.launch()
+                    },
+                    enabled = !state.isWorking,
+                    modifier =
+                        Modifier.huddlePointer(
+                            !state.isWorking,
+                        ),
+                ) { Text(stringResource(Res.string.nearby_choose_photo)) }
+                if (state.profilePhoto.isNotEmpty()) {
+                    TextButton(
+                        onClick = {
+                            onEvent(HuddleUiEvent.RemoveProfilePhoto)
+                        },
+                        enabled = !state.isWorking,
+                        modifier =
+                            Modifier.huddlePointer(
+                                !state.isWorking,
+                            ),
+                    ) { Text(stringResource(Res.string.nearby_remove_photo)) }
                 }
                 OrbitalConnectionField(
                     stringResource(Res.string.huddle_name),
@@ -207,65 +306,139 @@ internal fun OrbitalProfileDialog(state: HuddleUiState, onEvent: (HuddleUiEvent)
                     stringResource(Res.string.huddle_name_placeholder),
                     !state.isWorking,
                 ) { onEvent(HuddleUiEvent.NameChanged(it)) }
-                Text(stringResource(Res.string.nearby_profile_caption), style = MaterialTheme.typography.bodySmall, color = HuddleStyle.colors.muted)
+                Text(
+                    stringResource(Res.string.nearby_profile_caption),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HuddleStyle.colors.muted,
+                )
                 state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
-            HuddleAction(stringResource(Res.string.nearby_save_profile), { onEvent(HuddleUiEvent.SaveProfile) }, enabled = state.displayName.isNotBlank() && !state.isWorking, loading = state.isWorking)
+            HuddleAction(
+                stringResource(Res.string.nearby_save_profile),
+                { onEvent(HuddleUiEvent.SaveProfile) },
+                enabled =
+                    state.displayName.isNotBlank() && !state.isWorking,
+                loading = state.isWorking,
+            )
         },
-        dismissButton = if (existing) {
-            { TextButton(onClick = { onEvent(HuddleUiEvent.DismissProfile) }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.huddle_cancel)) } }
-        } else {
-            null
-        },
+        dismissButton =
+            if (existing) {
+                {
+                    TextButton(onClick = {
+                        onEvent(HuddleUiEvent.DismissProfile)
+                    }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.huddle_cancel)) }
+                }
+            } else {
+                null
+            },
         containerColor = HuddleStyle.colors.paper,
     )
 }
 
 /** A radio/profile connection never silently grants access to the shared activity. */
 @Composable
-internal fun OrbitalPeerInvitation(state: HuddleUiState, onEvent: (HuddleUiEvent) -> Unit) {
+internal fun OrbitalPeerInvitation(
+    state: HuddleUiState,
+    onEvent: (HuddleUiEvent) -> Unit,
+) {
     val invitation = state.nearby?.invitation ?: return
     AlertDialog(
         onDismissRequest = { onEvent(HuddleUiEvent.PeerInvitationDeclined(invitation.id)) },
-        title = { Text(stringResource(Res.string.nearby_invitation_title, invitation.from.profile.displayName), style = MaterialTheme.typography.titleLarge) },
+        title = {
+            Text(
+                stringResource(Res.string.nearby_invitation_title, invitation.from.profile.displayName),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 OrbitalProfilePhoto(invitation.from.profile.photoBytes, Modifier.size(104.dp), color = invitation.from.profile.orbColor)
-                Text(stringResource(Res.string.nearby_invitation_caption), style = MaterialTheme.typography.bodySmall, color = HuddleStyle.colors.muted)
+                Text(
+                    stringResource(Res.string.nearby_invitation_caption),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HuddleStyle.colors.muted,
+                )
             }
         },
-        confirmButton = { HuddleAction(stringResource(Res.string.nearby_join_activity), { onEvent(HuddleUiEvent.PeerInvitationAccepted(invitation.id)) }, enabled = !state.isWorking) },
-        dismissButton = { TextButton(onClick = { onEvent(HuddleUiEvent.PeerInvitationDeclined(invitation.id)) }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.nearby_not_now)) } },
+        confirmButton = {
+            HuddleAction(stringResource(Res.string.nearby_join_activity), {
+                onEvent(HuddleUiEvent.PeerInvitationAccepted(invitation.id))
+            }, enabled = !state.isWorking)
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                onEvent(HuddleUiEvent.PeerInvitationDeclined(invitation.id))
+            }, modifier = Modifier.huddlePointer()) { Text(stringResource(Res.string.nearby_not_now)) }
+        },
         containerColor = HuddleStyle.colors.paper,
     )
 }
 
 @Composable
-private fun OrbitalColorPicker(selected: OrbColor, enabled: Boolean, onColor: (OrbColor) -> Unit) {
+private fun OrbitalColorPicker(
+    selected: OrbColor,
+    enabled: Boolean,
+    onColor: (OrbColor) -> Unit,
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(Res.string.orbital_profile_color), style = MaterialTheme.typography.labelMedium)
         LazyRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(OrbColor.entries, key = { it.id }) { color ->
-                val name = stringResource(
-                    when (color) {
-                        OrbColor.EMERALD -> Res.string.orbital_color_emerald
-                        OrbColor.LAVA -> Res.string.orbital_color_lava
-                        OrbColor.AMBER -> Res.string.orbital_color_amber
-                        OrbColor.ROSE -> Res.string.orbital_color_rose
-                        OrbColor.GLACIER -> Res.string.orbital_color_glacier
-                        OrbColor.VIOLET -> Res.string.orbital_color_violet
-                    },
-                )
+                val name =
+                    stringResource(
+                        when (color) {
+                            OrbColor.EMERALD -> Res.string.orbital_color_emerald
+                            OrbColor.LAVA -> Res.string.orbital_color_lava
+                            OrbColor.AMBER -> Res.string.orbital_color_amber
+                            OrbColor.ROSE -> Res.string.orbital_color_rose
+                            OrbColor.GLACIER -> Res.string.orbital_color_glacier
+                            OrbColor.VIOLET -> Res.string.orbital_color_violet
+                        },
+                    )
                 Column(
-                    Modifier.selectable(selected = color == selected, enabled = enabled, role = Role.RadioButton, onClick = { onColor(color) }).huddlePointer(enabled)
-                        .semantics { contentDescription = name }.padding(4.dp),
+                    Modifier
+                        .selectable(selected = color == selected, enabled = enabled, role = Role.RadioButton, onClick = { onColor(color) })
+                        .huddlePointer(enabled)
+                        .semantics { contentDescription = name }
+                        .padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    OrbitalOrb(Modifier.size(48.dp).border(if (color == selected) 1.dp else 0.dp, if (color == selected) HuddleStyle.colors.ink else Color.Transparent, CircleShape), color = color, animated = false)
-                    Text(name, style = MaterialTheme.typography.labelSmall, color = if (color == selected) HuddleStyle.colors.ink else HuddleStyle.colors.muted)
+                    OrbitalOrb(
+                        Modifier.size(48.dp).border(
+                            if (color ==
+                                selected
+                            ) {
+                                1.dp
+                            } else {
+                                0.dp
+                            },
+                            if (color ==
+                                selected
+                            ) {
+                                HuddleStyle.colors.ink
+                            } else {
+                                Color.Transparent
+                            },
+                            CircleShape,
+                        ),
+                        color = color,
+                        animated = false,
+                    )
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color =
+                            if (color ==
+                                selected
+                            ) {
+                                HuddleStyle.colors.ink
+                            } else {
+                                HuddleStyle.colors.muted
+                            },
+                    )
                 }
             }
         }

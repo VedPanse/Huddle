@@ -1,7 +1,9 @@
 package com.kotlinfoundation.koko.domain.model
 
 /** The chosen Orbital identity; stable IDs cross local storage and nearby profile boundaries. */
-enum class OrbColor(val id: String) {
+enum class OrbColor(
+    val id: String,
+) {
     EMERALD("emerald"),
     LAVA("lava"),
     AMBER("amber"),

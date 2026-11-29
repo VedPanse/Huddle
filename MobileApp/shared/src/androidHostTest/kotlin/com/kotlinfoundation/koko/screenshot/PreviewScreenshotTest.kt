@@ -43,7 +43,9 @@ import sergio.sastre.composable.preview.scanner.core.preview.getAnnotation
 @OptIn(InternalRoborazziApi::class)
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(application = android.app.Application::class, manifest = Config.NONE, sdk = [34])
+// Robolectric lacks RenderEffect.createRuntimeShaderEffect's native binding. Capture the real
+// Android 12 blur/tint fallback; CanvasGlassRenderingTest separately exercises native Skia glass.
+@Config(application = android.app.Application::class, manifest = Config.NONE, sdk = [32])
 class PreviewScreenshotTest(
     private val preview: ComposablePreview<AndroidPreviewInfo>,
 ) {
@@ -69,7 +71,9 @@ class PreviewScreenshotTest(
             RoborazziComposeOptions {
                 composeTestRule(ruleForOptions)
                 previewDevice(deviceSpec)
-                if (preview.declaringClass.contains(".screens.huddle.") || preview.declaringClass.contains(".components.huddle.") || preview.declaringClass.contains(".components.canvas.")) {
+                if (preview.declaringClass.contains(".screens.huddle.") || preview.declaringClass.contains(".components.huddle.") ||
+                    preview.declaringClass.contains(".components.canvas.")
+                ) {
                     // Huddle uses bundled fonts and layered canvas surfaces. Capture a settled
                     // inspection frame, rather than racing the first composition/draw pass.
                     inspectionMode(true)

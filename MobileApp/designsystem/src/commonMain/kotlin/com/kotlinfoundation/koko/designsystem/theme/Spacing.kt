@@ -11,7 +11,9 @@ class AppSpacing(
     val sectionSpacing: Dp = 24.dp, // Space between major sections of the UI
     val sectionHeaderSpacing: Dp = 20.dp, // Space between a section header and its content
     val groupedVerticalElementSpacing: Dp = 12.dp, // Space between grouped elements in a vertical style. For example title and description
-    val groupedVerticalElementSpacingSmall: Dp = 6.dp, // Small Space between grouped elements in a vertical style. If title is small, then use this one. For example if title is h6
+    // Small Space between grouped elements in a vertical style. If title is small, then use this one. For example if
+    // title is h6
+    val groupedVerticalElementSpacingSmall: Dp = 6.dp,
     val inputIconTextSpacing: Dp = 12.dp, // Space between an icon and its text
     val horizontalItemSpacing: Dp = 16.dp, // Horizontal spacing between items in a group (e.g., list, card)
     val verticalListItemSpacing: Dp = 20.dp, // Vertical spacing between items in a list

@@ -19,15 +19,25 @@ import com.kotlinfoundation.koko.data.source.local.entity.PeerProfileEntity
 // Keep the three retired starter entities as raw compatibility tables. Existing user data is preserved.
 // Schema changes require a versioned migration; missing migrations fail without deleting data.
 @Database(
-    entities = [CanvasAssetEntity::class, CanvasSavedWorkEntity::class, HuddleHistoryEntity::class, PeerProfileEntity::class, GenerationOutputEntity::class, CreditTransactionEntity::class, ExampleEntity::class],
+    entities = [
+        CanvasAssetEntity::class,
+        CanvasSavedWorkEntity::class,
+        HuddleHistoryEntity::class,
+        PeerProfileEntity::class,
+        GenerationOutputEntity::class,
+        CreditTransactionEntity::class,
+        ExampleEntity::class,
+    ],
     version = 4,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
-
     abstract fun peerProfileDao(): PeerProfileDao
+
     abstract fun huddleHistoryDao(): HuddleHistoryDao
+
     abstract fun canvasSavedWorkDao(): CanvasSavedWorkDao
+
     abstract fun canvasAssetDao(): CanvasAssetDao
     // Add new DAOs above — make_local.sh inserts here.
 }

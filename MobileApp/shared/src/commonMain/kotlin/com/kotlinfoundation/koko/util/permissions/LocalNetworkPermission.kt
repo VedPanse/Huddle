@@ -14,6 +14,8 @@ expect fun rememberLocalNetworkPermissionState(onResult: (Boolean) -> Unit = {})
 internal object GrantedLocalNetworkPermission : AppPermissionState {
     override val isGranted = true
     override val shouldShowRationale = false
+
     override fun request() = Unit
+
     override fun openSettings() = Unit
 }

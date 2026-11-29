@@ -13,7 +13,9 @@ sealed interface NearbyMessage
 
 @Serializable
 @SerialName("public_profile")
-data class PublicProfileResponse(@SerialName("profile") val profile: PeerProfileResponse) : NearbyMessage
+data class PublicProfileResponse(
+    @SerialName("profile") val profile: PeerProfileResponse,
+) : NearbyMessage
 
 @Serializable
 data class PeerProfileResponse(
@@ -36,11 +38,16 @@ data class ActivityInviteRequest(
 
 @Serializable
 @SerialName("activity_answer")
-data class ActivityAnswerRequest(@SerialName("id") val id: String, @SerialName("accepted") val accepted: Boolean) : NearbyMessage
+data class ActivityAnswerRequest(
+    @SerialName("id") val id: String,
+    @SerialName("accepted") val accepted: Boolean,
+) : NearbyMessage
 
 @Serializable
 @SerialName("invite_cancelled")
-data class InvitationCancelledResponse(@SerialName("id") val id: String) : NearbyMessage
+data class InvitationCancelledResponse(
+    @SerialName("id") val id: String,
+) : NearbyMessage
 
 @Serializable
 @SerialName("activity_stroke")
@@ -71,8 +78,12 @@ data class ActivityResumeRequest(
 
 @Serializable
 @SerialName("activity_leave")
-data class ActivityLeaveRequest(@SerialName("activity_id") val activityId: String) : NearbyMessage
+data class ActivityLeaveRequest(
+    @SerialName("activity_id") val activityId: String,
+) : NearbyMessage
 
 @Serializable
 @SerialName("activity_ended")
-data class ActivityEndedResponse(@SerialName("activity_id") val activityId: String) : NearbyMessage
+data class ActivityEndedResponse(
+    @SerialName("activity_id") val activityId: String,
+) : NearbyMessage

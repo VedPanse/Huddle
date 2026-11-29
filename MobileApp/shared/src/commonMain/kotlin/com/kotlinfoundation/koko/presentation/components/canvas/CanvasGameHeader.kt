@@ -23,52 +23,142 @@ import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWork
 
 /** A separate table board: watching a table never silently joins its roster. */
 @Composable
-internal fun CanvasGameHeader(state: CanvasWorkspaceUiState, onEvent: (CanvasWorkspaceUiEvent) -> Unit, compact: Boolean) {
+internal fun CanvasGameHeader(
+    state: CanvasWorkspaceUiState,
+    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    compact: Boolean,
+) {
     val game = state.activeGame ?: return
     val joined = state.shared.userId in game.joinedPersonIds
     val isArtist = game.artistId == state.shared.userId
     val guessed = state.shared.userId in game.guessedPersonIds
     CanvasCard(Modifier.fillMaxWidth().testTag("canvas-game-table")) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(canvasText(CanvasCopy.DrawGuess), color = HuddleStyle.colors.ink, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(
+                canvasText(CanvasCopy.DrawGuess),
+                color = HuddleStyle.colors.ink,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
             CanvasButton(canvasText(CanvasCopy.GameBack), { onEvent(CanvasWorkspaceUiEvent.FocusGame(null)) })
         }
         if (game.isFinished) {
             Text(canvasText(CanvasCopy.GameFinished), color = Color(0xFFA9F4C5), style = MaterialTheme.typography.titleSmall)
         } else if (!game.isStarted) {
-            Text(canvasText(CanvasCopy.GamePlayers, game.joinedPersonIds.size), style = MaterialTheme.typography.bodySmall, color = HuddleStyle.colors.muted)
+            Text(
+                canvasText(CanvasCopy.GamePlayers, game.joinedPersonIds.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = HuddleStyle.colors.muted,
+            )
             Row {
-                if (!joined) CanvasButton(canvasText(CanvasCopy.GameJoin), { onEvent(CanvasWorkspaceUiEvent.GameAction(CanvasGameAction.Join(game.id))) }, enabled = state.shared.isConnected, strong = true)
-                if (game.canStart) CanvasButton(canvasText(CanvasCopy.GameStart), { onEvent(CanvasWorkspaceUiEvent.GameAction(CanvasGameAction.Start(game.id))) }, enabled = game.joinedPersonIds.size >= 2 && state.shared.isConnected, strong = true)
-                if (joined) CanvasButton(canvasText(CanvasCopy.Leave), { onEvent(CanvasWorkspaceUiEvent.GameAction(CanvasGameAction.Leave(game.id))) }, enabled = state.shared.isConnected)
+                if (!joined) {
+                    CanvasButton(canvasText(CanvasCopy.GameJoin), {
+                        onEvent(CanvasWorkspaceUiEvent.GameAction(CanvasGameAction.Join(game.id)))
+                    }, enabled = state.shared.isConnected, strong = true)
+                }
+                if (game.canStart) {
+                    CanvasButton(
+                        canvasText(CanvasCopy.GameStart),
+                        { onEvent(CanvasWorkspaceUiEvent.GameAction(CanvasGameAction.Start(game.id))) },
+                        enabled =
+                            game.joinedPersonIds.size >= 2 && state.shared.isConnected,
+                        strong = true,
+                    )
+                }
+                if (joined) {
+                    CanvasButton(canvasText(CanvasCopy.Leave), {
+                        onEvent(CanvasWorkspaceUiEvent.GameAction(CanvasGameAction.Leave(game.id)))
+                    }, enabled = state.shared.isConnected)
+                }
             }
-            Text(canvasText(if (game.joinedPersonIds.size < 2) CanvasCopy.GameNeedPlayers else CanvasCopy.GameWait), color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelSmall)
+            Text(
+                canvasText(
+                    if (game.joinedPersonIds.size <
+                        2
+                    ) {
+                        CanvasCopy.GameNeedPlayers
+                    } else {
+                        CanvasCopy.GameWait
+                    },
+                ),
+                color = HuddleStyle.colors.muted,
+                style = MaterialTheme.typography.labelSmall,
+            )
         } else {
-            val name = state.shared.people.firstOrNull { it.id == game.artistId }?.name ?: ""
-            Text(if (isArtist && game.secretWord != null) canvasText(CanvasCopy.GameWord, game.secretWord) else canvasText(CanvasCopy.GameArtist, name), color = Color(0xFFA9F4C5), style = MaterialTheme.typography.titleSmall)
+            val name =
+                state.shared.people
+                    .firstOrNull { it.id == game.artistId }
+                    ?.name ?: ""
+            Text(
+                if (isArtist &&
+                    game.secretWord != null
+                ) {
+                    canvasText(CanvasCopy.GameWord, game.secretWord)
+                } else {
+                    canvasText(CanvasCopy.GameArtist, name)
+                },
+                color = Color(0xFFA9F4C5),
+                style = MaterialTheme.typography.titleSmall,
+            )
             game.deadlineEpochMillis?.let { deadline ->
                 val now = rememberCanvasTime(true)
-                Text(canvasText(CanvasCopy.GameRemaining, ((deadline - now).coerceAtLeast(0) / 1000).toInt()), color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelSmall)
+                Text(
+                    canvasText(CanvasCopy.GameRemaining, ((deadline - now).coerceAtLeast(0) / 1000).toInt()),
+                    color = HuddleStyle.colors.muted,
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
             if (!isArtist && joined) {
                 if (guessed) {
                     Text(canvasText(CanvasCopy.GameGuessed), color = Color(0xFFA9F4C5), style = MaterialTheme.typography.bodySmall)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(state.guess, { onEvent(CanvasWorkspaceUiEvent.GuessChanged(it)) }, Modifier.weight(1f).widthIn(max = if (compact) 300.dp else 480.dp).testTag("canvas-game-guess"), placeholder = { Text(canvasText(CanvasCopy.GameGuess)) }, singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
-                        CanvasButton(canvasText(CanvasCopy.GameSubmit), { onEvent(CanvasWorkspaceUiEvent.SubmitGuess) }, enabled = state.guess.isNotBlank() && state.shared.isConnected, strong = true)
+                        OutlinedTextField(state.guess, {
+                            onEvent(CanvasWorkspaceUiEvent.GuessChanged(it))
+                        }, Modifier.weight(1f).widthIn(max = if (compact) 300.dp else 480.dp).testTag("canvas-game-guess"), placeholder = {
+                            Text(canvasText(CanvasCopy.GameGuess))
+                        }, singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
+                        CanvasButton(
+                            canvasText(CanvasCopy.GameSubmit),
+                            { onEvent(CanvasWorkspaceUiEvent.SubmitGuess) },
+                            enabled =
+                                state.guess.isNotBlank() && state.shared.isConnected,
+                            strong = true,
+                        )
                     }
                 }
             }
-            if (game.canAdvance) CanvasButton(canvasText(CanvasCopy.GameNext), { onEvent(CanvasWorkspaceUiEvent.GameAction(CanvasGameAction.Advance(game.id))) }, enabled = state.shared.isConnected)
+            if (game.canAdvance) {
+                CanvasButton(canvasText(CanvasCopy.GameNext), {
+                    onEvent(CanvasWorkspaceUiEvent.GameAction(CanvasGameAction.Advance(game.id)))
+                }, enabled = state.shared.isConnected)
+            }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            game.scores.sortedByDescending { it.score }.forEach { score -> Text("${score.name}  ${score.score}", color = if (score.personId in game.guessedPersonIds) Color(0xFFA9F4C5) else HuddleStyle.colors.muted, style = MaterialTheme.typography.labelSmall) }
+            game.scores.sortedByDescending { it.score }.forEach { score ->
+                Text(
+                    "${score.name}  ${score.score}",
+                    color =
+                        if (score.personId in
+                            game.guessedPersonIds
+                        ) {
+                            Color(0xFFA9F4C5)
+                        } else {
+                            HuddleStyle.colors.muted
+                        },
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
         }
         if (game.gallery.isNotEmpty()) {
             Text(canvasText(CanvasCopy.GameGallery), color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelSmall)
             Row(Modifier.horizontalScroll(rememberScrollState())) {
-                game.gallery.forEach { round -> CanvasButton("${round.roundIndex + 1} · ${round.word}", { onEvent(CanvasWorkspaceUiEvent.ShowGameGallery(round.roundIndex)) }) }
+                game.gallery.forEach { round ->
+                    CanvasButton(
+                        "${round.roundIndex + 1} · ${round.word}",
+                        { onEvent(CanvasWorkspaceUiEvent.ShowGameGallery(round.roundIndex)) },
+                    )
+                }
             }
         }
         game.guesses.takeLast(2).forEach { Text(it, color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelSmall) }

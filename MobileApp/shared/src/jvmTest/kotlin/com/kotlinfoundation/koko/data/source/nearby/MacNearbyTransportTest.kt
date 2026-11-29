@@ -93,49 +93,58 @@ class MacNearbyTransportTest {
     }
 
     @Test
-    fun `stalled command pipe forcibly terminates child and returns an actionable failure`() = runBlocking {
-        val child = nonReadingChild()
-        val writer = MacNearbyCommandWriter(Dispatchers.IO, timeoutMillis = 100)
-        try {
-            val failure = assertFailsWith<IOException> {
-                withTimeout(5_000) {
-                    // Fill the real OS pipe while the child deliberately never reads it.
-                    repeat(256) { writer.write(child, ByteArray(MacNearbyLineProtocol.MAX_LINE_BYTES)) }
-                }
+    fun `stalled command pipe forcibly terminates child and returns an actionable failure`() =
+        runBlocking {
+            val child = nonReadingChild()
+            val writer = MacNearbyCommandWriter(Dispatchers.IO, timeoutMillis = 100)
+            try {
+                val failure =
+                    assertFailsWith<IOException> {
+                        withTimeout(5_000) {
+                            // Fill the real OS pipe while the child deliberately never reads it.
+                            repeat(256) { writer.write(child, ByteArray(MacNearbyLineProtocol.MAX_LINE_BYTES)) }
+                        }
+                    }
+                assertTrue(failure.message.orEmpty().contains("retry nearby discovery"))
+                assertTrue(child.waitFor(5, TimeUnit.SECONDS), "The owned child must be terminated by the IPC watchdog.")
+                assertFalse(child.isAlive)
+            } finally {
+                writer.close()
+                child.destroyForcibly()
             }
-            assertTrue(failure.message.orEmpty().contains("retry nearby discovery"))
-            assertTrue(child.waitFor(5, TimeUnit.SECONDS), "The owned child must be terminated by the IPC watchdog.")
-            assertFalse(child.isAlive)
-        } finally {
-            writer.close()
-            child.destroyForcibly()
         }
-    }
 
     @Test
-    fun `cancelling a command releases the blocked pipe without waiting for its deadline`() = runBlocking {
-        val child = nonReadingChild()
-        val writer = MacNearbyCommandWriter(Dispatchers.IO, timeoutMillis = 30_000)
-        try {
-            val sending = launch {
-                repeat(256) { writer.write(child, ByteArray(MacNearbyLineProtocol.MAX_LINE_BYTES)) }
+    fun `cancelling a command releases the blocked pipe without waiting for its deadline`() =
+        runBlocking {
+            val child = nonReadingChild()
+            val writer = MacNearbyCommandWriter(Dispatchers.IO, timeoutMillis = 30_000)
+            try {
+                val sending =
+                    launch {
+                        repeat(256) { writer.write(child, ByteArray(MacNearbyLineProtocol.MAX_LINE_BYTES)) }
+                    }
+                delay(100)
+                withTimeout(5_000) { sending.cancelAndJoin() }
+                assertTrue(sending.isCancelled)
+                assertTrue(child.waitFor(5, TimeUnit.SECONDS), "Cancellation must terminate the owned child and unblock its pipe.")
+                assertFalse(child.isAlive)
+            } finally {
+                writer.close()
+                child.destroyForcibly()
             }
-            delay(100)
-            withTimeout(5_000) { sending.cancelAndJoin() }
-            assertTrue(sending.isCancelled)
-            assertTrue(child.waitFor(5, TimeUnit.SECONDS), "Cancellation must terminate the owned child and unblock its pipe.")
-            assertFalse(child.isAlive)
-        } finally {
-            writer.close()
-            child.destroyForcibly()
         }
-    }
 
     private fun nonReadingChild(): Process {
         val executable = if (System.getProperty("os.name").startsWith("Windows")) "java.exe" else "java"
-        val classpath = listOf(MacNearbyNonReadingChild::class.java, Unit::class.java).joinToString(File.pathSeparator) {
-            Path.of(it.protectionDomain.codeSource.location.toURI()).toString()
-        }
+        val classpath =
+            listOf(MacNearbyNonReadingChild::class.java, Unit::class.java).joinToString(File.pathSeparator) {
+                Path
+                    .of(
+                        it.protectionDomain.codeSource.location
+                            .toURI(),
+                    ).toString()
+            }
         return ProcessBuilder(
             Path.of(System.getProperty("java.home"), "bin", executable).toString(),
             "-cp",
@@ -144,7 +153,10 @@ class MacNearbyTransportTest {
         ).start()
     }
 
-    private fun decode(type: String, bytes: ByteArray): NearbyTransportEvent? {
+    private fun decode(
+        type: String,
+        bytes: ByteArray,
+    ): NearbyTransportEvent? {
         val encoded = Base64.getEncoder().encodeToString(bytes)
         return MacNearbyLineProtocol.decode("""{"type":"$type","endpoint":"test-endpoint","base64":"$encoded"}""".toByteArray())
     }

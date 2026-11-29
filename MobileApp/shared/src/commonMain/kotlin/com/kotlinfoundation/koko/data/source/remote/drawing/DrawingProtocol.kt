@@ -9,14 +9,15 @@ object DrawingProtocol {
     const val MAX_FRAME_BYTES = 262_144
 
     @OptIn(ExperimentalSerializationApi::class)
-    val json: Json = Json {
-        ignoreUnknownKeys = false
-        encodeDefaults = true
-        isLenient = false
-        allowSpecialFloatingPointValues = false
-        classDiscriminator = "type"
-        // Frames can contain profile data or private resume credentials. Parser failures must
-        // never copy their source JSON into logs or user-facing errors.
-        exceptionsWithDebugInfo = false
-    }
+    val json: Json =
+        Json {
+            ignoreUnknownKeys = false
+            encodeDefaults = true
+            isLenient = false
+            allowSpecialFloatingPointValues = false
+            classDiscriminator = "type"
+            // Frames can contain profile data or private resume credentials. Parser failures must
+            // never copy their source JSON into logs or user-facing errors.
+            exceptionsWithDebugInfo = false
+        }
 }

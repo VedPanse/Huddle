@@ -41,7 +41,18 @@ class CanvasAssetTransferTest {
         val chunks = CanvasAssetTransfers.chunks(original)
         transfers.begin("peer", CanvasAssetManifestResponse.from(original))
         transfers.accept("peer", chunks[0])
-        assertFailsWith<IllegalStateException> { transfers.accept("peer", chunks[0].copy(bytes = chunks[0].bytes.toMutableList().apply { this[0] = 42 })) }
+        assertFailsWith<IllegalStateException> {
+            transfers.accept(
+                "peer",
+                chunks[0].copy(
+                    bytes =
+                        chunks[0].bytes.toMutableList().apply {
+                            this[0] =
+                                42
+                        },
+                ),
+            )
+        }
         transfers.begin("peer", CanvasAssetManifestResponse.from(original).copy(sha256 = "0".repeat(64)))
         transfers.accept("peer", chunks[0])
         transfers.accept("peer", chunks[1])
@@ -57,5 +68,8 @@ class CanvasAssetTransferTest {
         transfers.clear()
     }
 
-    private fun asset(id: String, bytes: ByteArray) = CanvasAsset(id, "attachment.bin", "application/octet-stream", 0, 0, canvasSha256(bytes), bytes.toList(), CanvasAssetKind.FILE)
+    private fun asset(
+        id: String,
+        bytes: ByteArray,
+    ) = CanvasAsset(id, "attachment.bin", "application/octet-stream", 0, 0, canvasSha256(bytes), bytes.toList(), CanvasAssetKind.FILE)
 }

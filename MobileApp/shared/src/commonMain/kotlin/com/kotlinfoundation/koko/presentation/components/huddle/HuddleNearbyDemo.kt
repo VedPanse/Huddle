@@ -25,7 +25,10 @@ import kotlin.time.Clock
 
 /** Interactive in-memory fixture. Simulated selections never start discovery or write local data. */
 @Composable
-fun HuddleNearbyDemo(showProfileOnLaunch: Boolean = false, onState: (HuddleUiState) -> Unit = {}) {
+fun HuddleNearbyDemo(
+    showProfileOnLaunch: Boolean = false,
+    onState: (HuddleUiState) -> Unit = {},
+) {
     var state by remember { mutableStateOf(nearbyDemoState().copy(isEditingProfile = showProfileOnLaunch)) }
     var document by remember { mutableStateOf(CanvasDocument(id = "demo-canvas")) }
     var authority by remember { mutableStateOf(CanvasHost("demo-self", document, setOf("demo-self"))) }
@@ -39,7 +42,10 @@ fun HuddleNearbyDemo(showProfileOnLaunch: Boolean = false, onState: (HuddleUiSta
             CanvasWorkspaceSharedState(
                 document = document,
                 userId = "demo-self",
-                people = listOf(CanvasPersonUiState("demo-self", profile?.displayName ?: "Ved", profile?.orbColor ?: state.profileOrbColor)),
+                people =
+                    listOf(
+                        CanvasPersonUiState("demo-self", profile?.displayName ?: "Ved", profile?.orbColor ?: state.profileOrbColor),
+                    ),
                 canUndo = authority.canUndo("demo-self"),
                 canRedo = authority.canRedo("demo-self"),
                 isConnected = state.isConnected,
@@ -51,8 +57,13 @@ fun HuddleNearbyDemo(showProfileOnLaunch: Boolean = false, onState: (HuddleUiSta
         for (effect in effects) {
             when (effect) {
                 is CanvasWorkspaceEffect.Commit -> {
-                    runCatching { authority.apply(CanvasOperation(uuid4().toString(), document.generation, effect.command), "demo-self", Clock.System.now().toEpochMilliseconds()) }
-                        .onSuccess { document = it }
+                    runCatching {
+                        authority.apply(
+                            CanvasOperation(uuid4().toString(), document.generation, effect.command),
+                            "demo-self",
+                            Clock.System.now().toEpochMilliseconds(),
+                        )
+                    }.onSuccess { document = it }
                         .onFailure { editor.reportError(it.message ?: "This demo edit could not be applied.") }
                 }
 
@@ -62,11 +73,17 @@ fun HuddleNearbyDemo(showProfileOnLaunch: Boolean = false, onState: (HuddleUiSta
                     authority = CanvasHost("demo-self", document, setOf("demo-self"))
                 }
 
-                CanvasWorkspaceEffect.OpenHistory -> state = state.withNearbyDemoEvent(HuddleUiEvent.OpenNearby)
+                CanvasWorkspaceEffect.OpenHistory -> {
+                    state = state.withNearbyDemoEvent(HuddleUiEvent.OpenNearby)
+                }
 
-                is CanvasWorkspaceEffect.InkPreview, is CanvasWorkspaceEffect.PresenceChanged -> Unit
+                is CanvasWorkspaceEffect.InkPreview, is CanvasWorkspaceEffect.PresenceChanged -> {}
 
-                else -> editor.reportError("This visual demo keeps work in memory. Use Huddle to save, import, export, or play with admitted people.")
+                else -> {
+                    editor.reportError(
+                        "This visual demo keeps work in memory. Use Huddle to save, import, export, or play with admitted people.",
+                    )
+                }
             }
         }
     }

@@ -57,82 +57,95 @@ class DrawingRoomRepository(
     private var participant: Participant? = null
     private var resumeToken: String = ""
 
-    suspend fun host(name: String): Result<Unit> = backgroundExecutor.execute {
-        operations.withLock {
-            require(state.value.status == RoomConnectionStatus.IDLE) { "Leave the current room first." }
-            val identity = newParticipant(name)
-            resumeToken = uuid4().toString().replace("-", "")
-            val hosted = host.start()
-            mutableState.value = DrawingRoomState(
-                isHost = true,
-                inviteLinks = hosted.invites.map(RoomInvite::asConnectionText),
-                participantId = identity.id,
-            )
-            try {
-                open(hosted.localInvite, identity)
-            } catch (error: Exception) {
-                withContext(NonCancellable) { host.stop() }
+    suspend fun host(name: String): Result<Unit> =
+        backgroundExecutor.execute {
+            operations.withLock {
+                require(state.value.status == RoomConnectionStatus.IDLE) { "Leave the current room first." }
+                val identity = newParticipant(name)
+                resumeToken = uuid4().toString().replace("-", "")
+                val hosted = host.start()
+                mutableState.value =
+                    DrawingRoomState(
+                        isHost = true,
+                        inviteLinks = hosted.invites.map(RoomInvite::asConnectionText),
+                        participantId = identity.id,
+                    )
+                try {
+                    open(hosted.localInvite, identity)
+                } catch (error: Exception) {
+                    withContext(NonCancellable) { host.stop() }
+                    mutableState.value = DrawingRoomState()
+                    throw error
+                }
+                Result.success(Unit)
+            }
+        }
+
+    suspend fun join(
+        connectionText: String,
+        name: String,
+    ): Result<Unit> =
+        backgroundExecutor.execute {
+            operations.withLock {
+                require(state.value.status == RoomConnectionStatus.IDLE) { "Leave the current room first." }
+                val endpoint = RoomInvite.parse(connectionText)
+                val identity = newParticipant(name)
+                resumeToken = uuid4().toString().replace("-", "")
+                mutableState.value = DrawingRoomState(participantId = identity.id)
+                open(endpoint, identity)
+                Result.success(Unit)
+            }
+        }
+
+    suspend fun reconnect(): Result<Unit> =
+        backgroundExecutor.execute {
+            operations.withLock {
+                require(state.value.status == RoomConnectionStatus.DISCONNECTED) { "The room is not disconnected." }
+                val endpoint = requireNotNull(invite) { "Join a room first." }
+                val identity = requireNotNull(participant) { "Join a room first." }
+                detach()
+                open(endpoint, identity)
+                Result.success(Unit)
+            }
+        }
+
+    override suspend fun sendStroke(
+        stroke: DrawingStroke,
+        boardGeneration: Long,
+    ): Result<Unit> =
+        backgroundExecutor.execute {
+            operations.withLock {
+                require(state.value.status == RoomConnectionStatus.CONNECTED) { "Reconnect before drawing." }
+                require(stroke.authorId == state.value.participantId) { "You can only send your own strokes." }
+                require(boardGeneration == state.value.board.generation) { "The canvas was cleared. Start a new stroke." }
+                api.send(requireNotNull(session), UpdateStrokeRequest(stroke.asRequest(), boardGeneration))
+                Result.success(Unit)
+            }
+        }
+
+    override suspend fun clearBoard(): Result<Unit> =
+        backgroundExecutor.execute {
+            operations.withLock {
+                require(state.value.isHost && state.value.status == RoomConnectionStatus.CONNECTED) {
+                    "Only the connected desktop host can clear the canvas."
+                }
+                host.clearBoard()
+                Result.success(Unit)
+            }
+        }
+
+    override suspend fun leave(): Result<Unit> =
+        backgroundExecutor.execute {
+            operations.withLock {
+                detach()
+                host.stop()
+                invite = null
+                participant = null
+                resumeToken = ""
                 mutableState.value = DrawingRoomState()
-                throw error
+                Result.success(Unit)
             }
-            Result.success(Unit)
         }
-    }
-
-    suspend fun join(connectionText: String, name: String): Result<Unit> = backgroundExecutor.execute {
-        operations.withLock {
-            require(state.value.status == RoomConnectionStatus.IDLE) { "Leave the current room first." }
-            val endpoint = RoomInvite.parse(connectionText)
-            val identity = newParticipant(name)
-            resumeToken = uuid4().toString().replace("-", "")
-            mutableState.value = DrawingRoomState(participantId = identity.id)
-            open(endpoint, identity)
-            Result.success(Unit)
-        }
-    }
-
-    suspend fun reconnect(): Result<Unit> = backgroundExecutor.execute {
-        operations.withLock {
-            require(state.value.status == RoomConnectionStatus.DISCONNECTED) { "The room is not disconnected." }
-            val endpoint = requireNotNull(invite) { "Join a room first." }
-            val identity = requireNotNull(participant) { "Join a room first." }
-            detach()
-            open(endpoint, identity)
-            Result.success(Unit)
-        }
-    }
-
-    override suspend fun sendStroke(stroke: DrawingStroke, boardGeneration: Long): Result<Unit> = backgroundExecutor.execute {
-        operations.withLock {
-            require(state.value.status == RoomConnectionStatus.CONNECTED) { "Reconnect before drawing." }
-            require(stroke.authorId == state.value.participantId) { "You can only send your own strokes." }
-            require(boardGeneration == state.value.board.generation) { "The canvas was cleared. Start a new stroke." }
-            api.send(requireNotNull(session), UpdateStrokeRequest(stroke.asRequest(), boardGeneration))
-            Result.success(Unit)
-        }
-    }
-
-    override suspend fun clearBoard(): Result<Unit> = backgroundExecutor.execute {
-        operations.withLock {
-            require(state.value.isHost && state.value.status == RoomConnectionStatus.CONNECTED) {
-                "Only the connected desktop host can clear the canvas."
-            }
-            host.clearBoard()
-            Result.success(Unit)
-        }
-    }
-
-    override suspend fun leave(): Result<Unit> = backgroundExecutor.execute {
-        operations.withLock {
-            detach()
-            host.stop()
-            invite = null
-            participant = null
-            resumeToken = ""
-            mutableState.value = DrawingRoomState()
-            Result.success(Unit)
-        }
-    }
 
     /** Release the socket, server and owned scope when the prototype screen is disposed. */
     override fun close() {
@@ -151,7 +164,10 @@ class DrawingRoomRepository(
         }
     }
 
-    private suspend fun open(endpoint: RoomInvite, identity: Participant) {
+    private suspend fun open(
+        endpoint: RoomInvite,
+        identity: Participant,
+    ) {
         invite = endpoint
         participant = identity
         mutableState.update { it.copy(status = RoomConnectionStatus.CONNECTING, error = null) }
@@ -169,7 +185,10 @@ class DrawingRoomRepository(
         } catch (error: Exception) {
             opened?.cancel()
             mutableState.update {
-                it.copy(status = RoomConnectionStatus.DISCONNECTED, error = "Could not join. Check the room address, Wi-Fi, permission and desktop firewall.")
+                it.copy(
+                    status = RoomConnectionStatus.DISCONNECTED,
+                    error = "Could not join. Check the room address, Wi-Fi, permission and desktop firewall.",
+                )
             }
             throw error
         }
@@ -201,25 +220,35 @@ class DrawingRoomRepository(
     private fun apply(message: ServerMessageResponse) {
         mutableState.update { current ->
             when (message) {
-                is RoomSnapshotResponse -> current.copy(
-                    board = message.board.asDomain(),
-                    participants = message.participants.map { it.asDomain() },
-                    error = null,
-                )
+                is RoomSnapshotResponse -> {
+                    current.copy(
+                        board = message.board.asDomain(),
+                        participants = message.participants.map { it.asDomain() },
+                        error = null,
+                    )
+                }
 
-                is StrokeUpdatedResponse -> current.copy(
-                    board = current.board.applyRemoteStroke(message.revision, message.stroke.asDomain(), message.generation),
-                    error = null,
-                )
+                is StrokeUpdatedResponse -> {
+                    current.copy(
+                        board = current.board.applyRemoteStroke(message.revision, message.stroke.asDomain(), message.generation),
+                        error = null,
+                    )
+                }
 
-                is BoardClearedResponse -> current.copy(
-                    board = current.board.applyRemoteClear(message.revision, message.generation),
-                    error = null,
-                )
+                is BoardClearedResponse -> {
+                    current.copy(
+                        board = current.board.applyRemoteClear(message.revision, message.generation),
+                        error = null,
+                    )
+                }
 
-                is ParticipantsChangedResponse -> current.copy(participants = message.participants.map { it.asDomain() })
+                is ParticipantsChangedResponse -> {
+                    current.copy(participants = message.participants.map { it.asDomain() })
+                }
 
-                is RoomErrorResponse -> current.copy(error = message.message.take(200))
+                is RoomErrorResponse -> {
+                    current.copy(error = message.message.take(200))
+                }
             }
         }
     }

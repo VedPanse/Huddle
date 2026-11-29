@@ -43,19 +43,28 @@ class NearbyDemoStateTest {
         }
         assertEquals(DrawingLimits.MAX_POINTS_PER_STROKE, state.draftStroke?.points?.size)
         state = state.withNearbyDemoEvent(HuddleUiEvent.StrokeEnded)
-        assertEquals(DrawingLimits.MAX_POINTS_PER_STROKE, state.room.board.strokes.single().points.size)
+        assertEquals(
+            DrawingLimits.MAX_POINTS_PER_STROKE,
+            state.room.board.strokes
+                .single()
+                .points.size,
+        )
         state = state.withNearbyDemoEvent(HuddleUiEvent.ClearBoard).withNearbyDemoEvent(HuddleUiEvent.StrokeEnded)
-        assertTrue(state.room.board.strokes.isEmpty())
+        assertTrue(
+            state.room.board.strokes
+                .isEmpty(),
+        )
         assertEquals(1L, state.room.board.generation)
         assertNull(state.draftStroke)
     }
 
     @Test
     fun `navigation commits work while leave resets the local canvas and selections`() {
-        var state = canvas()
-            .withNearbyDemoEvent(HuddleUiEvent.StrokeStarted(DrawingPoint(.2f, .3f)))
-            .withNearbyDemoEvent(HuddleUiEvent.StrokeMoved(DrawingPoint(.6f, .7f)))
-            .withNearbyDemoEvent(HuddleUiEvent.OpenTools)
+        var state =
+            canvas()
+                .withNearbyDemoEvent(HuddleUiEvent.StrokeStarted(DrawingPoint(.2f, .3f)))
+                .withNearbyDemoEvent(HuddleUiEvent.StrokeMoved(DrawingPoint(.6f, .7f)))
+                .withNearbyDemoEvent(HuddleUiEvent.OpenTools)
         val board = state.room.board
         assertEquals(HuddleStage.TOOLS, state.stage)
         assertNull(state.draftStroke)
@@ -75,12 +84,21 @@ class NearbyDemoStateTest {
         assertFalse(state.hasRoom)
         assertFalse(state.canDraw)
         assertFalse(state.canCreateHuddle)
-        assertTrue(state.room.board.strokes.isEmpty())
-        assertTrue(state.nearby?.outgoingInvitations.orEmpty().isEmpty())
+        assertTrue(
+            state.room.board.strokes
+                .isEmpty(),
+        )
+        assertTrue(
+            state.nearby
+                ?.outgoingInvitations
+                .orEmpty()
+                .isEmpty(),
+        )
         assertTrue(state.history.isEmpty())
     }
 
-    private fun canvas(): HuddleUiState = nearbyDemoState()
-        .withNearbyDemoEvent(HuddleUiEvent.PeerSelected("demo-endpoint-0"))
-        .withNearbyDemoEvent(HuddleUiEvent.CreateHuddle)
+    private fun canvas(): HuddleUiState =
+        nearbyDemoState()
+            .withNearbyDemoEvent(HuddleUiEvent.PeerSelected("demo-endpoint-0"))
+            .withNearbyDemoEvent(HuddleUiEvent.CreateHuddle)
 }

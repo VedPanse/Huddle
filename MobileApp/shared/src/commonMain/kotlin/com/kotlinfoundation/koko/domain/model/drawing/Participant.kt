@@ -1,7 +1,10 @@
 package com.kotlinfoundation.koko.domain.model.drawing
 
 /** The admitted identity attached to every contribution in a room. */
-data class Participant(val id: String, val name: String) {
+data class Participant(
+    val id: String,
+    val name: String,
+) {
     init {
         requireValidDrawingId(id)
         require(name.isNotBlank() && name.length <= DrawingLimits.MAX_NAME_LENGTH) {

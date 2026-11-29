@@ -15,24 +15,22 @@ class BackgroundExecutor(
     val scope: CoroutineContext = defaultAsyncDispatcher,
     private val reportError: (Exception) -> Unit = { AppLogger.e("Error while executing background task: ${it.message}") },
 ) {
-
     companion object {
         // Shared IO-dispatcher instance for repositories that don't inject their own.
         val IO by lazy { BackgroundExecutor(defaultAsyncDispatcher) }
     }
 
-    suspend fun <T> execute(
-        func: suspend () -> Result<T>,
-    ): Result<T> = withContext(scope) {
-        try {
-            func.invoke()
-        } catch (e: Exception) {
-            if (e is CancellationException) {
-                throw e
-            } else {
-                reportError(e)
-                Result.failure(e)
+    suspend fun <T> execute(func: suspend () -> Result<T>): Result<T> =
+        withContext(scope) {
+            try {
+                func.invoke()
+            } catch (e: Exception) {
+                if (e is CancellationException) {
+                    throw e
+                } else {
+                    reportError(e)
+                    Result.failure(e)
+                }
             }
         }
-    }
 }

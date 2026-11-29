@@ -46,23 +46,50 @@ data class CanvasSavedWorkSummaryEntity(
 fun CanvasSavedWorkEntity.toModel(): CanvasSavedWork {
     require(participantsJson.length <= 24 * 1024 && assetIdsJson.length <= 32 * 1024)
     return CanvasSavedWork(
-        id, title, CanvasSavedWorkKind.valueOf(kind), ownerId,
+        id,
+        title,
+        CanvasSavedWorkKind.valueOf(kind),
+        ownerId,
         DrawingProtocol.json.decodeFromString<List<ParticipantResponse>>(participantsJson).map { it.asDomain() },
-        documentJson, startedAtEpochMillis, updatedAtEpochMillis, DrawingProtocol.json.decodeFromString<List<String>>(assetIdsJson), replayJson,
+        documentJson,
+        startedAtEpochMillis,
+        updatedAtEpochMillis,
+        DrawingProtocol.json.decodeFromString<List<String>>(assetIdsJson),
+        replayJson,
     )
 }
 
-fun CanvasSavedWork.toEntity(documentRevision: Long, elementCount: Int): CanvasSavedWorkEntity = CanvasSavedWorkEntity(
-    id, title, kind.name, ownerId, DrawingProtocol.json.encodeToString(participants.map { it.asResponse() }), documentJson,
-    documentRevision, elementCount, DrawingProtocol.json.encodeToString(assetIds), startedAtEpochMillis, updatedAtEpochMillis,
-    CanvasPreviewCodec.encode(CanvasDocumentCodec.decode(documentJson)), replayJson,
-)
+fun CanvasSavedWork.toEntity(
+    documentRevision: Long,
+    elementCount: Int,
+): CanvasSavedWorkEntity =
+    CanvasSavedWorkEntity(
+        id,
+        title,
+        kind.name,
+        ownerId,
+        DrawingProtocol.json.encodeToString(participants.map { it.asResponse() }),
+        documentJson,
+        documentRevision,
+        elementCount,
+        DrawingProtocol.json.encodeToString(assetIds),
+        startedAtEpochMillis,
+        updatedAtEpochMillis,
+        CanvasPreviewCodec.encode(CanvasDocumentCodec.decode(documentJson)),
+        replayJson,
+    )
 
 fun CanvasSavedWorkSummaryEntity.toModel(): CanvasSavedWorkSummary {
     require(participantsJson.length <= 24 * 1024 && elementCount >= 0)
     return CanvasSavedWorkSummary(
-        id, title, CanvasSavedWorkKind.valueOf(kind), ownerId,
+        id,
+        title,
+        CanvasSavedWorkKind.valueOf(kind),
+        ownerId,
         DrawingProtocol.json.decodeFromString<List<ParticipantResponse>>(participantsJson).map { it.asDomain() },
-        elementCount, startedAtEpochMillis, updatedAtEpochMillis, previewJson.takeIf { it.isNotEmpty() }?.let(CanvasPreviewCodec::decode),
+        elementCount,
+        startedAtEpochMillis,
+        updatedAtEpochMillis,
+        previewJson.takeIf { it.isNotEmpty() }?.let(CanvasPreviewCodec::decode),
     )
 }

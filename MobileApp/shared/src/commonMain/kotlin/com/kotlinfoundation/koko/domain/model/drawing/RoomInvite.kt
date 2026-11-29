@@ -1,7 +1,11 @@
 package com.kotlinfoundation.koko.domain.model.drawing
 
 /** An explicit local IPv4 endpoint and bearer credential; never log its connection text. */
-data class RoomInvite(val host: String, val port: Int, val token: String) {
+data class RoomInvite(
+    val host: String,
+    val port: Int,
+    val token: String,
+) {
     init {
         require(isLocalAddress(host)) { "Use a local IPv4 address from the desktop room." }
         require(port in 1..65535) { "The room port must be between 1 and 65535." }
@@ -15,9 +19,10 @@ data class RoomInvite(val host: String, val port: Int, val token: String) {
 
     companion object {
         fun parse(text: String): RoomInvite {
-            val match = Regex("huddle://([0-9.]+):([0-9]{1,5})/([a-f0-9]{32})")
-                .matchEntire(text.trim())
-                ?: throw IllegalArgumentException("Paste the complete huddle:// address shown on the desktop.")
+            val match =
+                Regex("huddle://([0-9.]+):([0-9]{1,5})/([a-f0-9]{32})")
+                    .matchEntire(text.trim())
+                    ?: throw IllegalArgumentException("Paste the complete huddle:// address shown on the desktop.")
             return RoomInvite(match.groupValues[1], match.groupValues[2].toInt(), match.groupValues[3])
         }
 

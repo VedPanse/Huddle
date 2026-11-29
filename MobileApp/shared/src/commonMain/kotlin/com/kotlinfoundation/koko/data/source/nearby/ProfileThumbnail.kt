@@ -1,11 +1,12 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
 /** Platform decoders sample a central source region before allocating the final 128px JPEG. */
-internal expect fun encodeProfileThumbnail(source: ByteArray): ByteArray
+internal expect suspend fun encodeProfileThumbnail(source: ByteArray): ByteArray
 
 /** Reads only JPEG's bounded EXIF orientation field; malformed or absent metadata means upright. */
 internal fun profilePhotoOrientation(bytes: ByteArray): Int {
     fun byte(offset: Int): Int = bytes[offset].toInt() and 0xff
+
     fun word(offset: Int): Int = byte(offset) * 256 + byte(offset + 1)
     if (bytes.size < 4 || word(0) != 0xffd8) return 1
     var offset = 2
@@ -27,11 +28,19 @@ internal fun profilePhotoOrientation(bytes: ByteArray): Int {
 
 private val EXIF_HEADER = byteArrayOf(0x45, 0x78, 0x69, 0x66, 0, 0)
 
-private fun tiffOrientation(bytes: ByteArray, start: Int, end: Int): Int {
+private fun tiffOrientation(
+    bytes: ByteArray,
+    start: Int,
+    end: Int,
+): Int {
     if (end - start < 8) return 1
     val littleEndian = bytes[start] == 0x49.toByte() && bytes[start + 1] == 0x49.toByte()
     if (!littleEndian && !(bytes[start] == 0x4d.toByte() && bytes[start + 1] == 0x4d.toByte())) return 1
-    fun unsigned(offset: Int, count: Int): Long {
+
+    fun unsigned(
+        offset: Int,
+        count: Int,
+    ): Long {
         var result = 0L
         repeat(count) { i ->
             val index = if (littleEndian) offset + count - 1 - i else offset + i

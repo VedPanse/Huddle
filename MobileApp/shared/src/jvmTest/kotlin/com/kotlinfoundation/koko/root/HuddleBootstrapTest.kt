@@ -31,42 +31,56 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class HuddleBootstrapTest {
     @Test
-    fun `offline bootstrap resolves the real app and profile setup without provider keys or radio startup`() = runBlocking {
-        val directory = Files.createTempDirectory("huddle-bootstrap")
-        val transport = BootstrapTransport()
-        val store = ViewModelStore()
-        var database: AppDatabase? = null
-        Dispatchers.setMain(Dispatchers.Unconfined)
-        try {
-            AppInitializer.initialize { allowOverride(true) }
-            loadKoinModules(
-                module {
-                    single<DatabaseProvider> {
-                        object : DatabaseProvider {
-                            override fun provideAppDatabaseBuilder() = Room.databaseBuilder<AppDatabase>(directory.resolve("huddle.db").toString()).setDriver(BundledSQLiteDriver())
+    fun `offline bootstrap resolves the real app and profile setup without provider keys or radio startup`() =
+        runBlocking {
+            val directory = Files.createTempDirectory("huddle-bootstrap")
+            val transport = BootstrapTransport()
+            val store = ViewModelStore()
+            var database: AppDatabase? = null
+            Dispatchers.setMain(Dispatchers.Unconfined)
+            try {
+                AppInitializer.initialize { allowOverride(true) }
+                loadKoinModules(
+                    module {
+                        single<DatabaseProvider> {
+                            object : DatabaseProvider {
+                                override fun provideAppDatabaseBuilder() =
+                                    Room
+                                        .databaseBuilder<AppDatabase>(
+                                            directory.resolve("huddle.db").toString(),
+                                        ).setDriver(BundledSQLiteDriver())
+                            }
                         }
+                        factory<NearbyTransport> { transport }
+                    },
+                )
+                val koin = GlobalContext.get()
+                val viewModel = koin.get<HuddleViewModel>()
+                store.put("huddle", viewModel)
+                database = koin.get()
+                withTimeout(10_000) {
+                    while (viewModel.uiState.value.nearby
+                            ?.isLoadingProfile != false
+                    ) {
+                        delay(20)
                     }
-                    factory<NearbyTransport> { transport }
-                },
-            )
-            val koin = GlobalContext.get()
-            val viewModel = koin.get<HuddleViewModel>()
-            store.put("huddle", viewModel)
-            database = koin.get()
-            withTimeout(10_000) { while (viewModel.uiState.value.nearby?.isLoadingProfile != false) delay(20) }
-            assertTrue(viewModel.uiState.value.isEditingProfile)
-            assertEquals(0, transport.starts.get())
-            assertTrue(viewModel.uiState.value.savedCanvases.isEmpty())
-            store.clear()
-            withTimeout(10_000) { while (!transport.closed.get()) delay(20) }
-        } finally {
-            store.clear()
-            database?.close()
-            stopKoin()
-            Dispatchers.resetMain()
-            directory.toFile().deleteRecursively()
+                }
+                assertTrue(viewModel.uiState.value.isEditingProfile)
+                assertEquals(0, transport.starts.get())
+                assertTrue(
+                    viewModel.uiState.value.savedCanvases
+                        .isEmpty(),
+                )
+                store.clear()
+                withTimeout(10_000) { while (!transport.closed.get()) delay(20) }
+            } finally {
+                store.clear()
+                database?.close()
+                stopKoin()
+                Dispatchers.resetMain()
+                directory.toFile().deleteRecursively()
+            }
         }
-    }
 }
 
 private class BootstrapTransport : NearbyTransport {
@@ -74,15 +88,29 @@ private class BootstrapTransport : NearbyTransport {
     val closed = AtomicBoolean()
     override val isSupported = false
     override val events = emptyFlow<NearbyTransportEvent>()
+
     override suspend fun start(endpointInfo: ByteArray) {
         starts.incrementAndGet()
     }
-    override suspend fun connect(endpointId: String, endpointInfo: ByteArray) = Unit
+
+    override suspend fun connect(
+        endpointId: String,
+        endpointInfo: ByteArray,
+    ) = Unit
+
     override suspend fun approve(endpointId: String) = Unit
+
     override suspend fun reject(endpointId: String) = Unit
-    override suspend fun send(endpointId: String, bytes: ByteArray) = Unit
+
+    override suspend fun send(
+        endpointId: String,
+        bytes: ByteArray,
+    ) = Unit
+
     override suspend fun disconnect(endpointId: String) = Unit
+
     override suspend fun stopDiscovery() = Unit
+
     override fun close() {
         closed.set(true)
     }

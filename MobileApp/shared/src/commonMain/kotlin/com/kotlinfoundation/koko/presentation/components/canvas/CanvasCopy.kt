@@ -1,11 +1,139 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
 import androidx.compose.runtime.Composable
-import com.kotlinfoundation.koko.generated.resources.*
+import com.kotlinfoundation.koko.generated.resources.Res
+import com.kotlinfoundation.koko.generated.resources.canvas_add
+import com.kotlinfoundation.koko.generated.resources.canvas_arrow
+import com.kotlinfoundation.koko.generated.resources.canvas_back
+import com.kotlinfoundation.koko.generated.resources.canvas_cancel
+import com.kotlinfoundation.koko.generated.resources.canvas_canvas
+import com.kotlinfoundation.koko.generated.resources.canvas_clear_selection
+import com.kotlinfoundation.koko.generated.resources.canvas_close
+import com.kotlinfoundation.koko.generated.resources.canvas_color
+import com.kotlinfoundation.koko.generated.resources.canvas_connected
+import com.kotlinfoundation.koko.generated.resources.canvas_crop
+import com.kotlinfoundation.koko.generated.resources.canvas_crop_reset
+import com.kotlinfoundation.koko.generated.resources.canvas_current_huddle
+import com.kotlinfoundation.koko.generated.resources.canvas_delete
+import com.kotlinfoundation.koko.generated.resources.canvas_dice
+import com.kotlinfoundation.koko.generated.resources.canvas_disconnected
+import com.kotlinfoundation.koko.generated.resources.canvas_download
+import com.kotlinfoundation.koko.generated.resources.canvas_draw
+import com.kotlinfoundation.koko.generated.resources.canvas_draw_guess
+import com.kotlinfoundation.koko.generated.resources.canvas_draw_surface
+import com.kotlinfoundation.koko.generated.resources.canvas_duplicate
+import com.kotlinfoundation.koko.generated.resources.canvas_edit
+import com.kotlinfoundation.koko.generated.resources.canvas_editing
+import com.kotlinfoundation.koko.generated.resources.canvas_ellipse
+import com.kotlinfoundation.koko.generated.resources.canvas_empty_caption
+import com.kotlinfoundation.koko.generated.resources.canvas_empty_title
+import com.kotlinfoundation.koko.generated.resources.canvas_eraser
+import com.kotlinfoundation.koko.generated.resources.canvas_error_close
+import com.kotlinfoundation.koko.generated.resources.canvas_export
+import com.kotlinfoundation.koko.generated.resources.canvas_export_all
+import com.kotlinfoundation.koko.generated.resources.canvas_export_selection
+import com.kotlinfoundation.koko.generated.resources.canvas_export_view
+import com.kotlinfoundation.koko.generated.resources.canvas_file
+import com.kotlinfoundation.koko.generated.resources.canvas_fit
+import com.kotlinfoundation.koko.generated.resources.canvas_follow
+import com.kotlinfoundation.koko.generated.resources.canvas_following
+import com.kotlinfoundation.koko.generated.resources.canvas_font
+import com.kotlinfoundation.koko.generated.resources.canvas_frame
+import com.kotlinfoundation.koko.generated.resources.canvas_frame_hint
+import com.kotlinfoundation.koko.generated.resources.canvas_front
+import com.kotlinfoundation.koko.generated.resources.canvas_game_artist
+import com.kotlinfoundation.koko.generated.resources.canvas_game_back
+import com.kotlinfoundation.koko.generated.resources.canvas_game_canvas
+import com.kotlinfoundation.koko.generated.resources.canvas_game_finished
+import com.kotlinfoundation.koko.generated.resources.canvas_game_gallery
+import com.kotlinfoundation.koko.generated.resources.canvas_game_guess
+import com.kotlinfoundation.koko.generated.resources.canvas_game_guessed
+import com.kotlinfoundation.koko.generated.resources.canvas_game_hidden
+import com.kotlinfoundation.koko.generated.resources.canvas_game_join
+import com.kotlinfoundation.koko.generated.resources.canvas_game_need_players
+import com.kotlinfoundation.koko.generated.resources.canvas_game_next
+import com.kotlinfoundation.koko.generated.resources.canvas_game_players
+import com.kotlinfoundation.koko.generated.resources.canvas_game_remaining
+import com.kotlinfoundation.koko.generated.resources.canvas_game_start
+import com.kotlinfoundation.koko.generated.resources.canvas_game_submit
+import com.kotlinfoundation.koko.generated.resources.canvas_game_wait
+import com.kotlinfoundation.koko.generated.resources.canvas_game_watch
+import com.kotlinfoundation.koko.generated.resources.canvas_game_word
+import com.kotlinfoundation.koko.generated.resources.canvas_gesture_hint
+import com.kotlinfoundation.koko.generated.resources.canvas_group
+import com.kotlinfoundation.koko.generated.resources.canvas_grow
+import com.kotlinfoundation.koko.generated.resources.canvas_hand
+import com.kotlinfoundation.koko.generated.resources.canvas_hide_sidebar
+import com.kotlinfoundation.koko.generated.resources.canvas_highlighter
+import com.kotlinfoundation.koko.generated.resources.canvas_history
+import com.kotlinfoundation.koko.generated.resources.canvas_huddles
+import com.kotlinfoundation.koko.generated.resources.canvas_jump
+import com.kotlinfoundation.koko.generated.resources.canvas_keyboard_hint
+import com.kotlinfoundation.koko.generated.resources.canvas_leave
+import com.kotlinfoundation.koko.generated.resources.canvas_line
+import com.kotlinfoundation.koko.generated.resources.canvas_media
+import com.kotlinfoundation.koko.generated.resources.canvas_more
+import com.kotlinfoundation.koko.generated.resources.canvas_move_selection
+import com.kotlinfoundation.koko.generated.resources.canvas_no_presence
+import com.kotlinfoundation.koko.generated.resources.canvas_note
+import com.kotlinfoundation.koko.generated.resources.canvas_note_hint
+import com.kotlinfoundation.koko.generated.resources.canvas_pen
+import com.kotlinfoundation.koko.generated.resources.canvas_people
+import com.kotlinfoundation.koko.generated.resources.canvas_photo
+import com.kotlinfoundation.koko.generated.resources.canvas_read_only
+import com.kotlinfoundation.koko.generated.resources.canvas_read_only_badge
+import com.kotlinfoundation.koko.generated.resources.canvas_rectangle
+import com.kotlinfoundation.koko.generated.resources.canvas_redo
+import com.kotlinfoundation.koko.generated.resources.canvas_replay
+import com.kotlinfoundation.koko.generated.resources.canvas_replay_exit
+import com.kotlinfoundation.koko.generated.resources.canvas_replay_position
+import com.kotlinfoundation.koko.generated.resources.canvas_reset_timer
+import com.kotlinfoundation.koko.generated.resources.canvas_resize_selection
+import com.kotlinfoundation.koko.generated.resources.canvas_roll
+import com.kotlinfoundation.koko.generated.resources.canvas_rotate_left
+import com.kotlinfoundation.koko.generated.resources.canvas_rotate_right
+import com.kotlinfoundation.koko.generated.resources.canvas_rotate_selection
+import com.kotlinfoundation.koko.generated.resources.canvas_save
+import com.kotlinfoundation.koko.generated.resources.canvas_save_draft
+import com.kotlinfoundation.koko.generated.resources.canvas_select
+import com.kotlinfoundation.koko.generated.resources.canvas_selection_count
+import com.kotlinfoundation.koko.generated.resources.canvas_selection_locked
+import com.kotlinfoundation.koko.generated.resources.canvas_shapes
+import com.kotlinfoundation.koko.generated.resources.canvas_show_sidebar
+import com.kotlinfoundation.koko.generated.resources.canvas_shrink
+import com.kotlinfoundation.koko.generated.resources.canvas_start_timer
+import com.kotlinfoundation.koko.generated.resources.canvas_sticker
+import com.kotlinfoundation.koko.generated.resources.canvas_sticker_hint
+import com.kotlinfoundation.koko.generated.resources.canvas_stop_follow
+import com.kotlinfoundation.koko.generated.resources.canvas_template_caption
+import com.kotlinfoundation.koko.generated.resources.canvas_template_drawing
+import com.kotlinfoundation.koko.generated.resources.canvas_template_ideas
+import com.kotlinfoundation.koko.generated.resources.canvas_template_note
+import com.kotlinfoundation.koko.generated.resources.canvas_template_photo
+import com.kotlinfoundation.koko.generated.resources.canvas_templates
+import com.kotlinfoundation.koko.generated.resources.canvas_text
+import com.kotlinfoundation.koko.generated.resources.canvas_timer
+import com.kotlinfoundation.koko.generated.resources.canvas_tool_hint
+import com.kotlinfoundation.koko.generated.resources.canvas_unavailable
+import com.kotlinfoundation.koko.generated.resources.canvas_undo
+import com.kotlinfoundation.koko.generated.resources.canvas_ungroup
+import com.kotlinfoundation.koko.generated.resources.canvas_vote
+import com.kotlinfoundation.koko.generated.resources.canvas_vote_hint
+import com.kotlinfoundation.koko.generated.resources.canvas_votes
+import com.kotlinfoundation.koko.generated.resources.canvas_width
+import com.kotlinfoundation.koko.generated.resources.canvas_write
+import com.kotlinfoundation.koko.generated.resources.canvas_zoom_in
+import com.kotlinfoundation.koko.generated.resources.canvas_zoom_out
+import com.kotlinfoundation.koko.generated.resources.canvas_zoom_percent
+import com.kotlinfoundation.koko.generated.resources.huddle_clear
+import com.kotlinfoundation.koko.generated.resources.huddle_clear_message
+import com.kotlinfoundation.koko.generated.resources.huddle_clear_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class CanvasCopy(val resource: StringResource) {
+internal enum class CanvasCopy(
+    val resource: StringResource,
+) {
     Clear(Res.string.huddle_clear),
     ClearTitle(Res.string.huddle_clear_title),
     ClearMessage(Res.string.huddle_clear_message),
@@ -22,6 +150,10 @@ internal enum class CanvasCopy(val resource: StringResource) {
     TemplateNote(Res.string.canvas_template_note),
 
     Canvas(Res.string.canvas_canvas),
+    Huddles(Res.string.canvas_huddles),
+    CurrentHuddle(Res.string.canvas_current_huddle),
+    ShowSidebar(Res.string.canvas_show_sidebar),
+    HideSidebar(Res.string.canvas_hide_sidebar),
     Draw(Res.string.canvas_draw),
     Select(Res.string.canvas_select),
     Hand(Res.string.canvas_hand),
@@ -36,6 +168,8 @@ internal enum class CanvasCopy(val resource: StringResource) {
     Text(Res.string.canvas_text),
     Note(Res.string.canvas_note),
     Photo(Res.string.canvas_photo),
+    Media(Res.string.canvas_media),
+    Shapes(Res.string.canvas_shapes),
     File(Res.string.canvas_file),
     Rectangle(Res.string.canvas_rectangle),
     Ellipse(Res.string.canvas_ellipse),
@@ -88,6 +222,7 @@ internal enum class CanvasCopy(val resource: StringResource) {
     Connected(Res.string.canvas_connected),
     Disconnected(Res.string.canvas_disconnected),
     ReadOnly(Res.string.canvas_read_only),
+    ReadOnlyBadge(Res.string.canvas_read_only_badge),
     EmptyTitle(Res.string.canvas_empty_title),
     EmptyCaption(Res.string.canvas_empty_caption),
     GestureHint(Res.string.canvas_gesture_hint),
@@ -130,4 +265,7 @@ internal enum class CanvasCopy(val resource: StringResource) {
 }
 
 @Composable
-internal fun canvasText(copy: CanvasCopy, vararg args: Any): String = stringResource(copy.resource, *args)
+internal fun canvasText(
+    copy: CanvasCopy,
+    vararg args: Any,
+): String = stringResource(copy.resource, *args)

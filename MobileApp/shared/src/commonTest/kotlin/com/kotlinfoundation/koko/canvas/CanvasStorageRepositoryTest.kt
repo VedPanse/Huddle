@@ -30,48 +30,63 @@ import kotlin.test.assertTrue
 
 class CanvasStorageRepositoryTest {
     @Test
-    fun `canonical checkpoints reject stale saves and pages and forks preserve original work`() = runTest {
-        var now = 1000L
-        val dao = MemoryCanvasWorkDao()
-        val repository = CanvasStorageRepository(dao, BackgroundExecutor(StandardTestDispatcher(testScheduler), reportError = {})) { now }
-        repository.save(work("original", 2)).getOrThrow()
-        val saved = assertNotNull(repository.get("original").getOrThrow())
-        now = 2000
-        repository.save(work("original", 1).copy(title = "stale")).getOrThrow()
-        assertEquals(saved, repository.get("original").getOrThrow())
-        val fork = repository.fork("original", "fork", "My copy").getOrThrow()
-        assertEquals(CanvasSavedWorkKind.DRAFT, fork.kind)
-        assertEquals("fork", CanvasDocumentCodec.decode(fork.documentJson).id)
-        assertEquals(saved, repository.get("original").getOrThrow())
-        repeat(25) { index ->
-            now++
-            repository.save(work("draft-$index", 0)).getOrThrow()
+    fun `canonical checkpoints reject stale saves and pages and forks preserve original work`() =
+        runTest {
+            var now = 1000L
+            val dao = MemoryCanvasWorkDao()
+            val repository =
+                CanvasStorageRepository(dao, BackgroundExecutor(StandardTestDispatcher(testScheduler), reportError = {})) { now }
+            repository.save(work("original", 2)).getOrThrow()
+            val saved = assertNotNull(repository.get("original").getOrThrow())
+            now = 2000
+            repository.save(work("original", 1).copy(title = "stale")).getOrThrow()
+            assertEquals(saved, repository.get("original").getOrThrow())
+            val fork = repository.fork("original", "fork", "My copy").getOrThrow()
+            assertEquals(CanvasSavedWorkKind.DRAFT, fork.kind)
+            assertEquals("fork", CanvasDocumentCodec.decode(fork.documentJson).id)
+            assertEquals(saved, repository.get("original").getOrThrow())
+            repeat(25) { index ->
+                now++
+                repository.save(work("draft-$index", 0)).getOrThrow()
+            }
+            assertEquals(20, repository.observeSaved().first().size)
+            assertEquals(27, repository.observeSaved(40).first().size)
+            repository.remove("fork").getOrThrow()
+            assertNull(repository.get("fork").getOrThrow())
+            assertNotNull(repository.get("original").getOrThrow())
+            assertFalse(saved.documentJson.contains("resume_credential"))
+            assertTrue(repository.save(work("invalid", 0).copy(documentJson = "not JSON")).isFailure)
+            assertNull(repository.get("invalid").getOrThrow())
         }
-        assertEquals(20, repository.observeSaved().first().size)
-        assertEquals(27, repository.observeSaved(40).first().size)
-        repository.remove("fork").getOrThrow()
-        assertNull(repository.get("fork").getOrThrow())
-        assertNotNull(repository.get("original").getOrThrow())
-        assertFalse(saved.documentJson.contains("resume_credential"))
-        assertTrue(repository.save(work("invalid", 0).copy(documentJson = "not JSON")).isFailure)
-        assertNull(repository.get("invalid").getOrThrow())
-    }
 
     @Test
-    fun `asset writes copy caller bytes and reject mismatched digests before storage`() = runTest {
-        val dao = MemoryCanvasAssetDao()
-        val repository = CanvasAssetRepository(dao, BackgroundExecutor(StandardTestDispatcher(testScheduler), reportError = {}))
-        val bytes = "public file".encodeToByteArray().toMutableList()
-        val asset = CanvasAsset("asset", "readme.txt", "text/plain", 0, 0, canvasSha256(bytes.toByteArray()), bytes, CanvasAssetKind.FILE)
-        repository.storeReceived(asset).getOrThrow()
-        bytes[0] = 0
-        assertEquals("public file", repository.get("asset").getOrThrow()!!.bytes.toByteArray().decodeToString())
-        assertTrue(repository.storeReceived(asset.copy(id = "invalid", sha256 = "0".repeat(64))).isFailure)
-        assertNull(dao.getById("invalid"))
-        assertEquals(1, dao.rows.size)
-    }
+    fun `asset writes copy caller bytes and reject mismatched digests before storage`() =
+        runTest {
+            val dao = MemoryCanvasAssetDao()
+            val repository = CanvasAssetRepository(dao, BackgroundExecutor(StandardTestDispatcher(testScheduler), reportError = {}))
+            val bytes = "public file".encodeToByteArray().toMutableList()
+            val asset =
+                CanvasAsset("asset", "readme.txt", "text/plain", 0, 0, canvasSha256(bytes.toByteArray()), bytes, CanvasAssetKind.FILE)
+            repository.storeReceived(asset).getOrThrow()
+            bytes[0] = 0
+            assertEquals(
+                "public file",
+                repository
+                    .get("asset")
+                    .getOrThrow()!!
+                    .bytes
+                    .toByteArray()
+                    .decodeToString(),
+            )
+            assertTrue(repository.storeReceived(asset.copy(id = "invalid", sha256 = "0".repeat(64))).isFailure)
+            assertNull(dao.getById("invalid"))
+            assertEquals(1, dao.rows.size)
+        }
 
-    private fun work(id: String, revision: Long) = CanvasSavedWork(
+    private fun work(
+        id: String,
+        revision: Long,
+    ) = CanvasSavedWork(
         id,
         "A canvas",
         CanvasSavedWorkKind.HUDDLE,
@@ -85,15 +100,29 @@ class CanvasStorageRepositoryTest {
 
 private class MemoryCanvasWorkDao : CanvasSavedWorkDao {
     private val rows = MutableStateFlow<Map<String, CanvasSavedWorkEntity>>(emptyMap())
+
     override suspend fun getById(id: String) = rows.value[id]
-    override fun observeSummaries(limit: Int) = rows.map { entries ->
-        entries.values.sortedByDescending { it.updatedAtEpochMillis }.take(limit).map {
-            CanvasSavedWorkSummaryEntity(it.id, it.title, it.kind, it.ownerId, it.participantsJson, it.elementCount, it.startedAtEpochMillis, it.updatedAtEpochMillis)
+
+    override fun observeSummaries(limit: Int) =
+        rows.map { entries ->
+            entries.values.sortedByDescending { it.updatedAtEpochMillis }.take(limit).map {
+                CanvasSavedWorkSummaryEntity(
+                    it.id,
+                    it.title,
+                    it.kind,
+                    it.ownerId,
+                    it.participantsJson,
+                    it.elementCount,
+                    it.startedAtEpochMillis,
+                    it.updatedAtEpochMillis,
+                )
+            }
         }
-    }
+
     override suspend fun upsert(entity: CanvasSavedWorkEntity) {
         rows.value = rows.value + (entity.id to entity)
     }
+
     override suspend fun deleteById(id: String) {
         rows.value = rows.value - id
     }
@@ -101,10 +130,13 @@ private class MemoryCanvasWorkDao : CanvasSavedWorkDao {
 
 private class MemoryCanvasAssetDao : CanvasAssetDao {
     val rows = mutableMapOf<String, CanvasAssetEntity>()
+
     override suspend fun getById(id: String) = rows[id]
+
     override suspend fun upsert(entity: CanvasAssetEntity) {
         rows[entity.id] = entity
     }
+
     override suspend fun deleteById(id: String) {
         rows.remove(id)
     }

@@ -5,17 +5,18 @@ import org.koin.dsl.module
 
 // Koin wiring for the database + DAOs. The single AppDatabase is built from the platform's
 // DatabaseProvider.
-val databaseModule = module {
-    single<AppDatabase> {
-        get<DatabaseProvider>()
-            .provideAppDatabaseBuilder()
-            .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration)
-            .setQueryCoroutineContext(defaultAsyncDispatcher)
-            .build()
+val databaseModule =
+    module {
+        single<AppDatabase> {
+            get<DatabaseProvider>()
+                .provideAppDatabaseBuilder()
+                .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration)
+                .setQueryCoroutineContext(defaultAsyncDispatcher)
+                .build()
+        }
+        single { get<AppDatabase>().peerProfileDao() }
+        single { get<AppDatabase>().huddleHistoryDao() }
+        single { get<AppDatabase>().canvasSavedWorkDao() }
+        single { get<AppDatabase>().canvasAssetDao() }
+        // Add new DAO accessors above — make_local.sh inserts here.
     }
-    single { get<AppDatabase>().peerProfileDao() }
-    single { get<AppDatabase>().huddleHistoryDao() }
-    single { get<AppDatabase>().canvasSavedWorkDao() }
-    single { get<AppDatabase>().canvasAssetDao() }
-    // Add new DAO accessors above — make_local.sh inserts here.
-}

@@ -68,7 +68,9 @@ class NearbyProtocolTest {
     @Test
     fun `malformed frames cannot expose private source data in parser errors`() {
         val secret = "private-resume-credential-never-log-this"
-        val bytes = """{"type":"activity_resume","activity_id":"room","resume_credential":"$secret","unexpected":true}""".encodeToByteArray()
+        val bytes =
+            """{"type":"activity_resume","activity_id":"room","resume_credential":"$secret","unexpected":true}"""
+                .encodeToByteArray()
         val error = assertFails { NearbyProtocol.decode(bytes) }
         assertFalse(error.message.orEmpty().contains(secret))
         assertFalse(error.message.orEmpty().contains("JSON input:"))

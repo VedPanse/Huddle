@@ -34,14 +34,33 @@ import kotlin.math.roundToInt
 
 /** Card contents are measured in world units, then the entire layer follows the private camera. */
 @Composable
-internal fun CanvasZoomCard(element: CanvasElement, state: CanvasWorkspaceUiState, onEvent: (CanvasWorkspaceUiEvent) -> Unit, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+internal fun CanvasZoomCard(
+    element: CanvasElement,
+    state: CanvasWorkspaceUiState,
+    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    modifier: Modifier,
+    content: @Composable (Modifier) -> Unit,
+) {
     val density = LocalDensity.current
     val compact = canvasCardIsCompact(element, state.viewport.zoom, density.fontScale)
     val summary = canvasCardSummary(element)
     val description = "$summary · ${canvasText(CanvasCopy.Select)}"
-    val cardModifier = modifier.testTag("canvas-card-${element.id}").then(
-        if (compact) Modifier.clickable(role = Role.Button) { onEvent(CanvasWorkspaceUiEvent.SelectElement(element.id)) }.huddlePointer().semantics { contentDescription = description } else Modifier,
-    )
+    val cardModifier =
+        modifier.testTag("canvas-card-${element.id}").then(
+            if (compact) {
+                Modifier
+                    .clickable(
+                        role = Role.Button,
+                    ) { onEvent(CanvasWorkspaceUiEvent.SelectElement(element.id)) }
+                    .huddlePointer()
+                    .semantics {
+                        contentDescription =
+                            description
+                    }
+            } else {
+                Modifier
+            },
+        )
     Layout(
         modifier = cardModifier,
         content = {
@@ -53,8 +72,28 @@ internal fun CanvasZoomCard(element: CanvasElement, state: CanvasWorkspaceUiStat
                 },
             ) {
                 if (compact) {
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Color(0xF2111718)).padding(14.dp), contentAlignment = Alignment.Center) {
-                        Text(summary, color = Color(0xFFA9F4C5), fontSize = if (element.content is CanvasContent.FileCard || element.content is CanvasContent.Activity) 24.sp else 48.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xF2111718))
+                            .padding(14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            summary,
+                            color = Color(0xFFA9F4C5),
+                            fontSize =
+                                if (element.content is CanvasContent.FileCard ||
+                                    element.content is CanvasContent.Activity
+                                ) {
+                                    24.sp
+                                } else {
+                                    48.sp
+                                },
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 } else {
                     content(Modifier.fillMaxSize())
@@ -69,43 +108,75 @@ internal fun CanvasZoomCard(element: CanvasElement, state: CanvasWorkspaceUiStat
     }
 }
 
-internal fun canvasCardIsCompact(element: CanvasElement, zoom: Double, fontScale: Float = 1f): Boolean {
-    val minimumHeight = when (val content = element.content) {
-        is CanvasContent.Widget -> when (val widget = content.widget) {
-            is CanvasWidget.Dice -> 145.0
-            is CanvasWidget.Timer -> 135.0
-            is CanvasWidget.Vote -> 120.0 + widget.options.size * 50
-            is CanvasWidget.Sticker -> 100.0
+internal fun canvasCardIsCompact(
+    element: CanvasElement,
+    zoom: Double,
+    fontScale: Float = 1f,
+): Boolean {
+    val minimumHeight =
+        when (val content = element.content) {
+            is CanvasContent.Widget -> {
+                when (val widget = content.widget) {
+                    is CanvasWidget.Dice -> 145.0
+                    is CanvasWidget.Timer -> 135.0
+                    is CanvasWidget.Vote -> 120.0 + widget.options.size * 50
+                    is CanvasWidget.Sticker -> 100.0
+                }
+            }
+
+            is CanvasContent.FileCard -> {
+                155.0
+            }
+
+            is CanvasContent.Activity -> {
+                145.0
+            }
+
+            else -> {
+                100.0
+            }
         }
-
-        is CanvasContent.FileCard -> 155.0
-
-        is CanvasContent.Activity -> 145.0
-
-        else -> 100.0
-    }
-    return zoom < 0.65 || element.bounds.width < 150 * fontScale || element.bounds.height < minimumHeight * fontScale || element.bounds.width > 2000 || element.bounds.height > 2000
+    return zoom < 0.65 || element.bounds.width < 150 * fontScale || element.bounds.height < minimumHeight * fontScale ||
+        element.bounds.width > 2000 ||
+        element.bounds.height > 2000
 }
 
 @Composable
-private fun canvasCardSummary(element: CanvasElement): String = when (val content = element.content) {
-    is CanvasContent.FileCard -> content.name
-
-    is CanvasContent.Activity -> canvasText(CanvasCopy.DrawGuess)
-
-    is CanvasContent.Widget -> when (val widget = content.widget) {
-        is CanvasWidget.Dice -> widget.value.toString()
-
-        is CanvasWidget.Timer -> {
-            val now = rememberCanvasTime(widget.startedAtMillis != null)
-            val remaining = widget.startedAtMillis?.let { (widget.durationSeconds - (now - it) / 1000).coerceAtLeast(0) } ?: widget.durationSeconds.toLong()
-            "${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}"
+private fun canvasCardSummary(element: CanvasElement): String =
+    when (val content = element.content) {
+        is CanvasContent.FileCard -> {
+            content.name
         }
 
-        is CanvasWidget.Vote -> widget.question
+        is CanvasContent.Activity -> {
+            canvasText(CanvasCopy.DrawGuess)
+        }
 
-        is CanvasWidget.Sticker -> widget.emoji
+        is CanvasContent.Widget -> {
+            when (val widget = content.widget) {
+                is CanvasWidget.Dice -> {
+                    widget.value.toString()
+                }
+
+                is CanvasWidget.Timer -> {
+                    val now = rememberCanvasTime(widget.startedAtMillis != null)
+                    val remaining =
+                        widget.startedAtMillis?.let { (widget.durationSeconds - (now - it) / 1000).coerceAtLeast(0) }
+                            ?: widget.durationSeconds.toLong()
+                    "${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}"
+                }
+
+                is CanvasWidget.Vote -> {
+                    widget.question
+                }
+
+                is CanvasWidget.Sticker -> {
+                    widget.emoji
+                }
+            }
+        }
+
+        else -> {
+            ""
+        }
     }
-
-    else -> ""
-}

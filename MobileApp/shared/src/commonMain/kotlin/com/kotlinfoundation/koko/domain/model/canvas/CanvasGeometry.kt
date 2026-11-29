@@ -1,26 +1,44 @@
 package com.kotlinfoundation.koko.domain.model.canvas
 
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
 /** Finite document coordinates, independent of any participant's local camera. */
-data class CanvasPoint(val x: Double, val y: Double) {
+data class CanvasPoint(
+    val x: Double,
+    val y: Double,
+) {
     init {
-        require(x.isFinite() && y.isFinite() && kotlin.math.abs(x) <= CanvasLimits.WORLD_LIMIT && kotlin.math.abs(y) <= CanvasLimits.WORLD_LIMIT) { "Canvas coordinates are outside the supported area." }
+        require(
+            x.isFinite() && y.isFinite() &&
+                abs(x) <= CanvasLimits.WORLD_LIMIT && abs(y) <= CanvasLimits.WORLD_LIMIT,
+        ) { "Canvas coordinates are outside the supported area." }
     }
 }
 
 /** Unrotated element extent in world units; rotation is stored on its element. */
-data class CanvasBounds(val x: Double, val y: Double, val width: Double, val height: Double) {
+data class CanvasBounds(
+    val x: Double,
+    val y: Double,
+    val width: Double,
+    val height: Double,
+) {
     init {
         CanvasPoint(x, y)
-        require(width.isFinite() && height.isFinite() && width > 0.0 && height > 0.0 && width <= CanvasLimits.WORLD_LIMIT && height <= CanvasLimits.WORLD_LIMIT) { "Canvas dimensions are outside the supported range." }
+        require(
+            width.isFinite() && height.isFinite() && width > 0.0 && height > 0.0 &&
+                width <= CanvasLimits.WORLD_LIMIT && height <= CanvasLimits.WORLD_LIMIT,
+        ) { "Canvas dimensions are outside the supported range." }
         CanvasPoint(x + width, y + height)
     }
 
     val center: CanvasPoint get() = CanvasPoint(x + width / 2, y + height / 2)
+
     fun contains(point: CanvasPoint): Boolean = point.x in x..x + width && point.y in y..y + height
+
     fun local(point: CanvasPoint): CanvasPoint = CanvasPoint((point.x - x) / width, (point.y - y) / height)
+
     fun world(point: CanvasPoint): CanvasPoint = CanvasPoint(x + point.x * width, y + point.y * height)
 }
 
@@ -33,14 +51,20 @@ data class CanvasTransform(
     val pivot: CanvasPoint = CanvasPoint(0.0, 0.0),
 ) {
     init {
-        require(translationX.isFinite() && translationY.isFinite() && rotationDegrees.isFinite() && scale.isFinite() && scale in 0.01..100.0) { "Invalid canvas transform." }
+        require(
+            translationX.isFinite() && translationY.isFinite() && rotationDegrees.isFinite() &&
+                scale.isFinite() && scale in 0.01..100.0,
+        ) { "Invalid canvas transform." }
     }
 
     fun apply(point: CanvasPoint): CanvasPoint {
         val angle = rotationDegrees * kotlin.math.PI / 180.0
         val dx = (point.x - pivot.x) * scale
         val dy = (point.y - pivot.y) * scale
-        return CanvasPoint(pivot.x + dx * cos(angle) - dy * sin(angle) + translationX, pivot.y + dx * sin(angle) + dy * cos(angle) + translationY)
+        return CanvasPoint(
+            pivot.x + dx * cos(angle) - dy * sin(angle) + translationX,
+            pivot.y + dx * sin(angle) + dy * cos(angle) + translationY,
+        )
     }
 
     fun apply(bounds: CanvasBounds): CanvasBounds {
@@ -52,9 +76,16 @@ data class CanvasTransform(
 }
 
 /** Non-destructive normalized source crop. Original assets remain immutable. */
-data class CanvasCrop(val left: Double = 0.0, val top: Double = 0.0, val right: Double = 1.0, val bottom: Double = 1.0) {
+data class CanvasCrop(
+    val left: Double = 0.0,
+    val top: Double = 0.0,
+    val right: Double = 1.0,
+    val bottom: Double = 1.0,
+) {
     init {
-        require(listOf(left, top, right, bottom).all { it.isFinite() && it in 0.0..1.0 } && left < right && top < bottom) { "Invalid photo crop." }
+        require(
+            listOf(left, top, right, bottom).all { it.isFinite() && it in 0.0..1.0 } && left < right && top < bottom,
+        ) { "Invalid photo crop." }
     }
 }
 
@@ -73,7 +104,9 @@ object CanvasLimits {
 }
 
 internal fun requireCanvasId(value: String) {
-    require(value.length in 1..128 && value.all { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }) { "Invalid canvas identifier." }
+    require(
+        value.length in 1..128 && value.all { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' },
+    ) { "Invalid canvas identifier." }
 }
 
 internal fun requireCanvasColor(value: Long) {

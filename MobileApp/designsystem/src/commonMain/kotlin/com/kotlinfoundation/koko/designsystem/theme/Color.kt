@@ -39,33 +39,34 @@ data class AppColors(
     val outline: Color = Color.Unspecified,
 ) {
     // Backup for Material Color Scheme
-    fun asMaterialColorScheme(isDark: Boolean): androidx.compose.material3.ColorScheme = if (isDark) {
-        darkColorScheme(
-            primary = primary,
-            onPrimary = onPrimary,
-            error = status.error,
-            errorContainer = status.errorContainer,
-            background = background,
-            surfaceContainer = surfaceContainer,
-            surfaceContainerHighest = surfaceContainer,
-            surfaceContainerLow = surfaceContainer,
-            onBackground = text.primary,
-            outline = outline,
-        )
-    } else {
-        lightColorScheme(
-            primary = primary,
-            surfaceContainer = surfaceContainer,
-            surfaceContainerHighest = surfaceContainer,
-            surfaceContainerLow = surfaceContainer,
-            onPrimary = onPrimary,
-            error = status.error,
-            errorContainer = status.errorContainer,
-            background = background,
-            onBackground = text.primary,
-            outline = outline,
-        )
-    }
+    fun asMaterialColorScheme(isDark: Boolean): androidx.compose.material3.ColorScheme =
+        if (isDark) {
+            darkColorScheme(
+                primary = primary,
+                onPrimary = onPrimary,
+                error = status.error,
+                errorContainer = status.errorContainer,
+                background = background,
+                surfaceContainer = surfaceContainer,
+                surfaceContainerHighest = surfaceContainer,
+                surfaceContainerLow = surfaceContainer,
+                onBackground = text.primary,
+                outline = outline,
+            )
+        } else {
+            lightColorScheme(
+                primary = primary,
+                surfaceContainer = surfaceContainer,
+                surfaceContainerHighest = surfaceContainer,
+                surfaceContainerLow = surfaceContainer,
+                onPrimary = onPrimary,
+                error = status.error,
+                errorContainer = status.errorContainer,
+                background = background,
+                onBackground = text.primary,
+                outline = outline,
+            )
+        }
 
     @Immutable
     data class Status(
@@ -174,15 +175,15 @@ val lightModeAppColors =
         surfaceContainer = Color(0xFFFFFFFF),
         text = AppColors.Text.DefaultLight,
         textInput =
-        AppColors.TextInput.DefaultLight.copy(
-            background = Color(0xFFF2E9FF),
-            readOnlyBackground = Color(0xFFEADFFF),
-            disabledBackground = Color(0xFFE2D5FF),
-        ),
+            AppColors.TextInput.DefaultLight.copy(
+                background = Color(0xFFF2E9FF),
+                readOnlyBackground = Color(0xFFEADFFF),
+                disabledBackground = Color(0xFFE2D5FF),
+            ),
         bottomNav =
-        AppColors.BottomNav.DefaultLight.copy(
-            background = Color(0xFFF9F7FF),
-        ),
+            AppColors.BottomNav.DefaultLight.copy(
+                background = Color(0xFFF9F7FF),
+            ),
         outline = Color(0xFFB8B0CC), // neutral gray
     )
 
@@ -196,14 +197,14 @@ val darkModeAppColors =
         surfaceContainer = Color(0xFF1D1A28),
         text = AppColors.Text.DefaultDark,
         textInput =
-        AppColors.TextInput.DefaultDark.copy(
-            background = Color(0xFF1A1725),
-            readOnlyBackground = Color(0xFF23203B),
-            disabledBackground = Color(0xFF2B2846),
-        ),
+            AppColors.TextInput.DefaultDark.copy(
+                background = Color(0xFF1A1725),
+                readOnlyBackground = Color(0xFF23203B),
+                disabledBackground = Color(0xFF2B2846),
+            ),
         bottomNav =
-        AppColors.BottomNav.DefaultDark.copy(
-            background = Color(0xFF12101A),
-        ),
+            AppColors.BottomNav.DefaultDark.copy(
+                background = Color(0xFF12101A),
+            ),
         outline = Color(0xFF3A3650),
     )

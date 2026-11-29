@@ -59,11 +59,12 @@ class DrawingProtocolTest {
     fun `snapshots preserve domain state including generation and participants`() {
         val board = DrawingBoard().clear().update(stroke())
         val participant = Participant("artist", "Artist")
-        val response: ServerMessageResponse = RoomSnapshotResponse(
-            roomId = "room-1",
-            board = board.asResponse(),
-            participants = listOf(participant.asResponse()),
-        )
+        val response: ServerMessageResponse =
+            RoomSnapshotResponse(
+                roomId = "room-1",
+                board = board.asResponse(),
+                participants = listOf(participant.asResponse()),
+            )
         val encoded = DrawingProtocol.json.encodeToString(response)
         val decoded = DrawingProtocol.json.decodeFromString<ServerMessageResponse>(encoded) as RoomSnapshotResponse
 
@@ -73,10 +74,11 @@ class DrawingProtocolTest {
 
     @Test
     fun `stroke and clear broadcasts preserve ordering information`() {
-        val updates: List<ServerMessageResponse> = listOf(
-            StrokeUpdatedResponse(8, stroke().asResponse(), generation = 2),
-            BoardClearedResponse(9, generation = 3),
-        )
+        val updates: List<ServerMessageResponse> =
+            listOf(
+                StrokeUpdatedResponse(8, stroke().asResponse(), generation = 2),
+                BoardClearedResponse(9, generation = 3),
+            )
 
         updates.forEach { update ->
             assertEquals(
@@ -110,11 +112,12 @@ class DrawingProtocolTest {
         }
     }
 
-    private fun stroke(): DrawingStroke = DrawingStroke(
-        id = "stroke-1",
-        authorId = "artist",
-        colorArgb = 0xFF142850L,
-        width = 0.005f,
-        points = listOf(DrawingPoint(0.1f, 0.2f), DrawingPoint(0.3f, 0.4f)),
-    )
+    private fun stroke(): DrawingStroke =
+        DrawingStroke(
+            id = "stroke-1",
+            authorId = "artist",
+            colorArgb = 0xFF142850L,
+            width = 0.005f,
+            points = listOf(DrawingPoint(0.1f, 0.2f), DrawingPoint(0.3f, 0.4f)),
+        )
 }

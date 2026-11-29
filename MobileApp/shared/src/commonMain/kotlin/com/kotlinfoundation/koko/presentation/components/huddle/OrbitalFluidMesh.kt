@@ -14,7 +14,12 @@ import kotlin.math.sin
  * creates counterflowing liquid cells without rotating the sphere or pulling in black edge pixels.
  * Geometry, white vertex colors, indices, radial windows, and image coordinates are cached.
  */
-internal class OrbitalFluidMesh(size: Size, imageWidth: Int, imageHeight: Int, lowDetail: Boolean = false) {
+internal class OrbitalFluidMesh(
+    size: Size,
+    imageWidth: Int,
+    imageHeight: Int,
+    lowDetail: Boolean = false,
+) {
     private val segments = if (lowDetail || size.minDimension <= 128f) 16 else 32
     val radius = size.minDimension * .464f
     val center = Offset(size.width / 2, size.height / 2 - size.minDimension * .008f)
@@ -50,41 +55,43 @@ internal class OrbitalFluidMesh(size: Size, imageWidth: Int, imageHeight: Int, l
             }
         }
         colors = List(positions.size) { Color.White }
-        indices = buildList(segments * segments * 6) {
-            for (row in 0 until segments) {
-                for (column in 0 until segments) {
-                    val first = row * (segments + 1) + column
-                    add(first)
-                    add(first + 1)
-                    add(first + segments + 1)
-                    add(first + 1)
-                    add(first + segments + 2)
-                    add(first + segments + 1)
+        indices =
+            buildList(segments * segments * 6) {
+                for (row in 0 until segments) {
+                    for (column in 0 until segments) {
+                        val first = row * (segments + 1) + column
+                        add(first)
+                        add(first + 1)
+                        add(first + segments + 1)
+                        add(first + 1)
+                        add(first + segments + 2)
+                        add(first + segments + 1)
+                    }
                 }
             }
-        }
     }
 
     /** Source coordinates move at full texture opacity; the geometric surface remains fixed. */
     fun vertices(phase: Float): Vertices {
         cachedVertices?.takeIf { phase == cachedPhase }?.let { return it }
         val angle = phase * (2 * PI).toFloat()
-        val textureCoordinates = points.map { point ->
-            val ax = FIRST_WAVE * point.x + angle
-            val ay = FIRST_WAVE * point.y - angle
-            val bx = SECOND_WAVE * point.x - angle * 2 + .6f
-            val by = SECOND_WAVE * point.y + angle + .8f
-            val sinAX = sin(ax)
-            val sinAY = sin(ay)
-            val sinBX = sin(bx)
-            val sinBY = sin(by)
-            val stream = sinAX * sinAY / FIRST_WAVE + SECOND_STRENGTH * sinBX * sinBY / SECOND_WAVE
-            val streamX = cos(ax) * sinAY + SECOND_STRENGTH * cos(bx) * sinBY
-            val streamY = sinAX * cos(ay) + SECOND_STRENGTH * sinBX * cos(by)
-            val flowX = point.window * streamY + point.windowY * stream
-            val flowY = -(point.window * streamX + point.windowX * stream)
-            point.texture - Offset(flowX * radius * FLOW_AMPLITUDE * imageScaleX, flowY * radius * FLOW_AMPLITUDE * imageScaleY)
-        }
+        val textureCoordinates =
+            points.map { point ->
+                val ax = FIRST_WAVE * point.x + angle
+                val ay = FIRST_WAVE * point.y - angle
+                val bx = SECOND_WAVE * point.x - angle * 2 + .6f
+                val by = SECOND_WAVE * point.y + angle + .8f
+                val sinAX = sin(ax)
+                val sinAY = sin(ay)
+                val sinBX = sin(bx)
+                val sinBY = sin(by)
+                val stream = sinAX * sinAY / FIRST_WAVE + SECOND_STRENGTH * sinBX * sinBY / SECOND_WAVE
+                val streamX = cos(ax) * sinAY + SECOND_STRENGTH * cos(bx) * sinBY
+                val streamY = sinAX * cos(ay) + SECOND_STRENGTH * sinBX * cos(by)
+                val flowX = point.window * streamY + point.windowY * stream
+                val flowY = -(point.window * streamX + point.windowX * stream)
+                point.texture - Offset(flowX * radius * FLOW_AMPLITUDE * imageScaleX, flowY * radius * FLOW_AMPLITUDE * imageScaleY)
+            }
         return Vertices(VertexMode.Triangles, positions, textureCoordinates, colors, indices).also {
             cachedPhase = phase
             cachedVertices = it

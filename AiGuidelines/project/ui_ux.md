@@ -1,5 +1,15 @@
 # Huddle — Orbital
 
+## Current canvas direction — approved Freeform reference
+
+The latest November 28 reference is the supplied desktop Freeform screenshot. Use its composition with a plain black canvas, no grid, a left huddles sidebar, compact top insertion/document/session controls, bottom-left private zoom and a compact drawing capsule at bottom center. The sidebar shows actual current participants and opens saved history; do not invent board categories or counts. Keep the Orbital home and identity system.
+
+Use ordinary frosted controls: real backdrop blur, a neutral dark tint, and a faint uniform border. Refraction, dispersion, illuminated lens rims, sheen and glossy shadows are disabled. The Compose canvas is the sole capture source; frosted controls remain siblings. Android versions without backdrop blur retain tint. Keep original vector instruments and system sans-serif chrome. No visual asset is loaded over the network.
+
+Phones wrap the header and place zoom above the bottom drawing capsule. Drawing settings and selection inspectors open above the capsule and scroll in short windows. Tool selection stays separate from settings; leaving Select clears its selection and releases reservations. Every existing feature remains reachable through insertion, People, or the Canvas menu. Preserve independent cameras, gestures, keyboard shortcuts, read-only archives, consent and disconnected edit gating.
+
+## Earlier design notes
+
 The approved direction is [Huddle / Orbital in Figma](https://www.figma.com/design/ZMuJLfrwsXPM7gTInRpfAq?node-id=11-286): near-black space, small monospaced labels, illuminated objects, warm atmosphere, and optical glass. Visible internal-fluid motion, six saved profile colors, and local canvas history are implemented. The latest user-approved Nearby revision keeps the central hero visible, moves people into a compact top rail, and shows selected pending/admitted people as live orbiting planets. **The transparent icon-above-name rail refinement passed automated/preview checks and repeated interactive-demo observation.** Earlier layout results remain historical evidence. Physical nearby/permission behavior remains unverified.
 
 ## Visual identity and motion

@@ -11,7 +11,10 @@ sealed interface CanvasWireMessage : NearbyMessage {
 
 @Serializable
 @SerialName("canvas_operation")
-data class CanvasOperationRequest(@SerialName("activity_id") override val activityId: String, @SerialName("operation") val operation: String) : CanvasWireMessage
+data class CanvasOperationRequest(
+    @SerialName("activity_id") override val activityId: String,
+    @SerialName("operation") val operation: String,
+) : CanvasWireMessage
 
 @Serializable
 @SerialName("canvas_delta")
@@ -26,7 +29,10 @@ data class CanvasDeltaResponse(
 
 @Serializable
 @SerialName("canvas_snapshot_request")
-data class CanvasSnapshotRequest(@SerialName("activity_id") override val activityId: String, @SerialName("game_id") val gameId: String? = null) : CanvasWireMessage
+data class CanvasSnapshotRequest(
+    @SerialName("activity_id") override val activityId: String,
+    @SerialName("game_id") val gameId: String? = null,
+) : CanvasWireMessage
 
 @Serializable
 @SerialName("canvas_game_delta")
@@ -75,19 +81,34 @@ data class CanvasPresenceResponse(
 
 @Serializable
 @SerialName("canvas_lease_update")
-data class CanvasLeaseResponse(@SerialName("activity_id") override val activityId: String, @SerialName("leases") val leases: Map<String, String>) : CanvasWireMessage
+data class CanvasLeaseResponse(
+    @SerialName("activity_id") override val activityId: String,
+    @SerialName("leases") val leases: Map<String, String>,
+) : CanvasWireMessage
 
 @Serializable
 @SerialName("canvas_preview")
-data class CanvasPreviewRequest(@SerialName("activity_id") override val activityId: String, @SerialName("element") val element: String?, @SerialName("game_id") val gameId: String? = null) : CanvasWireMessage
+data class CanvasPreviewRequest(
+    @SerialName("activity_id") override val activityId: String,
+    @SerialName("element") val element: String?,
+    @SerialName("game_id") val gameId: String? = null,
+) : CanvasWireMessage
 
 @Serializable
 @SerialName("canvas_preview_update")
-data class CanvasPreviewResponse(@SerialName("activity_id") override val activityId: String, @SerialName("person_id") val personId: String, @SerialName("element") val element: String?, @SerialName("game_id") val gameId: String? = null) : CanvasWireMessage
+data class CanvasPreviewResponse(
+    @SerialName("activity_id") override val activityId: String,
+    @SerialName("person_id") val personId: String,
+    @SerialName("element") val element: String?,
+    @SerialName("game_id") val gameId: String? = null,
+) : CanvasWireMessage
 
 @Serializable
 @SerialName("canvas_asset_request")
-data class CanvasAssetRequest(@SerialName("activity_id") override val activityId: String, @SerialName("asset_id") val assetId: String) : CanvasWireMessage
+data class CanvasAssetRequest(
+    @SerialName("activity_id") override val activityId: String,
+    @SerialName("asset_id") val assetId: String,
+) : CanvasWireMessage
 
 @Serializable
 @SerialName("canvas_game_action")
@@ -100,8 +121,16 @@ data class CanvasGameRequest(
 
 @Serializable
 @SerialName("canvas_game_update")
-data class CanvasGameResponse(@SerialName("activity_id") override val activityId: String, @SerialName("projection") val projection: String) : CanvasWireMessage
+data class CanvasGameResponse(
+    @SerialName("activity_id") override val activityId: String,
+    @SerialName("projection") val projection: String,
+) : CanvasWireMessage
 
 @Serializable
 @SerialName("canvas_error")
-data class CanvasErrorResponse(@SerialName("activity_id") override val activityId: String, @SerialName("operation_id") val operationId: String, @SerialName("message") val message: String, @SerialName("refresh_required") val refreshRequired: Boolean = true) : CanvasWireMessage
+data class CanvasErrorResponse(
+    @SerialName("activity_id") override val activityId: String,
+    @SerialName("operation_id") val operationId: String,
+    @SerialName("message") val message: String,
+    @SerialName("refresh_required") val refreshRequired: Boolean = true,
+) : CanvasWireMessage

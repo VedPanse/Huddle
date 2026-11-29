@@ -139,6 +139,10 @@
     <string name="orbital_history_more">Earlier huddles</string>
     <string name="nearby_people_caption">Choose someone above. Make something together.</string>
     <string name="nearby_create_huddle">Create huddle</string>
+    <string name="canvas_huddles">Huddles</string>
+    <string name="canvas_current_huddle">Current huddle</string>
+    <string name="canvas_show_sidebar">Show sidebar</string>
+    <string name="canvas_hide_sidebar">Hide sidebar</string>
     <string name="canvas_canvas">Canvas</string>
     <string name="canvas_draw">Draw</string>
     <string name="canvas_select">Select</string>
@@ -154,6 +158,8 @@
     <string name="canvas_text">Text</string>
     <string name="canvas_note">Note</string>
     <string name="canvas_photo">Photo</string>
+    <string name="canvas_media">Photos and files</string>
+    <string name="canvas_shapes">Shapes</string>
     <string name="canvas_file">File or PDF</string>
     <string name="canvas_rectangle">Rectangle</string>
     <string name="canvas_ellipse">Ellipse</string>
@@ -205,6 +211,7 @@
     <string name="canvas_zoom_in">Zoom in</string>
     <string name="canvas_connected">Shared live · offline</string>
     <string name="canvas_disconnected">Reconnecting · keep your draft</string>
+    <string name="canvas_read_only_badge">Read only</string>
     <string name="canvas_read_only">Saved canvas · read only</string>
     <string name="canvas_empty_title">Room to think.</string>
     <string name="canvas_empty_caption">Draw a thought. Drop a photo. Make something together.</string>
@@ -247,6 +254,7 @@
     <string name="canvas_no_presence">They have not shared a view yet.</string>
     <string name="canvas_archive_back">Back to nearby</string>
     <string name="canvas_edit_copy">Edit a copy</string>
+    <string name="canvas_start_private">Start a private canvas</string>
     <string name="canvas_new_draft">New private canvas</string>
     <string name="canvas_saved_draft">Private draft · %1$d objects</string>
     <string name="canvas_saved_huddle">Saved huddle · %1$d objects</string>

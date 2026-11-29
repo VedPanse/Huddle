@@ -4,19 +4,41 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.kotlinfoundation.koko.domain.model.CanvasAssetLimits
 import io.github.vinceglb.filekit.PlatformFile
 
-internal data class PreparedCanvasImage(val bytes: ByteArray, val width: Int, val height: Int)
-internal expect fun prepareCanvasImage(source: ByteArray): PreparedCanvasImage
-internal expect suspend fun saveCanvasBytes(bytes: ByteArray, suggestedName: String): Boolean
-internal expect suspend fun readCanvasSource(file: PlatformFile, maximum: Int): ByteArray
+internal data class PreparedCanvasImage(
+    val bytes: ByteArray,
+    val width: Int,
+    val height: Int,
+)
+
+internal expect suspend fun prepareCanvasImage(source: ByteArray): PreparedCanvasImage
+
+internal expect suspend fun saveCanvasBytes(
+    bytes: ByteArray,
+    suggestedName: String,
+): Boolean
+
+internal expect suspend fun readCanvasSource(
+    file: PlatformFile,
+    maximum: Int,
+): ByteArray
+
 internal expect fun encodeCanvasPng(image: ImageBitmap): ByteArray
 
-internal fun canvasSafeFilename(name: String): String = name.map { if (it < ' ' || it == '\u007f' || it == '/' || it == '\\') '_' else it }
-    .joinToString("").trim().trim('.').take(128).ifBlank { "canvas-file.bin" }
+internal fun canvasSafeFilename(name: String): String =
+    name
+        .map { if (it < ' ' || it == '\u007f' || it == '/' || it == '\\') '_' else it }
+        .joinToString("")
+        .trim()
+        .trim('.')
+        .take(128)
+        .ifBlank { "canvas-file.bin" }
 
 /** Reads bounded JPEG headers before any received photo reaches a platform bitmap decoder. */
 internal fun canvasJpegDimensions(bytes: ByteArray): Pair<Int, Int> {
     require(bytes.size in 4..CanvasAssetLimits.MAX_PHOTO_BYTES) { "The canvas photo is too large." }
+
     fun b(i: Int) = bytes[i].toInt() and 255
+
     fun word(i: Int) = b(i) * 256 + b(i + 1)
     require(word(0) == 0xffd8 && word(bytes.size - 2) == 0xffd9) { "Canvas previews must be JPEG images." }
     var offset = 2
@@ -36,7 +58,9 @@ internal fun canvasJpegDimensions(bytes: ByteArray): Pair<Int, Int> {
             val height = word(offset + 3)
             val width = word(offset + 5)
             val components = b(offset + 7)
-            require(width in 1..1024 && height in 1..1024 && components in listOf(1, 3) && length == 8 + components * 3) { "Invalid canvas photo dimensions." }
+            require(width in 1..1024 && height in 1..1024 && components in listOf(1, 3) && length == 8 + components * 3) {
+                "Invalid canvas photo dimensions."
+            }
             dimensions = width to height
         }
         if (marker == 0xda) return requireNotNull(dimensions) { "JPEG dimensions are missing." }
@@ -49,6 +73,7 @@ internal fun validateCanvasPng(bytes: ByteArray) {
     require(bytes.size in 33..CanvasAssetLimits.MAX_EXPORT_BYTES) { "The PNG export is too large." }
     require(bytes.take(8) == listOf(137, 80, 78, 71, 13, 10, 26, 10).map(Int::toByte)) { "The renderer did not produce a PNG." }
     require(bytes.copyOfRange(12, 16).decodeToString() == "IHDR") { "Invalid PNG export header." }
+
     fun integer(offset: Int): Long = (0..3).fold(0L) { value, i -> value * 256 + (bytes[offset + i].toInt() and 255) }
     val width = integer(16)
     val height = integer(20)

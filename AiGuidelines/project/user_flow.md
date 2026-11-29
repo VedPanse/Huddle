@@ -1,3 +1,5 @@
+> **Current parity follow-up:** iOS and both browser backends now implement photo/profile preparation and PNG encoding; browser downloads and iPhone populated-file export staging are implemented. The immediate Start a private canvas action works independently of nearby support. Native codecs/staging, browser APIs, shared tests and current builds pass; physical/provider, browser persistence/offline reload, and unsupported nearby targets remain in `CONTEST_TODO.md`. The older limits and future-scope passages below are historical.
+
 > **Implemented canvas update:** Huddle now opens profile setup on every fresh launch with saved values prefilled, then Nearby. Create huddle opens the expansive workspace; local saved drafts/accepted archives appear below the home hero. Current detailed canvas/game/media/replay flows are documented in `MobileApp/CANVAS.md`. The older prototype milestone and validation text below is retained as history. Protocol is now HDL3 and database version 4.
 
 # Huddle Nearby Prototype User Flow

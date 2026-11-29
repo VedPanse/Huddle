@@ -26,7 +26,13 @@ data class CanvasReplay(
         if (previous.revision == document.revision) return CanvasReplay(document)
         val previousById = previous.elements.associateBy { it.id }
         val nextIds = document.elements.map { it.id }.toSet()
-        val step = CanvasReplayStep(document.revision, document.generation, document.elements.filter { previousById[it.id] != it }, previousById.keys - nextIds)
+        val step =
+            CanvasReplayStep(
+                document.revision,
+                document.generation,
+                document.elements.filter { previousById[it.id] != it },
+                previousById.keys - nextIds,
+            )
         return if (steps.size < MAX_STEPS) copy(steps = steps + step) else CanvasReplay(steps.first().applyTo(base), steps.drop(1) + step)
     }
 
@@ -52,7 +58,9 @@ data class CanvasReplayStep(
         return document.copy(
             revision = revision,
             generation = generation,
-            elements = document.elements.mapNotNull { element -> if (element.id in deleted) null else byId[element.id] ?: element } + changed.filterNot { it.id in existing },
+            elements =
+                document.elements.mapNotNull { element -> if (element.id in deleted) null else byId[element.id] ?: element } +
+                    changed.filterNot { it.id in existing },
         )
     }
 }

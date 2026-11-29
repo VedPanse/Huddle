@@ -7,6 +7,8 @@ import androidx.compose.runtime.Stable
 interface AppPermissionState {
     val isGranted: Boolean
     val shouldShowRationale: Boolean
+
     fun request()
+
     fun openSettings()
 }

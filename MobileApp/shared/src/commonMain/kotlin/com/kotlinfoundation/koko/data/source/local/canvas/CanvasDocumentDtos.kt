@@ -4,13 +4,22 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class DocumentEnvelopeDto(@SerialName("schema_version") val schemaVersion: Int, @SerialName("document") val document: CanvasDocumentDto)
+internal data class DocumentEnvelopeDto(
+    @SerialName("schema_version") val schemaVersion: Int,
+    @SerialName("document") val document: CanvasDocumentDto,
+)
 
 @Serializable
-internal data class OperationEnvelopeDto(@SerialName("schema_version") val schemaVersion: Int, @SerialName("operation") val operation: CanvasOperationDto)
+internal data class OperationEnvelopeDto(
+    @SerialName("schema_version") val schemaVersion: Int,
+    @SerialName("operation") val operation: CanvasOperationDto,
+)
 
 @Serializable
-internal data class ProjectionEnvelopeDto(@SerialName("schema_version") val schemaVersion: Int, @SerialName("projection") val projection: DrawGuessProjectionDto)
+internal data class ProjectionEnvelopeDto(
+    @SerialName("schema_version") val schemaVersion: Int,
+    @SerialName("projection") val projection: DrawGuessProjectionDto,
+)
 
 @Serializable
 internal data class CanvasDocumentDto(
@@ -21,13 +30,26 @@ internal data class CanvasDocumentDto(
 )
 
 @Serializable
-internal data class CanvasPointDto(@SerialName("x") val x: Double, @SerialName("y") val y: Double)
+internal data class CanvasPointDto(
+    @SerialName("x") val x: Double,
+    @SerialName("y") val y: Double,
+)
 
 @Serializable
-internal data class CanvasBoundsDto(@SerialName("x") val x: Double, @SerialName("y") val y: Double, @SerialName("width") val width: Double, @SerialName("height") val height: Double)
+internal data class CanvasBoundsDto(
+    @SerialName("x") val x: Double,
+    @SerialName("y") val y: Double,
+    @SerialName("width") val width: Double,
+    @SerialName("height") val height: Double,
+)
 
 @Serializable
-internal data class CanvasCropDto(@SerialName("left") val left: Double, @SerialName("top") val top: Double, @SerialName("right") val right: Double, @SerialName("bottom") val bottom: Double)
+internal data class CanvasCropDto(
+    @SerialName("left") val left: Double,
+    @SerialName("top") val top: Double,
+    @SerialName("right") val right: Double,
+    @SerialName("bottom") val bottom: Double,
+)
 
 @Serializable
 internal data class CanvasElementDto(
@@ -76,10 +98,17 @@ internal data class CanvasWidgetDto(
 )
 
 @Serializable
-internal data class CanvasOperationDto(@SerialName("id") val id: String, @SerialName("generation") val generation: Long, @SerialName("command") val command: CanvasCommandDto)
+internal data class CanvasOperationDto(
+    @SerialName("id") val id: String,
+    @SerialName("generation") val generation: Long,
+    @SerialName("command") val command: CanvasCommandDto,
+)
 
 @Serializable
-internal data class CanvasVersionDto(@SerialName("element_id") val elementId: String, @SerialName("version") val version: Long)
+internal data class CanvasVersionDto(
+    @SerialName("element_id") val elementId: String,
+    @SerialName("version") val version: Long,
+)
 
 @Serializable
 internal data class CanvasTransformDto(
@@ -103,13 +132,25 @@ internal data class CanvasCommandDto(
 )
 
 @Serializable
-internal data class GamePlayerDto(@SerialName("id") val id: String, @SerialName("name") val name: String)
+internal data class GamePlayerDto(
+    @SerialName("id") val id: String,
+    @SerialName("name") val name: String,
+)
 
 @Serializable
-internal data class GameGuessDto(@SerialName("player_id") val playerId: String, @SerialName("text") val text: String, @SerialName("correct") val correct: Boolean)
+internal data class GameGuessDto(
+    @SerialName("player_id") val playerId: String,
+    @SerialName("text") val text: String,
+    @SerialName("correct") val correct: Boolean,
+)
 
 @Serializable
-internal data class GameGalleryDto(@SerialName("round_index") val roundIndex: Int, @SerialName("artist_id") val artistId: String, @SerialName("word") val word: String, @SerialName("document") val document: CanvasDocumentDto)
+internal data class GameGalleryDto(
+    @SerialName("round_index") val roundIndex: Int,
+    @SerialName("artist_id") val artistId: String,
+    @SerialName("word") val word: String,
+    @SerialName("document") val document: CanvasDocumentDto,
+)
 
 @Serializable
 internal data class DrawGuessProjectionDto(

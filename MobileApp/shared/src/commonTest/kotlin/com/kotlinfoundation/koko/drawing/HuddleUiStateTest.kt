@@ -26,11 +26,12 @@ class HuddleUiStateTest {
 
     @Test
     fun `a failed first join can be edited and retried without inventing an admitted room`() {
-        val state = HuddleUiState(
-            stage = HuddleStage.JOIN,
-            connectionText = "huddle://192.168.1.42:45454/0123456789abcdef0123456789abcdef",
-            room = DrawingRoomState(status = RoomConnectionStatus.DISCONNECTED, participantId = "sam"),
-        )
+        val state =
+            HuddleUiState(
+                stage = HuddleStage.JOIN,
+                connectionText = "huddle://192.168.1.42:45454/0123456789abcdef0123456789abcdef",
+                room = DrawingRoomState(status = RoomConnectionStatus.DISCONNECTED, participantId = "sam"),
+            )
 
         assertFalse(state.hasRoom)
         assertTrue(state.canJoin)
@@ -40,14 +41,16 @@ class HuddleUiStateTest {
 
     @Test
     fun `a disconnected admitted participant keeps the room and cannot join over it`() {
-        val state = HuddleUiState(
-            connectionText = "another invite",
-            room = DrawingRoomState(
-                status = RoomConnectionStatus.DISCONNECTED,
-                participantId = "sam",
-                participants = listOf(Participant("sam", "Sam")),
-            ),
-        )
+        val state =
+            HuddleUiState(
+                connectionText = "another invite",
+                room =
+                    DrawingRoomState(
+                        status = RoomConnectionStatus.DISCONNECTED,
+                        participantId = "sam",
+                        participants = listOf(Participant("sam", "Sam")),
+                    ),
+            )
 
         assertTrue(state.hasRoom)
         assertFalse(state.canJoin)
@@ -56,11 +59,12 @@ class HuddleUiStateTest {
 
     @Test
     fun `an admitted disconnected snapshot enters the room even if connected status was skipped`() {
-        val admitted = DrawingRoomState(
-            status = RoomConnectionStatus.DISCONNECTED,
-            participantId = "sam",
-            participants = listOf(Participant("sam", "Sam")),
-        )
+        val admitted =
+            DrawingRoomState(
+                status = RoomConnectionStatus.DISCONNECTED,
+                participantId = "sam",
+                participants = listOf(Participant("sam", "Sam")),
+            )
         val waiting = HuddleUiState(stage = HuddleStage.JOIN)
 
         assertEquals(HuddleStage.ROOM, waiting.withRoomState(admitted).stage)

@@ -31,17 +31,21 @@ import com.kotlinfoundation.koko.domain.model.drawing.Participant
 
 /** Three open, linked arches form a small gathering around a shared center. */
 @Composable
-fun HuddleMark(modifier: Modifier = Modifier, color: Color = HuddleStyle.colors.accent) {
+fun HuddleMark(
+    modifier: Modifier = Modifier,
+    color: Color = HuddleStyle.colors.accent,
+) {
     Canvas(modifier) {
         val factor = minOf(size.width, size.height) / 64f
         scale(factor, pivot = Offset.Zero) {
             repeat(3) { index ->
                 rotate(index * 120f, pivot = Offset(32f, 32f)) {
-                    val arch = Path().apply {
-                        moveTo(14f, 37f)
-                        cubicTo(6f, 27f, 16f, 9f, 31f, 11f)
-                        cubicTo(46f, 9f, 53f, 23f, 45f, 34f)
-                    }
+                    val arch =
+                        Path().apply {
+                            moveTo(14f, 37f)
+                            cubicTo(6f, 27f, 16f, 9f, 31f, 11f)
+                            cubicTo(46f, 9f, 53f, 23f, 45f, 34f)
+                        }
                     drawPath(arch, color, style = Stroke(width = 5f, cap = StrokeCap.Round))
                 }
             }
@@ -51,7 +55,10 @@ fun HuddleMark(modifier: Modifier = Modifier, color: Color = HuddleStyle.colors.
 
 /** Quiet typographic identity; compact form leaves only the recognizable gathering mark. */
 @Composable
-fun HuddleWordmark(modifier: Modifier = Modifier, compact: Boolean = false) {
+fun HuddleWordmark(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         HuddleMark(Modifier.size(34.dp))
         if (!compact) {
@@ -69,7 +76,10 @@ fun HuddleWordmark(modifier: Modifier = Modifier, compact: Boolean = false) {
 
 /** Small, spaced labels establish hierarchy without a heavy heading or bright badge. */
 @Composable
-fun HuddleEyebrow(text: String, modifier: Modifier = Modifier) {
+fun HuddleEyebrow(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text,
         modifier = modifier,
@@ -86,7 +96,10 @@ fun HuddleEyebrow(text: String, modifier: Modifier = Modifier) {
 
 /** Overlapping initials represent actual admitted participants, with full accessible names. */
 @Composable
-fun HuddlePeople(participants: List<Participant>, modifier: Modifier = Modifier) {
+fun HuddlePeople(
+    participants: List<Participant>,
+    modifier: Modifier = Modifier,
+) {
     val fills = listOf(Color(0xFFEED3C3), Color(0xFFD5E0D0), Color(0xFFDCE2EA), Color(0xFFE9DFCC))
     Row(modifier, horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
         participants.take(4).forEachIndexed { index, participant ->
@@ -100,7 +113,10 @@ fun HuddlePeople(participants: List<Participant>, modifier: Modifier = Modifier)
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    participant.name.trim().take(1).uppercase(),
+                    participant.name
+                        .trim()
+                        .take(1)
+                        .uppercase(),
                     modifier = Modifier.clearAndSetSemantics {},
                     color = HuddlePalette.light.ink,
                     fontFamily = HuddleStyle.fontFamily,

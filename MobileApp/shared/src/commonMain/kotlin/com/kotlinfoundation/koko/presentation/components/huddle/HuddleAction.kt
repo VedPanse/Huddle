@@ -35,12 +35,13 @@ fun HuddleAction(
         shape = RoundedCornerShape(28.dp),
         elevation = null,
         border = if (primary) null else BorderStroke(1.dp, colors.line),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (primary) colors.ink else colors.paper,
-            contentColor = foreground,
-            disabledContainerColor = colors.paper,
-            disabledContentColor = colors.muted,
-        ),
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = if (primary) colors.ink else colors.paper,
+                contentColor = foreground,
+                disabledContainerColor = colors.paper,
+                disabledContentColor = colors.muted,
+            ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

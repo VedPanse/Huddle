@@ -18,5 +18,7 @@ data class CanvasAssetEntity(
     @ColumnInfo("kind") val kind: String,
 )
 
-fun CanvasAssetEntity.toModel(): CanvasAsset = CanvasAsset(id, name, mimeType, width, height, sha256, bytes.toList(), CanvasAssetKind.valueOf(kind))
+fun CanvasAssetEntity.toModel(): CanvasAsset =
+    CanvasAsset(id, name, mimeType, width, height, sha256, bytes.toList(), CanvasAssetKind.valueOf(kind))
+
 fun CanvasAsset.toEntity(): CanvasAssetEntity = CanvasAssetEntity(id, name, mimeType, width, height, sha256, bytes.toByteArray(), kind.name)

@@ -36,122 +36,130 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class OrbitalMotionTest {
     @Test
-    fun `hero interior visibly flows within one second and pauses in the background`() = runComposeUiTest {
-        mainClock.autoAdvance = false
-        val owner = MotionLifecycleOwner()
-        setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalDensity provides Density(1f)) {
-                Box(Modifier.size(176.dp).background(Color.Black).testTag("orb")) { OrbitalOrb() }
+    fun `hero interior visibly flows within one second and pauses in the background`() =
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            val owner = MotionLifecycleOwner()
+            setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalDensity provides Density(1f)) {
+                    Box(Modifier.size(176.dp).background(Color.Black).testTag("orb")) { OrbitalOrb() }
+                }
+            }
+            mainClock.advanceTimeBy(100)
+            val first = orbFrame()
+            assertEquals(176, first.width)
+            assertEquals(176, first.height)
+            mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
+            val moving = orbFrame()
+            val flow = orbitalPixelDeltaStats(first, moving)
+            assertTrue(
+                flow.changedFraction >= .10,
+                "A 176dp hero must visibly flow within one second: at least 10% of interior pixels need RGB delta > 15. Observed $flow",
+            )
+
+            runOnIdle { owner.lifecycle.currentState = Lifecycle.State.CREATED }
+            mainClock.advanceTimeBy(100)
+            val paused = orbPixels()
+            mainClock.advanceTimeBy(4_000)
+            assertTrue(paused.contentEquals(orbPixels()), "A background orb should not animate")
+
+            runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            mainClock.advanceTimeBy(4_000)
+            assertFalse(paused.contentEquals(orbPixels()), "Motion should resume with the lifecycle")
+        }
+
+    @Test
+    fun `record live renderer motion as an offline GIF and PNG sequence`() =
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            val owner = MotionLifecycleOwner()
+            setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalDensity provides Density(2f)) {
+                    Box(Modifier.size(176.dp).background(Color.Black).testTag("orb")) { OrbitalOrb() }
+                }
+            }
+            mainClock.advanceTimeBy(100)
+            val first = orbFrame()
+            var oneSecond: OrbitalMotionFrame? = null
+            OrbitalMotionRecorder(orbitalMotionCaptureDirectory()).use { recorder ->
+                repeat(ORBITAL_CAPTURE_FRAME_COUNT) { index ->
+                    if (index > 0) mainClock.advanceTimeBy(ORBITAL_CAPTURE_FRAME_DELAY_MILLIS.toLong(), ignoreFrameDuration = true)
+                    val frame = if (index == 0) first else orbFrame()
+                    if (index == 25) oneSecond = frame
+                    recorder.append(frame)
+                }
+                recorder.describe(first, requireNotNull(oneSecond))
             }
         }
-        mainClock.advanceTimeBy(100)
-        val first = orbFrame()
-        assertEquals(176, first.width)
-        assertEquals(176, first.height)
-        mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
-        val moving = orbFrame()
-        val flow = orbitalPixelDeltaStats(first, moving)
-        assertTrue(
-            flow.changedFraction >= .10,
-            "A 176dp hero must visibly flow within one second: at least 10% of interior pixels need RGB delta > 15. Observed $flow",
-        )
-
-        runOnIdle { owner.lifecycle.currentState = Lifecycle.State.CREATED }
-        mainClock.advanceTimeBy(100)
-        val paused = orbPixels()
-        mainClock.advanceTimeBy(4_000)
-        assertTrue(paused.contentEquals(orbPixels()), "A background orb should not animate")
-
-        runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
-        mainClock.advanceTimeBy(4_000)
-        assertFalse(paused.contentEquals(orbPixels()), "Motion should resume with the lifecycle")
-    }
 
     @Test
-    fun `record live renderer motion as an offline GIF and PNG sequence`() = runComposeUiTest {
-        mainClock.autoAdvance = false
-        val owner = MotionLifecycleOwner()
-        setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalDensity provides Density(2f)) {
-                Box(Modifier.size(176.dp).background(Color.Black).testTag("orb")) { OrbitalOrb() }
+    fun `zero duration scale keeps an animated orb still`() =
+        runComposeUiTest(effectContext = NoMotion) {
+            mainClock.autoAdvance = false
+            setContent { Box(Modifier.size(224.dp).background(Color.Black).testTag("orb")) { OrbitalOrb() } }
+            mainClock.advanceTimeBy(100)
+            val first = orbPixels()
+            mainClock.advanceTimeBy(4_000)
+            assertTrue(first.contentEquals(orbPixels()))
+        }
+
+    @Test
+    fun `small avatars remain still without an explicit animation override`() =
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            setContent { OrbitalOrb(Modifier.size(32.dp).testTag("orb")) }
+            mainClock.advanceTimeBy(100)
+            val first = orbPixels()
+            mainClock.advanceTimeBy(4_000)
+            assertTrue(first.contentEquals(orbPixels()))
+        }
+
+    @Test
+    fun `small satellite icons animate only when explicitly enabled`() =
+        runComposeUiTest {
+            mainClock.autoAdvance = false
+            val owner = MotionLifecycleOwner()
+            setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalDensity provides Density(1f)) {
+                    Box(Modifier.size(40.dp).background(Color.Black).testTag("orb")) { OrbitalOrb(animateSmall = true) }
+                }
             }
+            mainClock.advanceTimeBy(100)
+            val first = orbFrame()
+            assertEquals(40, first.width)
+            assertEquals(40, first.height)
+            mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
+            val flow = orbitalPixelDeltaStats(first, orbFrame())
+            assertTrue(flow.changedFraction >= .10, "An opted-in 40dp satellite needs visible live liquid texture. Observed $flow")
         }
-        mainClock.advanceTimeBy(100)
-        val first = orbFrame()
-        var oneSecond: OrbitalMotionFrame? = null
-        OrbitalMotionRecorder(orbitalMotionCaptureDirectory()).use { recorder ->
-            repeat(ORBITAL_CAPTURE_FRAME_COUNT) { index ->
-                if (index > 0) mainClock.advanceTimeBy(ORBITAL_CAPTURE_FRAME_DELAY_MILLIS.toLong(), ignoreFrameDuration = true)
-                val frame = if (index == 0) first else orbFrame()
-                if (index == 25) oneSecond = frame
-                recorder.append(frame)
-            }
-            recorder.describe(first, requireNotNull(oneSecond))
+
+    @Test
+    fun `a fixed inspection phase moves liquid texture deterministically within the silhouette`() =
+        runComposeUiTest {
+            var phase by mutableFloatStateOf(.1f)
+            setContent { Box(Modifier.size(224.dp).background(Color.Black).testTag("orb")) { OrbitalOrb(phaseOverride = phase) } }
+            val first = orbPixels()
+            runOnIdle { phase = .6f }
+            val second = orbPixels()
+            assertFalse(first.contentEquals(second))
+            assertEquals(first.first(), second.first())
+            assertEquals(first.last(), second.last())
+            runOnIdle { phase = .1f }
+            assertTrue(first.contentEquals(orbPixels()), "Returning to a fixed phase should reproduce the same render")
         }
-    }
 
     @Test
-    fun `zero duration scale keeps an animated orb still`() = runComposeUiTest(effectContext = NoMotion) {
-        mainClock.autoAdvance = false
-        setContent { Box(Modifier.size(224.dp).background(Color.Black).testTag("orb")) { OrbitalOrb() } }
-        mainClock.advanceTimeBy(100)
-        val first = orbPixels()
-        mainClock.advanceTimeBy(4_000)
-        assertTrue(first.contentEquals(orbPixels()))
-    }
-
-    @Test
-    fun `small avatars remain still without an explicit animation override`() = runComposeUiTest {
-        mainClock.autoAdvance = false
-        setContent { OrbitalOrb(Modifier.size(32.dp).testTag("orb")) }
-        mainClock.advanceTimeBy(100)
-        val first = orbPixels()
-        mainClock.advanceTimeBy(4_000)
-        assertTrue(first.contentEquals(orbPixels()))
-    }
-
-    @Test
-    fun `small satellite icons animate only when explicitly enabled`() = runComposeUiTest {
-        mainClock.autoAdvance = false
-        val owner = MotionLifecycleOwner()
-        setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalDensity provides Density(1f)) {
-                Box(Modifier.size(40.dp).background(Color.Black).testTag("orb")) { OrbitalOrb(animateSmall = true) }
-            }
+    fun `every profile palette produces a distinct render of the original texture`() =
+        runComposeUiTest {
+            var color by mutableStateOf(OrbColor.EMERALD)
+            setContent { OrbitalOrb(Modifier.size(224.dp).testTag("orb"), color = color, animated = false) }
+            val renders =
+                OrbColor.entries.map { palette ->
+                    runOnIdle { color = palette }
+                    orbPixels().contentHashCode()
+                }
+            assertEquals(OrbColor.entries.size, renders.toSet().size)
         }
-        mainClock.advanceTimeBy(100)
-        val first = orbFrame()
-        assertEquals(40, first.width)
-        assertEquals(40, first.height)
-        mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
-        val flow = orbitalPixelDeltaStats(first, orbFrame())
-        assertTrue(flow.changedFraction >= .10, "An opted-in 40dp satellite needs visible live liquid texture. Observed $flow")
-    }
-
-    @Test
-    fun `a fixed inspection phase moves liquid texture deterministically within the silhouette`() = runComposeUiTest {
-        var phase by mutableFloatStateOf(.1f)
-        setContent { Box(Modifier.size(224.dp).background(Color.Black).testTag("orb")) { OrbitalOrb(phaseOverride = phase) } }
-        val first = orbPixels()
-        runOnIdle { phase = .6f }
-        val second = orbPixels()
-        assertFalse(first.contentEquals(second))
-        assertEquals(first.first(), second.first())
-        assertEquals(first.last(), second.last())
-        runOnIdle { phase = .1f }
-        assertTrue(first.contentEquals(orbPixels()), "Returning to a fixed phase should reproduce the same render")
-    }
-
-    @Test
-    fun `every profile palette produces a distinct render of the original texture`() = runComposeUiTest {
-        var color by mutableStateOf(OrbColor.EMERALD)
-        setContent { OrbitalOrb(Modifier.size(224.dp).testTag("orb"), color = color, animated = false) }
-        val renders = OrbColor.entries.map { palette ->
-            runOnIdle { color = palette }
-            orbPixels().contentHashCode()
-        }
-        assertEquals(OrbColor.entries.size, renders.toSet().size)
-    }
 
     private fun ComposeUiTest.orbPixels(): IntArray = onNodeWithTag("orb").captureToImage().pixels()
 

@@ -12,20 +12,22 @@ import platform.Foundation.NSUserDomainMask
 class DatabaseProviderImpl : DatabaseProvider {
     override fun provideAppDatabaseBuilder(): RoomDatabase.Builder<AppDatabase> {
         val dbFilePath = documentDirectory() + "/${Constants.LOCAL_DB_STORAGE_NAME}"
-        return Room.databaseBuilder<AppDatabase>(
-            name = dbFilePath,
-        ).setDriver(BundledSQLiteDriver())
+        return Room
+            .databaseBuilder<AppDatabase>(
+                name = dbFilePath,
+            ).setDriver(BundledSQLiteDriver())
     }
 
     @OptIn(ExperimentalForeignApi::class)
     private fun documentDirectory(): String {
-        val documentDirectory = NSFileManager.defaultManager.URLForDirectory(
-            directory = NSDocumentDirectory,
-            inDomain = NSUserDomainMask,
-            appropriateForURL = null,
-            create = false,
-            error = null,
-        )
+        val documentDirectory =
+            NSFileManager.defaultManager.URLForDirectory(
+                directory = NSDocumentDirectory,
+                inDomain = NSUserDomainMask,
+                appropriateForURL = null,
+                create = false,
+                error = null,
+            )
         return requireNotNull(documentDirectory?.path)
     }
 }

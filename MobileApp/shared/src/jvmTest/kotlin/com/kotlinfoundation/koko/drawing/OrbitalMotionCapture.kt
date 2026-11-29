@@ -16,13 +16,18 @@ internal const val ORBITAL_CAPTURE_FRAME_COUNT = 300
 internal const val ORBITAL_CAPTURE_FRAME_DELAY_MILLIS = 40
 
 /** Captured pixels from the production Compose renderer, not generated/interpolated artwork. */
-internal data class OrbitalMotionFrame(val width: Int, val height: Int, val pixels: IntArray) {
+internal data class OrbitalMotionFrame(
+    val width: Int,
+    val height: Int,
+    val pixels: IntArray,
+) {
     companion object {
-        fun capture(image: ImageBitmap): OrbitalMotionFrame = OrbitalMotionFrame(
-            image.width,
-            image.height,
-            IntArray(image.width * image.height).also { image.readPixels(it) },
-        )
+        fun capture(image: ImageBitmap): OrbitalMotionFrame =
+            OrbitalMotionFrame(
+                image.width,
+                image.height,
+                IntArray(image.width * image.height).also { image.readPixels(it) },
+            )
     }
 }
 
@@ -36,7 +41,10 @@ internal data class OrbitalPixelDeltaStats(
 }
 
 /** Samples the visible liquid interior, excluding the source sphere's fixed specular rim. */
-internal fun orbitalPixelDeltaStats(first: OrbitalMotionFrame, second: OrbitalMotionFrame): OrbitalPixelDeltaStats {
+internal fun orbitalPixelDeltaStats(
+    first: OrbitalMotionFrame,
+    second: OrbitalMotionFrame,
+): OrbitalPixelDeltaStats {
     require(first.width == second.width && first.height == second.height)
     val diameter = minOf(first.width, first.height)
     val centerX = first.width * .5
@@ -53,9 +61,10 @@ internal fun orbitalPixelDeltaStats(first: OrbitalMotionFrame, second: OrbitalMo
             if (dx * dx + dy * dy <= radius * radius) {
                 val before = first.pixels[y * first.width + x]
                 val after = second.pixels[y * second.width + x]
-                val delta = abs((before shr 16 and 255) - (after shr 16 and 255)) +
-                    abs((before shr 8 and 255) - (after shr 8 and 255)) +
-                    abs((before and 255) - (after and 255))
+                val delta =
+                    abs((before shr 16 and 255) - (after shr 16 and 255)) +
+                        abs((before shr 8 and 255) - (after shr 8 and 255)) +
+                        abs((before and 255) - (after and 255))
                 sampled++
                 if (delta > 15) changed++
                 totalDelta += delta
@@ -118,8 +127,14 @@ internal class OrbitalMotionRecorder(
         }
     }
 
-    fun describe(first: OrbitalMotionFrame, oneSecond: OrbitalMotionFrame) {
+    fun describe(
+        first: OrbitalMotionFrame,
+        oneSecond: OrbitalMotionFrame,
+    ) {
         val stats = orbitalPixelDeltaStats(first, oneSecond)
+        val loopNote =
+            "GIF covers the nominal 12000ms production period; " +
+                "no interpolated/reversed frames or asserted pixel-perfect closure"
         Files.writeString(
             directory.resolve("motion-metrics.json"),
             """
@@ -139,7 +154,7 @@ internal class OrbitalMotionRecorder(
               "changedInteriorFraction": ${stats.changedFraction},
               "meanInteriorRgbDelta": ${stats.meanRgbDelta},
               "maximumInteriorRgbDelta": ${stats.maximumRgbDelta},
-              "loopNote": "GIF covers the nominal 12000ms production period; no interpolated/reversed frames or asserted pixel-perfect closure"
+              "loopNote": "$loopNote"
             }
             """.trimIndent() + "\n",
         )
@@ -166,9 +181,10 @@ internal class OrbitalMotionRecorder(
 
 internal fun orbitalMotionCaptureDirectory(): Path {
     val working = Path.of(System.getProperty("user.dir"))
-    val shared = listOf(working, working.resolve("shared"), working.resolve("MobileApp/shared"))
-        .firstOrNull { Files.isDirectory(it.resolve("src/jvmTest")) }
-        ?: error("Run the Orbital capture from the Huddle checkout.")
+    val shared =
+        listOf(working, working.resolve("shared"), working.resolve("MobileApp/shared"))
+            .firstOrNull { Files.isDirectory(it.resolve("src/jvmTest")) }
+            ?: error("Run the Orbital capture from the Huddle checkout.")
     return shared.resolve("build/reports/orbital-motion/emerald-hero")
 }
 

@@ -34,22 +34,26 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
     val permissions = remember(context) { nearbyRuntimePermissions(context.applicationInfo.targetSdkVersion) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val callback by rememberUpdatedState(onResult)
+
     fun allGranted() = permissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
     fun needsRationale() = permissions.any { activity?.shouldShowRequestPermissionRationale(it) == true }
     var permissionGranted by remember(context, permissions) { mutableStateOf(allGranted()) }
     var rationale by remember(context, permissions) { mutableStateOf(needsRationale()) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        permissionGranted = allGranted()
-        rationale = needsRationale()
-        callback(permissionGranted)
-    }
-    DisposableEffect(lifecycle, context, permissions) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                permissionGranted = allGranted()
-                rationale = needsRationale()
-            }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            permissionGranted = allGranted()
+            rationale = needsRationale()
+            callback(permissionGranted)
         }
+    DisposableEffect(lifecycle, context, permissions) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    permissionGranted = allGranted()
+                    rationale = needsRationale()
+                }
+            }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
@@ -57,6 +61,7 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
         object : AppPermissionState {
             override val isGranted get() = permissionGranted
             override val shouldShowRationale get() = rationale
+
             override fun request() {
                 val missing = permissions.filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
                 if (missing.isEmpty()) {
@@ -66,6 +71,7 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
                     launcher.launch(missing.toTypedArray())
                 }
             }
+
             override fun openSettings() {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
@@ -76,20 +82,21 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
     }
 }
 
-private fun nearbyRuntimePermissions(targetSdk: Int): List<String> = buildList {
-    if (Build.VERSION.SDK_INT >= 31) {
-        add(Manifest.permission.BLUETOOTH_ADVERTISE)
-        add(Manifest.permission.BLUETOOTH_CONNECT)
-        add(Manifest.permission.BLUETOOTH_SCAN)
+private fun nearbyRuntimePermissions(targetSdk: Int): List<String> =
+    buildList {
+        if (Build.VERSION.SDK_INT >= 31) {
+            add(Manifest.permission.BLUETOOTH_ADVERTISE)
+            add(Manifest.permission.BLUETOOTH_CONNECT)
+            add(Manifest.permission.BLUETOOTH_SCAN)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            add(NEARBY_WIFI_PERMISSION)
+        } else {
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 29) add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        if (Build.VERSION.SDK_INT >= 37 && targetSdk >= 37) add(NEARBY_LOCAL_NETWORK_PERMISSION)
     }
-    if (Build.VERSION.SDK_INT >= 33) {
-        add(NEARBY_WIFI_PERMISSION)
-    } else {
-        add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (Build.VERSION.SDK_INT >= 29) add(Manifest.permission.ACCESS_FINE_LOCATION)
-    }
-    if (Build.VERSION.SDK_INT >= 37 && targetSdk >= 37) add(NEARBY_LOCAL_NETWORK_PERMISSION)
-}
 
 private fun Context.nearbyActivity(): Activity? {
     var current: Context = this

@@ -11,8 +11,11 @@ import io.github.vinceglb.filekit.write
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
 
-/** A user-approved save destination only; received files are never opened automatically. */
-internal actual suspend fun saveCanvasBytes(bytes: ByteArray, suggestedName: String): Boolean {
+/** Android/JVM save destinations are picked explicitly; iOS exports a populated temporary file. */
+internal suspend fun saveCanvasWithPicker(
+    bytes: ByteArray,
+    suggestedName: String,
+): Boolean {
     val name = canvasSafeFilename(suggestedName)
     val extension = name.substringAfterLast('.', "bin")
     val base = name.substringBeforeLast('.', name).ifBlank { "canvas" }
@@ -22,7 +25,10 @@ internal actual suspend fun saveCanvasBytes(bytes: ByteArray, suggestedName: Str
 }
 
 /** Reads at most the accepted limit plus one byte, including files changed after the size check. */
-internal actual suspend fun readCanvasSource(file: PlatformFile, maximum: Int): ByteArray {
+internal actual suspend fun readCanvasSource(
+    file: PlatformFile,
+    maximum: Int,
+): ByteArray {
     require(file.size() in 1..maximum.toLong()) { "This file exceeds the supported size limit." }
     // Avoid FileKit's JVM-21 inline wrapper while preserving balanced scoped access on iOS/macOS.
     val scopedAccess = file.startAccessingSecurityScopedResource()

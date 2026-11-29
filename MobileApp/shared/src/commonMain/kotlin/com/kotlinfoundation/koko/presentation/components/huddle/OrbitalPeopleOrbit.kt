@@ -51,9 +51,15 @@ import kotlin.math.sqrt
 
 /** A compact, horizontally scrollable directory; selecting a person still only sends an invitation. */
 @Composable
-internal fun OrbitalPeopleRail(state: HuddleUiState, onEvent: (HuddleUiEvent) -> Unit) {
+internal fun OrbitalPeopleRail(
+    state: HuddleUiState,
+    onEvent: (HuddleUiEvent) -> Unit,
+) {
     val nearby = state.nearby ?: return
-    val members = state.room.participants.map { it.id }.toSet()
+    val members =
+        state.room.participants
+            .map { it.id }
+            .toSet()
     val invited = stringResource(Res.string.nearby_invited)
     LazyRow(
         Modifier.fillMaxWidth().testTag("nearby-people-rail"),
@@ -68,15 +74,22 @@ internal fun OrbitalPeopleRail(state: HuddleUiState, onEvent: (HuddleUiEvent) ->
                 onClick = { onEvent(HuddleUiEvent.PeerSelected(person.endpointId)) },
                 enabled = canInvite,
                 color = Color.Transparent,
-                modifier = Modifier.width(56.dp).height(84.dp).huddlePointer(canInvite).semantics {
-                    contentDescription = description
-                    selected = pending || member
-                    if (pending) stateDescription = invited
-                },
+                modifier =
+                    Modifier.width(56.dp).height(84.dp).huddlePointer(canInvite).semantics {
+                        contentDescription = description
+                        selected = pending || member
+                        if (pending) stateDescription = invited
+                    },
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OrbitalOrb(Modifier.size(56.dp), color = person.profile.orbColor, animateSmall = true)
-                    Text(person.profile.displayName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    Text(
+                        person.profile.displayName,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }
@@ -85,48 +98,64 @@ internal fun OrbitalPeopleRail(state: HuddleUiState, onEvent: (HuddleUiEvent) ->
 
 /** The original central identity remains present; pending and admitted people orbit independently. */
 @Composable
-internal fun OrbitalPeopleOrbit(state: HuddleUiState, modifier: Modifier = Modifier) {
+internal fun OrbitalPeopleOrbit(
+    state: HuddleUiState,
+    modifier: Modifier = Modifier,
+) {
     val nearby = state.nearby ?: return
-    val memberIds = state.room.participants.map { it.id }.toSet()
+    val memberIds =
+        state.room.participants
+            .map { it.id }
+            .toSet()
     val orbiting = nearby.people.filter { it.endpointId in nearby.outgoingInvitations || it.profile.id in memberIds }
     val inspecting = LocalInspectionMode.current
-    val phase = rememberOrbitalPhase(
-        animated = orbiting.isNotEmpty() && !inspecting,
-        phaseOverride = if (inspecting) ORBITAL_STILL_PHASE else null,
-    )
+    val phase =
+        rememberOrbitalPhase(
+            animated = orbiting.isNotEmpty() && !inspecting,
+            phaseOverride = if (inspecting) ORBITAL_STILL_PHASE else null,
+        )
     val invited = stringResource(Res.string.nearby_invited)
     BoxWithConstraints(modifier.testTag("nearby-people-orbit")) {
         val centerX = maxWidth / 2
         val centerY = (maxHeight - if (maxHeight > 176.dp) 32.dp else 0.dp) / 2
         val radius = minOf(((maxWidth - 88.dp) / 2).coerceAtLeast(0.dp), 118.dp)
         OrbitalOrb(
-            Modifier.size(176.dp).offset { IntOffset((centerX - 88.dp).roundToPx(), (centerY - 88.dp).roundToPx()) }.testTag("nearby-center-orb"),
+            Modifier
+                .size(
+                    176.dp,
+                ).offset { IntOffset((centerX - 88.dp).roundToPx(), (centerY - 88.dp).roundToPx()) }
+                .testTag("nearby-center-orb"),
             color = nearby.profile?.orbColor ?: OrbColor.EMERALD,
         )
         orbiting.forEachIndexed { index, person ->
             key(person.profile.id) {
                 val pending = person.endpointId in nearby.outgoingInvitations && person.profile.id !in memberIds
-                val spacingAngle = animateFloatAsState(
-                    targetValue = (index * 2 * PI / orbiting.size).toFloat(),
-                    animationSpec = tween(400),
-                    label = "nearby orbit spacing",
-                )
+                val spacingAngle =
+                    animateFloatAsState(
+                        targetValue = (index * 2 * PI / orbiting.size).toFloat(),
+                        animationSpec = tween(400),
+                        label = "nearby orbit spacing",
+                    )
                 val angle = { (phase.value * 2 * PI).toFloat() + spacingAngle.value }
                 OrbitingPerson(
                     person = person,
                     pending = pending,
                     angle = angle,
                     radius = radius,
-                    modifier = Modifier.width(88.dp).offset {
-                        val currentAngle = angle()
-                        IntOffset(
-                            (centerX.toPx() + radius.toPx() * cos(currentAngle) - 44.dp.toPx()).roundToInt(),
-                            (centerY.toPx() + radius.toPx() * sin(currentAngle) - 22.dp.toPx()).roundToInt(),
-                        )
-                    }.testTag("nearby-orbit-${person.endpointId}").semantics {
-                        contentDescription = person.profile.displayName
-                        if (pending) stateDescription = invited
-                    },
+                    modifier =
+                        Modifier
+                            .width(88.dp)
+                            .offset {
+                                val currentAngle = angle()
+                                IntOffset(
+                                    (centerX.toPx() + radius.toPx() * cos(currentAngle) - 44.dp.toPx()).roundToInt(),
+                                    (centerY.toPx() + radius.toPx() * sin(currentAngle) - 22.dp.toPx()).roundToInt(),
+                                )
+                            }.testTag("nearby-orbit-${person.endpointId}")
+                            .semantics {
+                                contentDescription = person.profile.displayName
+                                if (pending) stateDescription = invited
+                            },
                 )
             }
         }
@@ -134,14 +163,33 @@ internal fun OrbitalPeopleOrbit(state: HuddleUiState, modifier: Modifier = Modif
 }
 
 @Composable
-private fun OrbitingPerson(person: NearbyPerson, pending: Boolean, angle: () -> Float, radius: Dp, modifier: Modifier) {
+private fun OrbitingPerson(
+    person: NearbyPerson,
+    pending: Boolean,
+    angle: () -> Float,
+    radius: Dp,
+    modifier: Modifier,
+) {
     Layout(
         modifier = modifier,
         content = {
             OrbitalOrb(Modifier.size(44.dp), color = person.profile.orbColor, animateSmall = true)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(person.profile.displayName, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                if (pending) Text(stringResource(Res.string.nearby_invited), style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.muted, textAlign = TextAlign.Center)
+                Text(
+                    person.profile.displayName,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                if (pending) {
+                    Text(
+                        stringResource(Res.string.nearby_invited),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HuddleStyle.colors.muted,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         },
     ) { measurables, constraints ->
@@ -157,12 +205,20 @@ private fun OrbitingPerson(person: NearbyPerson, pending: Boolean, angle: () -> 
             val gap = 6.dp.toPx()
             val centerRadius = 88.dp.toPx()
             val nearestLabelX = (abs(orbitX) - label.width / 2f).coerceAtLeast(0f)
-            val clearanceY = if (nearestLabelX < centerRadius) sqrt(centerRadius * centerRadius - nearestLabelX * nearestLabelX) + gap else 0f
-            val labelTop = if (orbitY < 0f) {
-                minOf(orbitY - planetSize / 2f - gap - label.height, -clearanceY - label.height)
-            } else {
-                maxOf(orbitY + planetSize / 2f + gap, clearanceY)
-            }
+            val clearanceY =
+                if (nearestLabelX <
+                    centerRadius
+                ) {
+                    sqrt(centerRadius * centerRadius - nearestLabelX * nearestLabelX) + gap
+                } else {
+                    0f
+                }
+            val labelTop =
+                if (orbitY < 0f) {
+                    minOf(orbitY - planetSize / 2f - gap - label.height, -clearanceY - label.height)
+                } else {
+                    maxOf(orbitY + planetSize / 2f + gap, clearanceY)
+                }
             // Read motion during placement; labels remain outside the central planet's circle.
             label.placeRelative((width - label.width) / 2, (labelTop - orbitY + planetSize / 2f).roundToInt())
         }
