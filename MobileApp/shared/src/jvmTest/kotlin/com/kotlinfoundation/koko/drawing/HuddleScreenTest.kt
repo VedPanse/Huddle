@@ -3,6 +3,7 @@ package com.kotlinfoundation.koko.drawing
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -346,7 +347,7 @@ class HuddleScreenTest {
         }
 
     @Test
-    fun `first profile setup saves a chosen name without showing room address input`() =
+    fun `first profile setup is a full page and saves a chosen name without a room address`() =
         runComposeUiTest {
             val events = mutableListOf<HuddleUiEvent>()
             setContent {
@@ -366,8 +367,14 @@ class HuddleScreenTest {
             }
 
             onNodeWithText("Your profile").assertExists()
+            onNodeWithTag("huddle-profile-page").assertIsDisplayed()
+            onAllNodes(isDialog()).assertCountEquals(0)
+            onNodeWithText("NEARBY").assertDoesNotExist()
+            onNodeWithText("Edit your profile").assertDoesNotExist()
+            onNodeWithText("Past huddles ↓").assertDoesNotExist()
+            onNodeWithText("Cancel").assertDoesNotExist()
             onNodeWithContentDescription("Room address").assertDoesNotExist()
-            onNodeWithText("Save profile").assertIsEnabled().performClick()
+            onNodeWithText("Save profile").performScrollTo().assertIsEnabled().performClick()
             assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.SaveProfile), events)
         }
 
@@ -437,6 +444,24 @@ class HuddleScreenTest {
             onNodeWithTag("nearby-private-canvas").assertIsDisplayed().assertIsEnabled().performClick()
             assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.NewPrivateCanvas), events)
             assertTrue(!state.isConnected)
+            onNodeWithText("Create huddle").assertDoesNotExist()
+        }
+
+    @Test
+    fun `unsupported nearby keeps local profile editing available without radio permission`() =
+        runComposeUiTest {
+            val events = mutableListOf<HuddleUiEvent>()
+            val state = nearbyState()
+            setContent {
+                AppTheme {
+                    HuddleScreen(state.copy(nearby = state.nearby!!.copy(isSupported = false)), events::add)
+                }
+            }
+
+            onNodeWithText("Nearby isn’t available on this device yet.").assertExists()
+            onNodeWithText("Edit your profile").assertIsDisplayed().assertIsEnabled().performClick()
+            assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.EditProfile), events)
+            onNodeWithText("Allow nearby devices").assertDoesNotExist()
             onNodeWithText("Create huddle").assertDoesNotExist()
         }
 

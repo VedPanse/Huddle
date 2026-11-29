@@ -22,7 +22,7 @@ The Freeform-inspired workspace has a plain black board, a desktop huddles sideb
 - PNG export of the viewport, selection or whole canvas.
 - File-action stages, cancellation during preparation and safe explicit retry, without blocking drawing.
 
-Emerald is the default Orbital identity. Six color choices and optional local profile photos are available through Edit your profile. Nearby profiles appear in a plain horizontal rail; selected invitations orbit the central planet until accepted.
+Emerald is the default Orbital identity. Profile setup and Edit your profile open a dedicated black page with the living planet, six colors, an optional local photo and a name field. Save updates the existing local identity; Cancel returns from editing without saving. The form scrolls on small screens and above the keyboard. Nearby profiles appear in a plain horizontal rail; selected invitations orbit the central planet until accepted.
 
 During prototype testing, every fresh launch opens Huddle profile setup with saved values prefilled. This is controlled by `AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH`; it does not erase saved work.
 
@@ -56,7 +56,7 @@ Open `MobileApp` in Android Studio to run the Android app on a physical device. 
 open desktopApp/build/compose/binaries/main/app/Huddle.app
 ```
 
-On Windows or Linux, use JDK 17 or newer and run `./gradlew :desktopApp:run` from `MobileApp/` (`gradlew.bat :desktopApp:run` in Windows Command Prompt). The shared local editor, drafts and JVM media code are retained. Native nearby sharing is unsupported on these hosts; their runtime/package acceptance remains unchecked. On Nearby, choose **Start a private canvas** without needing a peer or account. Package on the destination OS with `:desktopApp:createDistributable` after its local checks.
+On Windows or Linux, use JDK 21 for the desktop runtime and run `./gradlew :desktopApp:run` from `MobileApp/` (`gradlew.bat :desktopApp:run` in Windows Command Prompt). Kotlin still compiles against Java 17; FileKit's dependency bytecode requires Java 21 at runtime. The shared local editor, drafts and JVM media code are retained. Native nearby sharing is unsupported on these hosts. On Nearby, choose **Start a private canvas** without needing a peer or account. Package on the destination OS with `:desktopApp:createDistributable` after its local checks.
 
 For the browser, choose one development target from `MobileApp/`:
 

@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
+import com.kotlinfoundation.koko.presentation.components.dialog.HuddleAlertDialog
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalOrb
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
@@ -216,7 +216,7 @@ internal fun BoxScope.CanvasWorkspacePanels(
         }
     }
     if (state.clearRequested) {
-        AlertDialog(
+        HuddleAlertDialog(
             onDismissRequest = { onEvent(CanvasWorkspaceUiEvent.DismissClear) },
             title = { Text(canvasText(CanvasCopy.ClearTitle)) },
             text = { Text(canvasText(CanvasCopy.ClearMessage)) },
@@ -235,7 +235,7 @@ internal fun BoxScope.CanvasWorkspacePanels(
         )
     }
     state.activeGame?.gallery?.firstOrNull { it.roundIndex == state.galleryRoundIndex }?.let { round ->
-        AlertDialog(
+        HuddleAlertDialog(
             onDismissRequest = { onEvent(CanvasWorkspaceUiEvent.ShowGameGallery(null)) },
             title = { Text(round.word, style = MaterialTheme.typography.titleLarge) },
             text = { CanvasDocumentThumbnail(round.document, Modifier.fillMaxWidth().height(260.dp), state.shared.assets) },
@@ -245,7 +245,7 @@ internal fun BoxScope.CanvasWorkspacePanels(
     }
     state.editor?.let { editor ->
         val title = canvasText(editor.kind.copy())
-        AlertDialog(
+        HuddleAlertDialog(
             onDismissRequest = { onEvent(CanvasWorkspaceUiEvent.DismissEditor) },
             title = { Text(title, style = MaterialTheme.typography.titleLarge) },
             text = {

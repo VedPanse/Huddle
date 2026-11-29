@@ -149,7 +149,7 @@ internal fun OrbitalHeader(
             }
         }
         Text(title, style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.ink, modifier = Modifier.weight(1f))
-        if (state.stage == HuddleStage.NEARBY && state.nearby?.isSupported == true) {
+        if (state.stage == HuddleStage.NEARBY && state.nearby != null) {
             TextButton(
                 onClick = { onEvent(HuddleUiEvent.EditProfile) },
                 enabled = !state.isWorking && !state.nearby.isLoadingProfile,

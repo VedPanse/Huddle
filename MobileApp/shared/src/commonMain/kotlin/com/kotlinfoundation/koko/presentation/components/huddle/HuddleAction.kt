@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,7 +31,7 @@ fun HuddleAction(
         onClick = onClick,
         modifier = modifier.heightIn(min = 56.dp).huddlePointer(enabled && !loading),
         enabled = enabled && !loading,
-        shape = RoundedCornerShape(28.dp),
+        shape = HuddleStyle.actionShape,
         elevation = null,
         border = if (primary) null else BorderStroke(1.dp, colors.line),
         colors =

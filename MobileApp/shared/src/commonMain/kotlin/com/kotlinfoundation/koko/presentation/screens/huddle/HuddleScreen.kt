@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +61,7 @@ import com.kotlinfoundation.koko.generated.resources.huddle_settings
 import com.kotlinfoundation.koko.generated.resources.nearby_allow
 import com.kotlinfoundation.koko.generated.resources.nearby_permission
 import com.kotlinfoundation.koko.generated.resources.nearby_retry
+import com.kotlinfoundation.koko.presentation.components.dialog.HuddleAlertDialog
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleAction
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleInvitePanel
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
@@ -74,12 +74,12 @@ import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalHistorySc
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalJoinScene
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalNearbyScene
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalPeerInvitation
-import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalProfileDialog
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalRoomScene
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalToolsScene
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.components.huddle.orbitalAtmosphere
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceScreen
+import com.kotlinfoundation.koko.presentation.screens.huddleprofile.HuddleProfileScreen
 import com.kotlinfoundation.koko.util.permissions.rememberLocalNetworkPermissionState
 import com.kotlinfoundation.koko.util.permissions.rememberNearbyPermissionState
 import org.jetbrains.compose.resources.stringResource
@@ -128,11 +128,14 @@ fun HuddleScreen(
         }
     }
     val navigationState = rememberNavigationEventState(NavigationEventInfo.None)
+    val profileCanGoBack = state.isEditingProfile && profile != null
     if (LocalNavigationEventDispatcherOwner.current != null) {
         NavigationBackHandler(
             state = navigationState,
-            isBackEnabled = state.canGoBack && !state.isWorking,
-            onBackCompleted = { viewModel.onUiEvent(HuddleUiEvent.Back) },
+            isBackEnabled = (profileCanGoBack || state.canGoBack) && !state.isWorking,
+            onBackCompleted = {
+                viewModel.onUiEvent(if (profileCanGoBack) HuddleUiEvent.DismissProfile else HuddleUiEvent.Back)
+            },
         )
     }
     HuddleScreen(
@@ -198,6 +201,14 @@ fun HuddleScreen(
         if (nearby != null) onUiEvent(HuddleUiEvent.OpenNearby) else showInvite = true
     }
     HuddleTheme {
+        if (showProfile) {
+            HuddleProfileScreen(
+                uiState = uiState.profileUiState(),
+                onUiEvent = { onUiEvent(it.huddleEvent()) },
+                modifier = modifier,
+            )
+            return@HuddleTheme
+        }
         val workspace =
             (uiState.stage == HuddleStage.CANVAS && (uiState.isPrivateCanvas || nearby != null)) ||
                 (uiState.stage == HuddleStage.HISTORY && uiState.selectedHistory == null)
@@ -339,13 +350,11 @@ fun HuddleScreen(
                 }
             }
         }
-        if (showProfile) {
-            OrbitalProfileDialog(uiState.copy(actionError = uiState.actionError ?: nearby.error), onUiEvent)
-        } else if (nearby?.invitation != null) {
+        if (nearby?.invitation != null) {
             OrbitalPeerInvitation(uiState, onUiEvent)
         }
         if (showInvite && nearby == null) {
-            AlertDialog(
+            HuddleAlertDialog(
                 onDismissRequest = { showInvite = false },
                 text = { HuddleInvitePanel(uiState.room.inviteLinks, onCopy = { clipboard.setText(AnnotatedString(it)) }) },
                 confirmButton = {
@@ -358,7 +367,7 @@ fun HuddleScreen(
             )
         }
         if (showCreate && nearby == null) {
-            AlertDialog(
+            HuddleAlertDialog(
                 onDismissRequest = { showCreate = false },
                 title = { Text(stringResource(Res.string.huddle_host), style = MaterialTheme.typography.titleLarge) },
                 text = {
@@ -393,7 +402,7 @@ fun HuddleScreen(
             )
         }
         if (confirmClear) {
-            AlertDialog(
+            HuddleAlertDialog(
                 onDismissRequest = { confirmClear = false },
                 title = { Text(stringResource(Res.string.huddle_clear_title)) },
                 text = { Text(stringResource(Res.string.huddle_clear_message)) },

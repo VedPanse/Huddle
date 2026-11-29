@@ -2,6 +2,8 @@
 
 ## Product behavior
 
+Profile setup and editing use a dedicated full-screen black page. The Nearby screen and pending invitations are not rendered behind it. Name, photo, Orbital palette, validation and saving retain their existing Huddle state owner and stable local identity. An existing profile can return using Cancel, Escape or native Back; first-use setup requires a name before saving. Short screens and the on-screen keyboard retain a scrolling form. Prototype relaunch setup still prefills saved values without erasing work.
+
 The workspace is an expansive shared canvas with a private camera for each person. Pan and zoom never move another person's view. Draw with a pen or highlighter; erase whole strokes. Use Select to move, resize, rotate, duplicate, group, delete, or reorder objects. Hand navigates the canvas. Undo and redo apply to your own accepted changes and stop when another person's later edit makes restoration unsafe.
 
 Add text, notes, photos, rectangles, ellipses, lines, arrows, frames, stickers, votes, timers, dice, file cards, or a Draw & Guess table. Drawing, photo annotation and ideas-board templates create ordinary editable objects. Photos retain their original prepared asset while crop and transform remain document properties. PDF and other file cards offer **Save file**; receiving a card never executes its contents.
@@ -44,6 +46,7 @@ Game projections are tailored to each recipient. Current words and private word 
 - `presentation/canvas`: editor effects, durable checkpoints and UI mapping.
 - `presentation/components/canvas`: deterministic editor controller, drawing surface, tools, cards and export painter.
 - `presentation/screens/huddle`: lifecycle/profile/navigation adapter with a pure state/event screen.
+- `presentation/screens/huddleprofile`: the full-page profile's immutable presentation state, typed events and pure UI.
 
 The native endpoint supplies actor identity independently of command data. The host checks admission, generation, expected object versions, duplicate operation IDs, reservations and resource budgets before committing. A single logical command represents a completed gesture; live previews can be dropped without losing accepted work. Deltas preserve canonical object order. Late joins and reconnects receive authoritative snapshots.
 

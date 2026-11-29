@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -265,6 +266,7 @@ internal fun OrbitalConnectionField(
     value: String,
     placeholder: String,
     enabled: Boolean,
+    shape: Shape = RoundedCornerShape(14.dp),
     onValue: (String) -> Unit,
 ) {
     val colors = HuddleStyle.colors
@@ -278,7 +280,7 @@ internal fun OrbitalConnectionField(
             textStyle = MaterialTheme.typography.bodyMedium,
             enabled = enabled,
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = shape,
             colors =
                 OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = colors.green,
