@@ -16,13 +16,15 @@ val ktlintVersion = libs.versions.ktlint.get()
 // Include the convention plugin build as well as runtime/test sources in subprojects.
 spotless {
     kotlin {
-        target("build-logic/src/**/*.kt")
+        target(fileTree("build-logic/src") { include("**/*.kt") })
         ktlint(ktlintVersion)
             .setEditorConfigPath(rootProject.file(".editorconfig"))
     }
     kotlinGradle {
-        target("*.gradle.kts", "build-logic/**/*.gradle.kts")
-        targetExclude("**/build/**", "**/generated/**")
+        target(
+            files("build.gradle.kts", "settings.gradle.kts", "build-logic/build.gradle.kts", "build-logic/settings.gradle.kts"),
+            fileTree("build-logic/src") { include("**/*.gradle.kts") },
+        )
         ktlint(ktlintVersion)
             .setEditorConfigPath(rootProject.file(".editorconfig"))
     }
@@ -33,13 +35,17 @@ subprojects {
 
     configure<com.diffplug.gradle.spotless.SpotlessExtension> {
         kotlin {
-            target("src/**/*.kt")
-            targetExclude("**/build/**", "**/generated/**")
+            target(
+                fileTree("src") {
+                    include("**/*.kt")
+                    exclude("**/generated/**")
+                },
+            )
             ktlint(ktlintVersion)
                 .setEditorConfigPath(rootProject.file(".editorconfig"))
         }
         kotlinGradle {
-            target("*.gradle.kts")
+            target(file("build.gradle.kts"))
             ktlint(ktlintVersion)
                 .setEditorConfigPath(rootProject.file(".editorconfig"))
         }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,7 @@ import com.kotlinfoundation.koko.presentation.components.canvas.CanvasChromeIcon
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasChromeIconButton
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasCopy
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasDrawingToolbar
+import com.kotlinfoundation.koko.presentation.components.canvas.CanvasFileActionCard
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasGameHeader
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasGlassScene
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasGlassSurface
@@ -258,6 +260,21 @@ fun CanvasWorkspaceScreen(
                         }
                     }
                     CanvasWorkspacePanels(uiState, onUiEvent, compact, headerBottom, narrow)
+                    uiState.fileAction?.let { action ->
+                        CanvasFileActionCard(
+                            action,
+                            onUiEvent,
+                            Modifier
+                                .align(if (compact) Alignment.TopCenter else Alignment.BottomEnd)
+                                .padding(
+                                    start = edge,
+                                    end = edge,
+                                    top = if (compact) headerBottom + gameHeaderHeight + 12.dp else 0.dp,
+                                    bottom = if (compact) 0.dp else 96.dp,
+                                ).widthIn(max = 360.dp)
+                                .fillMaxWidth(),
+                        )
+                    }
                     uiState.error?.let { message ->
                         Row(
                             Modifier

@@ -157,6 +157,7 @@ data class CanvasWorkspaceUiState(
     val spacePressed: Boolean = false,
     val error: String? = null,
     val clearRequested: Boolean = false,
+    val fileAction: CanvasFileActionUiState? = null,
 ) {
     val activeGame: CanvasGameUiState? get() = shared.games.firstOrNull { it.id == activeGameId }
     val document: CanvasDocument get() =

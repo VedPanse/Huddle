@@ -6,6 +6,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasTransform
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameAction
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPngRenderer
@@ -58,8 +59,19 @@ class CanvasEditorController(
             )
     }
 
+    /** File effects belong to the runtime; only their bounded presentation state enters this controller. */
+    fun reportFileAction(action: CanvasFileActionUiState?) {
+        change { it.copy(fileAction = action) }
+    }
+
     fun onUiEvent(event: CanvasWorkspaceUiEvent) {
         when (event) {
+            // Consumed by HuddleCanvasRuntime before ordinary editor input is delegated here.
+            is CanvasWorkspaceUiEvent.CancelFileAction,
+            is CanvasWorkspaceUiEvent.RetryFileAction,
+            is CanvasWorkspaceUiEvent.DismissFileAction,
+            -> {}
+
             is CanvasWorkspaceUiEvent.RendererReady -> {
                 renderer = event.renderer
             }

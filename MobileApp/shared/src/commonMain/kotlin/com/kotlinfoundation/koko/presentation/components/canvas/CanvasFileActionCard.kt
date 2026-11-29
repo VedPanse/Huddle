@@ -1,0 +1,147 @@
+package com.kotlinfoundation.koko.presentation.components.canvas
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.kotlinfoundation.koko.generated.resources.Res
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_added
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_cancelled
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_cancelling
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_choosing
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_download
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_download_ready
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_export
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_export_ready
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_failed
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_import_file
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_import_photo
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_preparing
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_retry
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_saving
+import com.kotlinfoundation.koko.generated.resources.canvas_file_action_waiting
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionKind
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionStage
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionUiState
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
+import org.jetbrains.compose.resources.stringResource
+
+/** Truthful, nonmodal file feedback. The runtime owns progress and decides which actions remain safe. */
+@Composable
+internal fun CanvasFileActionCard(
+    state: CanvasFileActionUiState,
+    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    MaterialTheme(typography = Typography()) {
+        CanvasGlassSurface(modifier.testTag("canvas-file-action").semantics { liveRegion = LiveRegionMode.Polite }) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(fileActionTitle(state.kind), style = MaterialTheme.typography.titleSmall, color = Color.White)
+                state.fileName?.let {
+                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    fileActionMessage(state),
+                    color = if (state.stage == CanvasFileActionStage.FAILED) Color(0xFFFFB9BC) else HuddleStyle.colors.muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("canvas-file-action-message"),
+                )
+                if (state.isActive) {
+                    LinearProgressIndicator(
+                        Modifier.fillMaxWidth(),
+                        color = Color(0xFFA9F4C5),
+                        trackColor = Color.White.copy(alpha = 0.08f),
+                    )
+                }
+                Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (state.canCancel) {
+                        CanvasButton(canvasText(CanvasCopy.Cancel), { onEvent(CanvasWorkspaceUiEvent.CancelFileAction(state.id)) })
+                    }
+                    if (state.canRetry) {
+                        CanvasButton(
+                            stringResource(Res.string.canvas_file_action_retry),
+                            { onEvent(CanvasWorkspaceUiEvent.RetryFileAction(state.id)) },
+                            strong = true,
+                        )
+                    }
+                    if (!state.isActive) {
+                        CanvasButton(canvasText(CanvasCopy.Close), { onEvent(CanvasWorkspaceUiEvent.DismissFileAction(state.id)) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun fileActionTitle(kind: CanvasFileActionKind): String =
+    stringResource(
+        when (kind) {
+            CanvasFileActionKind.IMPORT_PHOTO -> Res.string.canvas_file_action_import_photo
+            CanvasFileActionKind.IMPORT_FILE -> Res.string.canvas_file_action_import_file
+            CanvasFileActionKind.DOWNLOAD -> Res.string.canvas_file_action_download
+            CanvasFileActionKind.EXPORT -> Res.string.canvas_file_action_export
+        },
+    )
+
+@Composable
+private fun fileActionMessage(state: CanvasFileActionUiState): String =
+    if (state.stage == CanvasFileActionStage.FAILED && state.error != null) {
+        state.error
+    } else {
+        stringResource(
+            when (state.stage) {
+                CanvasFileActionStage.CHOOSING -> {
+                    Res.string.canvas_file_action_choosing
+                }
+
+                CanvasFileActionStage.PREPARING -> {
+                    Res.string.canvas_file_action_preparing
+                }
+
+                CanvasFileActionStage.WAITING_FOR_PEER -> {
+                    Res.string.canvas_file_action_waiting
+                }
+
+                CanvasFileActionStage.SAVING -> {
+                    Res.string.canvas_file_action_saving
+                }
+
+                CanvasFileActionStage.CANCELLING -> {
+                    Res.string.canvas_file_action_cancelling
+                }
+
+                CanvasFileActionStage.CANCELLED -> {
+                    Res.string.canvas_file_action_cancelled
+                }
+
+                CanvasFileActionStage.FAILED -> {
+                    Res.string.canvas_file_action_failed
+                }
+
+                CanvasFileActionStage.SUCCEEDED -> {
+                    when (state.kind) {
+                        CanvasFileActionKind.IMPORT_PHOTO, CanvasFileActionKind.IMPORT_FILE -> Res.string.canvas_file_action_added
+                        CanvasFileActionKind.DOWNLOAD -> Res.string.canvas_file_action_download_ready
+                        CanvasFileActionKind.EXPORT -> Res.string.canvas_file_action_export_ready
+                    }
+                }
+            },
+        )
+    }

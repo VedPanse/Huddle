@@ -2,6 +2,8 @@
 
 package com.kotlinfoundation.koko.util.canvas
 
+import com.kotlinfoundation.koko.util.isDebug
+import com.kotlinfoundation.koko.util.logging.AppLogger
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -24,6 +26,52 @@ import platform.darwin.NSObject
 import kotlin.coroutines.resume
 
 private val iosCanvasExportDialog = Mutex()
+
+internal enum class IosCanvasExportDestination {
+    DESTINATION,
+    SOURCE,
+    STAGING,
+    MISSING,
+    INVALID,
+}
+
+/** Export callbacks must identify the new copy, outside this call's private staging directory. */
+internal fun classifyIosCanvasExportDestination(
+    source: NSURL,
+    selectedUrls: List<*>,
+): IosCanvasExportDestination {
+    if (selectedUrls.isEmpty()) return IosCanvasExportDestination.MISSING
+    if (selectedUrls.size != 1) return IosCanvasExportDestination.INVALID
+    val selected = selectedUrls.single() as? NSURL ?: return IosCanvasExportDestination.INVALID
+    val sourcePath = normalizedExportPath(source) ?: return IosCanvasExportDestination.INVALID
+    val selectedPath = normalizedExportPath(selected) ?: return IosCanvasExportDestination.INVALID
+    val stagingPath = sourcePath.substringBeforeLast('/')
+    return when {
+        selectedPath == sourcePath -> IosCanvasExportDestination.SOURCE
+        selectedPath == stagingPath || selectedPath.startsWith("$stagingPath/") -> IosCanvasExportDestination.STAGING
+        else -> IosCanvasExportDestination.DESTINATION
+    }
+}
+
+/** Only an explicit Cancel/dismiss callback passes null; an empty picked-URL callback is a failure. */
+internal fun iosCanvasExportResult(
+    source: NSURL,
+    selectedUrls: List<*>?,
+): Result<Boolean> =
+    runCatching {
+        if (selectedUrls == null) return@runCatching false
+        check(classifyIosCanvasExportDestination(source, selectedUrls) == IosCanvasExportDestination.DESTINATION) {
+            "The system did not confirm a destination for the exported file."
+        }
+        true
+    }
+
+private fun normalizedExportPath(url: NSURL): String? =
+    if (url.fileURL) url.URLByResolvingSymlinksInPath?.URLByStandardizingPath?.path else null
+
+private fun logIosCanvasExport(message: String) {
+    if (isDebug) AppLogger.d("HuddleCanvasExport: $message")
+}
 
 /** The system copies a complete private staging file; picked destinations are never modified here. */
 internal actual suspend fun saveCanvasBytes(
@@ -62,7 +110,7 @@ private class IosCanvasExportSession(
 ) {
     private val picker = UIDocumentPickerViewController(forExportingURLs = listOf(source), asCopy = true)
     private var continuation: CancellableContinuation<Boolean>? = null
-    private val delegate = IosCanvasExportDelegate(::complete)
+    private val delegate = IosCanvasExportDelegate(source, ::complete)
 
     suspend fun awaitResult(): Boolean =
         suspendCancellableCoroutine { pending ->
@@ -70,15 +118,23 @@ private class IosCanvasExportSession(
             continuation = pending
             picker.delegate = delegate
             picker.presentationController?.delegate = delegate
+            logIosCanvasExport(
+                "event=present mode=${picker.documentPickerMode} presenter=${presenter::class.simpleName} " +
+                    "attached=${presenter.viewIfLoaded?.window != null}",
+            )
             presenter.presentViewController(picker, animated = true) {
+                logIosCanvasExport(
+                    "event=presented mode=${picker.documentPickerMode} attached=${picker.viewIfLoaded?.window != null} " +
+                        "presenting=${picker.presentingViewController != null}",
+                )
                 if (continuation != null) picker.presentationController?.delegate = delegate
             }
         }
 
-    private fun complete(saved: Boolean) {
+    private fun complete(result: Result<Boolean>) {
         val pending = continuation ?: return
         continuation = null
-        if (pending.isActive) pending.resume(saved)
+        if (pending.isActive) pending.resumeWith(result)
     }
 
     suspend fun dismiss() {
@@ -100,7 +156,8 @@ private class IosCanvasExportSession(
 }
 
 private class IosCanvasExportDelegate(
-    private var onResult: ((Boolean) -> Unit)?,
+    private val source: NSURL,
+    private var onResult: ((Result<Boolean>) -> Unit)?,
 ) : NSObject(),
     UIDocumentPickerDelegateProtocol,
     UIAdaptivePresentationControllerDelegateProtocol {
@@ -108,22 +165,40 @@ private class IosCanvasExportDelegate(
         controller: UIDocumentPickerViewController,
         didPickDocumentsAtURLs: List<*>,
     ) {
-        onResult?.invoke(didPickDocumentsAtURLs.any { it is NSURL })
+        selected(controller, "didPickDocumentsAtURLs", didPickDocumentsAtURLs)
     }
 
     override fun documentPicker(
         controller: UIDocumentPickerViewController,
         didPickDocumentAtURL: NSURL,
     ) {
-        onResult?.invoke(true)
+        selected(controller, "didPickDocumentAtURL", listOf(didPickDocumentAtURL))
     }
 
     override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) {
-        onResult?.invoke(false)
+        selected(controller, "documentPickerWasCancelled", null)
     }
 
     override fun presentationControllerDidDismiss(presentationController: UIPresentationController) {
-        onResult?.invoke(false)
+        val controller = presentationController.presentedViewController as? UIDocumentPickerViewController
+        selected(controller, "presentationControllerDidDismiss", null)
+    }
+
+    private fun selected(
+        controller: UIDocumentPickerViewController?,
+        selector: String,
+        urls: List<*>?,
+    ) {
+        // Never throw a Kotlin validation error through UIKit's Objective-C delegate boundary.
+        val result =
+            runCatching {
+                val category = urls?.let { classifyIosCanvasExportDestination(source, it).name } ?: "CANCELLED"
+                logIosCanvasExport(
+                    "callback=$selector mode=${controller?.documentPickerMode} count=${urls?.size ?: 0} category=$category",
+                )
+                iosCanvasExportResult(source, urls).getOrThrow()
+            }
+        onResult?.invoke(result)
     }
 
     fun clear() {

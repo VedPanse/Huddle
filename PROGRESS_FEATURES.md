@@ -1,6 +1,6 @@
 # Huddle — Implementation Progress
 
-> Current contest backlog: [CONTEST_TODO.md](CONTEST_TODO.md). It distinguishes completed code, current parity work, physical acceptance and submission tasks. Historical milestone statements below do not override the current canvas/platform documentation.
+> Current contest backlog: [CONTEST_TODO.md](CONTEST_TODO.md). It contains unfinished work only. Completed implementation and validation are recorded here and in the current canvas/platform documentation; earlier milestone statements are historical.
 
 Current implementation: Android, macOS and physical iPhone have native nearby adapters without internet or a shared Wi-Fi/hotspot. The rich canvas, selected Draw & Guess game, media, persistence and replay are implemented; current platform parity and physical acceptance are tracked in `CONTEST_TODO.md`. UI, domain rules, persistence and native transport remain separate. Earlier limited-scope milestones below are historical.
 
@@ -216,3 +216,27 @@ Contest-parity validation: `/tmp/huddle-contest-gates.log` passed in 1m24s with 
 - [x] Verify effective lint with a fresh-process negative probe, rerun scoped gates and compare the actual rendered screens.
 
 `/tmp/huddle-conventions-gates-final-2.log` passed in one minute with strict Spotless, 231 JVM tests, 160 Android host executions including 32 previews, 133 JS browser tests and 133 Wasm browser tests; no failures/errors/skips. Android assembly, shared JS/Wasm/iOS metadata compilation, desktop packaging, Mac signature verification and Swift wrapper parsing passed. All 32 current previews are byte-identical to the earlier captures; desktop/phone PNGs were also inspected. All 277 authored Kotlin/Gradle files have no lines over 140 characters or wildcard imports; no source-level ktlint suppressions were added. The source-sharing report was regenerated. Hardware/provider acceptance and submission work remain unchecked in the current contest checklist.
+
+
+## Remaining contest work — active implementation
+
+User request: keep `CONTEST_TODO.md` limited to unfinished work and implement its remaining software tasks. Existing product features and evidence stay intact.
+
+- [x] Add file-action progress, cancellation and safe explicit retry to the existing canvas, with stale-action/context and external-save boundaries.
+- [x] Add browser installation/application caching and validate actual JS/Wasm offline reload and persisted local work.
+- [x] Audit native/browser nearby portability against the pinned SDK and actual platform APIs; preserve honest capability reporting.
+- [x] Complete the essay from supplied personal facts, bundled-attribution/source review and fresh-checkout verification; remaining entrant artwork declarations stay explicit.
+- [x] Run scoped gates and inspect affected phone/desktop renders; move completed items out of the current TODO.
+
+Root owns UI state/events/resources, repository save guards, Gradle, shared integration and validation. Parallel owners handle file-action runtime/tests, browser assets/cache/testing scripts, and native portability/attribution. No new persisted model or feature screen is needed. Physical-device and destination-host checks remain open until observed on those hosts.
+
+
+Contest essay completed from the entrant's supplied facts: UCSD senior, Mathematics–Computer Science and Data Science double major, Kotlin since 2019, Advent of Code/JetBrains Black Box Cup/ICPC SoCal and prior KMP contest participation, Huddle begun November 20, 2026. `CONTEST_ESSAY.md` contains exactly 300 whitespace-separated words and discloses starter-kit/AI assistance. Age 21 was supplied for eligibility; remaining official entrant declarations and manual submission are not inferred from the essay.
+
+The file-action coordinator has one active request and one safe retry, owner-context checks, stale-view/generation guards and an irreversible save/insert boundary. Native choosers finish before another can open. Private local canvases enable their existing media actions without admitting a nearby peer. UI remains state/events only.
+
+Browser production distributions now include a manifest and complete integrity-checked static caching, bounded same-version repair, safe waiting updates and transient setup feedback. Ten Node tests and four real Chromium application/worker runs pass. Both actual app backends retain Room v4/profile/photo/document bytes after stopping HTTP completely; online/offline exports are byte-identical. The new `MobileApp/BROWSER_OFFLINE.md` records reproducible commands, headless accessibility gaps and the intermittent Wasm post-export capture issue without claiming full browser visual acceptance.
+
+Fresh-source validation passes Android assembly, strict lint, both browser distributions, iOS metadata and Mac packaging in 2m39s. The fresh Mac package launches and opens the accepted archive. The final core gate passes in 28s with 248 JVM and 140 Android host tests; the separate preview run records 36 previews. Shared JS/Wasm compilation, 144 tests per browser backend and six selected native destination tests pass. Physical DeviceHub tests cover iPhone profile/photo import, shared annotation observed on Mac, Files cancel/retry/save/Replace, PNG export and archive reopening after restart. `MobileApp/IOS_NEARBY.md` records the original non-reproduced no-picker report, the corrected diagnostic crash and the limits of these observations.
+
+`MobileApp/NEARBY_PORTABILITY.md` records the actual pinned Windows/Linux SDK gaps and browser radio constraints. Unsupported capabilities remain unchanged. `THIRD_PARTY_NOTICES.md` preserves missing font/runtime/native notices, and `SHARED_CODE_REPORT.md` uses the unchanged counting method. Earlier Orbital reference provenance, real Android/three-device/other-host acceptance and manual contest delivery remain unfinished.

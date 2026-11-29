@@ -8,6 +8,8 @@ import io.github.vinceglb.filekit.source
 import io.github.vinceglb.filekit.startAccessingSecurityScopedResource
 import io.github.vinceglb.filekit.stopAccessingSecurityScopedResource
 import io.github.vinceglb.filekit.write
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
 
@@ -20,6 +22,7 @@ internal suspend fun saveCanvasWithPicker(
     val extension = name.substringAfterLast('.', "bin")
     val base = name.substringBeforeLast('.', name).ifBlank { "canvas" }
     val destination = FileKit.openFileSaver(suggestedName = base, defaultExtension = extension) ?: return false
+    currentCoroutineContext().ensureActive()
     destination.write(bytes)
     return true
 }
@@ -36,6 +39,7 @@ internal actual suspend fun readCanvasSource(
         return file.source().use { source ->
             val buffer = Buffer()
             while (buffer.size <= maximum) {
+                currentCoroutineContext().ensureActive()
                 val count = source.readAtMostTo(buffer, minOf(8192L, maximum + 1L - buffer.size))
                 if (count == -1L) break
                 check(count > 0) { "The selected file stopped producing data." }

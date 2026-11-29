@@ -16,6 +16,8 @@ import com.kotlinfoundation.koko.util.canvas.validateCanvasAsset
 import com.kotlinfoundation.koko.util.canvas.validateCanvasPng
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.name
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -82,21 +84,37 @@ class CanvasAssetRepository(
             Result.success(dao.getById(id)?.toModel()?.also(::validateCanvasAsset))
         }
 
-    /** Only a deliberate download action invokes the platform save picker. Cancellation is false. */
-    suspend fun download(id: String): Result<Boolean> =
+    /**
+     * Only a deliberate action opens the save picker. [beforeSave] runs on the background context
+     * after the asset is available, immediately before handing it to the platform. Picker cancellation is false.
+     */
+    suspend fun download(
+        id: String,
+        beforeSave: suspend () -> Unit = {},
+    ): Result<Boolean> =
         backgroundExecutor.execute {
             val asset = get(id).getOrThrow() ?: error("This file has not finished downloading into Huddle yet.")
+            currentCoroutineContext().ensureActive()
+            beforeSave()
+            currentCoroutineContext().ensureActive()
             Result.success(saveCanvasBytes(asset.bytes.toByteArray(), asset.name))
         }
 
-    /** The shared offscreen renderer supplies PNG bytes; world-rendering stays outside storage/IO. */
+    /**
+     * The shared renderer supplies PNG bytes; [beforeSave] guards the final validated platform handoff
+     * on the background context. Neither a failed render nor a cancelled guard opens a destination.
+     */
     suspend fun exportPng(
         name: String,
+        beforeSave: suspend () -> Unit = {},
         render: suspend () -> ByteArray,
     ): Result<Boolean> =
         backgroundExecutor.execute {
             val bytes = render()
             validateCanvasPng(bytes)
+            currentCoroutineContext().ensureActive()
+            beforeSave()
+            currentCoroutineContext().ensureActive()
             Result.success(saveCanvasBytes(bytes, canvasSafeFilename(name.substringBeforeLast('.', name) + ".png")))
         }
 }

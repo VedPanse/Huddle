@@ -11,28 +11,19 @@ import com.kotlinfoundation.koko.domain.canvas.CanvasHost
 import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWork
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkKind
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplay
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasTransform
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasEditorController
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasExportScope
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameAction
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPersonUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasViewport
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceEffect
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceSharedState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
-import io.github.vinceglb.filekit.FileKit
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.openFilePicker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -48,7 +39,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 
 /** Coordinates editor effects and bounded local checkpoints without putting transport into UI code. */
@@ -69,14 +59,41 @@ internal class HuddleCanvasRuntime(
     private val presence = Channel<CanvasWorkspaceEffect.PresenceChanged>(Channel.CONFLATED)
     private val checkpoints = CanvasCheckpointJournal(scope, storage, ::report)
     private val accepted = mutableSetOf<String>()
-    private var fileJob: Job? = null
     private var privateHost: CanvasHost? = null
     private var selectedWork: CanvasSavedWork? = null
     private var privateAssets = emptyMap<String, ByteArray>()
     private var privateMode = false
     private var closed = false
+    private var fileViewEpoch = 0L
+    private var fileActionQueued = false
+    private val fileOperations =
+        CanvasFileOperations(
+            assets = assets,
+            nearby = nearby,
+            currentState = { editor.uiState.value },
+            isPrivate = { privateMode },
+            actorId = ::actorId,
+            cachePrivatePhoto = { asset ->
+                privateAssets =
+                    boundedCanvasPhotoCache(
+                        listOf(asset.id) + privateAssets.keys,
+                        privateAssets + (asset.id to asset.bytes.toByteArray()),
+                    )
+            },
+            commit = ::commit,
+        )
+    private val fileActions =
+        CanvasFileActions(scope, ::fileContext, editor::reportFileAction) { effect ->
+            fileOperations.execute(effect, this)
+        }
 
     init {
+        scope.launch {
+            editor.uiState
+                .map { fileContext() }
+                .distinctUntilChanged()
+                .collect { fileActions.contextChanged() }
+        }
         scope.launch {
             editor.uiState.map { photoViewKey() }.distinctUntilChanged().collectLatest { key ->
                 delay(80)
@@ -91,16 +108,10 @@ internal class HuddleCanvasRuntime(
                 }
                 queued as QueuedEffect.Work
                 val effect = queued.effect
+                if (effect.isFileAction()) fileActionQueued = false
                 if (queued.documentId != editor.uiState.value.document.id) continue
-                if (effect is CanvasWorkspaceEffect.ImportPhoto || effect is CanvasWorkspaceEffect.ImportFile ||
-                    effect is CanvasWorkspaceEffect.DownloadAsset ||
-                    effect is CanvasWorkspaceEffect.Export
-                ) {
-                    if (fileJob?.isActive == true) {
-                        report(IllegalStateException("Finish the current file action before starting another."))
-                    } else {
-                        fileJob = scope.launch { safely { consume(effect) } }
-                    }
+                if (effect.isFileAction()) {
+                    fileActions.start(effect, requireNotNull(queued.fileContext))
                 } else {
                     safely { consume(effect) }
                 }
@@ -139,11 +150,30 @@ internal class HuddleCanvasRuntime(
         }
     }
 
-    fun onUiEvent(event: CanvasWorkspaceUiEvent) = editor.onUiEvent(event)
+    fun onUiEvent(event: CanvasWorkspaceUiEvent) {
+        when (event) {
+            is CanvasWorkspaceUiEvent.CancelFileAction -> {
+                fileActions.cancel(event.id)
+            }
+
+            is CanvasWorkspaceUiEvent.RetryFileAction -> {
+                if (!fileActionQueued) fileActions.retry(event.id)
+            }
+
+            is CanvasWorkspaceUiEvent.DismissFileAction -> {
+                fileActions.dismiss(event.id)
+            }
+
+            else -> {
+                editor.onUiEvent(event)
+                fileActions.contextChanged()
+            }
+        }
+    }
 
     /** Switching views never replaces the native host's live document. */
     fun openLive() {
-        fileJob?.cancel()
+        invalidateFileActions()
         privateMode = false
         privateHost = null
         trimReplayMemory()
@@ -209,6 +239,7 @@ internal class HuddleCanvasRuntime(
             }
         }
         closed = true
+        fileActions.close()
         effects.close()
         previews.close()
         presence.close()
@@ -225,6 +256,10 @@ internal class HuddleCanvasRuntime(
 
     private fun effect(effect: CanvasWorkspaceEffect) {
         if (closed) return
+        if (effect.isFileAction()) {
+            if (fileActionQueued || fileActions.isBusy) return
+            fileActionQueued = true
+        }
         when (effect) {
             is CanvasWorkspaceEffect.InkPreview -> {
                 previews.trySend(effect)
@@ -237,9 +272,14 @@ internal class HuddleCanvasRuntime(
             else -> {
                 if (effects
                         .trySend(
-                            QueuedEffect.Work(effect, editor.uiState.value.document.id),
+                            QueuedEffect.Work(
+                                effect,
+                                editor.uiState.value.document.id,
+                                if (effect.isFileAction()) fileContext() else null,
+                            ),
                         ).isFailure
                 ) {
+                    if (effect.isFileAction()) fileActionQueued = false
                     report(IllegalStateException("The canvas is catching up. Wait before making another change."))
                 }
             }
@@ -252,20 +292,12 @@ internal class HuddleCanvasRuntime(
                 commit(effect.command)
             }
 
-            is CanvasWorkspaceEffect.ImportPhoto -> {
-                importAsset(effect.center, photo = true)
-            }
-
-            is CanvasWorkspaceEffect.ImportFile -> {
-                importAsset(effect.center, photo = false)
-            }
-
-            is CanvasWorkspaceEffect.DownloadAsset -> {
-                download(effect.assetId)
-            }
-
-            is CanvasWorkspaceEffect.Export -> {
-                export(effect)
+            is CanvasWorkspaceEffect.ImportPhoto,
+            is CanvasWorkspaceEffect.ImportFile,
+            is CanvasWorkspaceEffect.DownloadAsset,
+            is CanvasWorkspaceEffect.Export,
+            -> {
+                error("File actions must use their owned worker.")
             }
 
             is CanvasWorkspaceEffect.SavePrivateDraft -> {
@@ -283,12 +315,13 @@ internal class HuddleCanvasRuntime(
             }
 
             CanvasWorkspaceEffect.OpenHistory -> {
+                invalidateFileActions()
                 flush(drainEffects = false).getOrThrow()
                 onHistory()
             }
 
             CanvasWorkspaceEffect.Leave -> {
-                fileJob?.cancel()
+                invalidateFileActions()
                 flush(drainEffects = false).getOrThrow()
                 onLeave()
             }
@@ -318,7 +351,7 @@ internal class HuddleCanvasRuntime(
         document: CanvasDocument,
         saved: CanvasSavedWork?,
     ) {
-        fileJob?.cancel()
+        invalidateFileActions()
         val authority =
             CanvasHost(actorId(), document, validateDocument = {
                 CanvasDocumentCodec.encode(it)
@@ -353,114 +386,12 @@ internal class HuddleCanvasRuntime(
                 canUndo = host.canUndo(actorId()),
                 canRedo = host.canRedo(actorId()),
                 readOnly = selectedWork?.kind == CanvasSavedWorkKind.HUDDLE,
+                isConnected = true,
                 isHost = true,
                 leases = host.leases(now()).associate { it.elementId to it.actorId },
                 replay = checkpoints.replay(host.document.id),
             ),
         )
-    }
-
-    private suspend fun importAsset(
-        center: CanvasPoint,
-        photo: Boolean,
-    ) {
-        require(editor.uiState.value.canEdit) { "Make an editable copy before importing files." }
-        require(editor.uiState.value.activeGameId == null) { "Use the drawing tools inside a game." }
-        val targetId = editor.uiState.value.document.id
-        val file = FileKit.openFilePicker(type = if (photo) FileKitType.Image else FileKitType.File()) ?: return
-        val asset = if (photo) requireAssets().importPhoto(file).getOrThrow() else requireAssets().importFile(file).getOrThrow()
-        require(editor.uiState.value.document.id == targetId && editor.uiState.value.canEdit) {
-            "The canvas changed while picking the file. Add it again to the current canvas."
-        }
-        if (privateMode) {
-            if (photo) {
-                privateAssets =
-                    boundedCanvasPhotoCache(listOf(asset.id) + privateAssets.keys, privateAssets + (asset.id to asset.bytes.toByteArray()))
-            }
-        } else {
-            requireNotNull(nearby).registerCanvasAsset(asset).getOrThrow()
-        }
-        val photoScale = if (photo) 360.0 / maxOf(asset.width, asset.height) else 1.0
-        val width = if (photo) asset.width * photoScale else 300.0
-        val height = if (photo) asset.height * photoScale else 130.0
-        val content =
-            if (photo) {
-                CanvasContent.Photo(
-                    asset.id,
-                )
-            } else {
-                CanvasContent.FileCard(asset.id, asset.name, asset.mimeType, asset.bytes.size.toLong())
-            }
-        commit(
-            CanvasCommand.Add(
-                CanvasElement(
-                    uuid4().toString(),
-                    actorId(),
-                    CanvasBounds(center.x - width / 2, center.y - height / 2, width, height),
-                    content,
-                    zIndex =
-                        editor.uiState.value.elements
-                            .maxOfOrNull { it.zIndex }
-                            ?.plus(1) ?: 0,
-                ),
-            ),
-        )
-    }
-
-    private suspend fun export(effect: CanvasWorkspaceEffect.Export) {
-        val state = editor.uiState.value
-        val visible = effect.document ?: state.document
-        val elements = effect.document?.elements ?: state.elements
-        val selected =
-            when (effect.scope) {
-                CanvasExportScope.SELECTION -> {
-                    elements.filter { it.id in effect.selection }
-                }
-
-                CanvasExportScope.ALL -> {
-                    elements
-                }
-
-                CanvasExportScope.VIEWPORT -> {
-                    elements.filter { element ->
-                        val area = extent(listOf(element))
-                        area.x <= effect.viewport.x + effect.viewport.width && area.x + area.width >= effect.viewport.x &&
-                            area.y <= effect.viewport.y + effect.viewport.height && area.y + area.height >= effect.viewport.y
-                    }
-                }
-            }
-        require(selected.isNotEmpty()) { "Add something to the canvas before exporting." }
-        val document = visible.copy(elements = selected)
-        val bounds = if (effect.scope == CanvasExportScope.VIEWPORT) effect.viewport else extent(selected)
-        val renderer = requireNotNull(effect.renderer) { "Wait for the canvas to finish loading before exporting." }
-        val photoAssets =
-            resolveCanvasExportAssets(
-                document,
-                load = { requireAssets().get(it).getOrThrow() },
-                request = { id ->
-                    require(!privateMode) { "An exported photo is not available on this device." }
-                    requireNotNull(nearby).requestCanvasAsset(id).getOrThrow()
-                },
-            )
-        requireAssets()
-            .exportPng("Huddle.png") {
-                renderer(document, photoAssets, bounds, 4096)
-            }.getOrThrow()
-    }
-
-    private suspend fun download(id: String) {
-        val repository = requireAssets()
-        if (repository.get(id).getOrThrow() == null) {
-            require(!privateMode) { "This file is not available on this device." }
-            requireNotNull(nearby).requestCanvasAsset(id).getOrThrow()
-            val arrived =
-                withTimeoutOrNull(30_000) {
-                    while (repository.get(id).getOrThrow() == null) delay(100)
-                    true
-                } ?: false
-            check(arrived) { "This file has not finished arriving. Keep the host nearby and try Download again." }
-        }
-        repository.download(id).getOrThrow()
     }
 
     private suspend fun game(action: CanvasGameAction) {
@@ -613,30 +544,25 @@ internal class HuddleCanvasRuntime(
 
     private fun requireStorage(): CanvasStorageRepository = requireNotNull(storage) { "Canvas storage is unavailable." }
 
-    private fun requireAssets(): CanvasAssetRepository = requireNotNull(assets) { "Canvas file storage is unavailable." }
-
     private fun now(): Long = Clock.System.now().toEpochMilliseconds()
 
-    private fun extent(elements: List<CanvasElement>): CanvasBounds {
-        val corners =
-            elements.flatMap { element ->
-                val bounds = element.bounds
-                val rotation = CanvasTransform(rotationDegrees = element.rotationDegrees, pivot = bounds.center)
-                listOf(
-                    CanvasPoint(bounds.x, bounds.y),
-                    CanvasPoint(bounds.x + bounds.width, bounds.y),
-                    CanvasPoint(
-                        bounds.x + bounds.width,
-                        bounds.y + bounds.height,
-                    ),
-                    CanvasPoint(bounds.x, bounds.y + bounds.height),
-                ).map(rotation::apply)
-            }
-        val left = corners.minOf { it.x } - 24
-        val top = corners.minOf { it.y } - 24
-        val right = corners.maxOf { it.x } + 24
-        val bottom = corners.maxOf { it.y } + 24
-        return CanvasBounds(left, top, right - left, bottom - top)
+    private fun fileContext(): CanvasFileContext {
+        val state = editor.uiState.value
+        return CanvasFileContext(
+            documentId = state.document.id,
+            generation = state.document.generation,
+            actorId = actorId(),
+            viewEpoch = fileViewEpoch,
+            privateMode = privateMode,
+            gameId = state.activeGameId,
+            replayIndex = state.replayIndex,
+            connectionStatus = if (privateMode) null else session.state.value.status,
+        )
+    }
+
+    private fun invalidateFileActions() {
+        fileViewEpoch++
+        fileActions.contextChanged()
     }
 
     private data class PhotoViewKey(
@@ -653,6 +579,7 @@ internal class HuddleCanvasRuntime(
         data class Work(
             val effect: CanvasWorkspaceEffect,
             val documentId: String,
+            val fileContext: CanvasFileContext?,
         ) : QueuedEffect
 
         data class Barrier(

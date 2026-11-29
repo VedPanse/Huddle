@@ -26,7 +26,7 @@ These checks require real hardware and are not established by compilation or fak
 5. Briefly disable Bluetooth on the client. Editing must pause after disconnection. Restore Bluetooth, foreground both apps and use Reconnect; the authoritative board must return without duplicate changes.
 6. Leave normally and reopen the locally saved huddle on each device. It opens read-only without rejoining. Restart both apps and confirm profile setup preserves identity and saved work.
 
-Do not claim physical interoperability, latency, range, background operation or group performance until measured. Bluetooth LE is the current data path; large boards/assets can be slow. The initial transport change did not implement iOS media. The later parity pass now supplies bounded photo/profile codecs and populated-file PNG/file export staging, with nine simulator tests. Physical photo-picker and Files-provider save/cancel/overwrite acceptance remains in `../CONTEST_TODO.md`.
+Do not claim physical interoperability, latency, range, background operation or group performance beyond the recorded evidence. Bluetooth LE is the current data path; large boards/assets can be slow. The initial transport change did not implement iOS media. The later parity pass supplies bounded photo/profile codecs and populated-file PNG/file export staging, with nine simulator tests. Subsequent physical picker/save/cancel/overwrite results are recorded below; the current remaining acceptance is in `../CONTEST_TODO.md`.
 
 ## Boundaries
 
@@ -45,6 +45,18 @@ Successful native enqueue does not prove delivery. A failed/canceled byte transf
 The signed app was installed and launched on an iPhone 17 Pro Max. The phone saw the Mac's profile, the Mac saw the phone's chosen profile, and an iPhone-hosted invitation was accepted on Mac. The user confirmed that an iPhone stroke appeared correctly on Mac. The first performance test was poor: a curve drawn over about three seconds replayed over about twelve seconds. This prompted preview byte/rate limits and delivery backpressure.
 
 After the corrected apps were installed/reopened, the user reported the Mac was nearly in sync, less than one second behind. That retest was requested with iPhone Wi-Fi and mobile data off and Bluetooth on; radio settings were not independently inspected. The Mac's live canvas showed the new phone strokes and presence. This is a qualitative hardware result, not an instrumented latency/frame-rate benchmark. Full bidirectional visual, reconnection, range and sustained-session checks remain open.
+
+## Physical media acceptance — November 28, 2026
+
+The updated signed app ran on the connected iPhone 17 Pro Max with iOS 27.2.1. The Mac ran macOS 27.2.1 (26B131). The user selected a local profile photo and sent an invitation; its identity and the admitted shared canvas were observed on Mac.
+
+Through DeviceHub, the physical iPhone's native Files picker was observed in portrait and landscape. Cancel produced the cancelled state, explicit retry reopened the picker, and a 151-byte test file was saved under **On My iPhone**. Reopening the picker showed the file and its size; overwrite required the native Replace prompt. A separate 31,863-byte PNG file card was explicitly saved locally. Mac save/cancel/retry/overwrite also passed, and the written test file matched its original bytes and SHA-256 exactly.
+
+The same photo already chosen for the public profile was imported through the iPhone's Photos picker, annotated on iPhone and observed with its ink on Mac. Whole-canvas PNG export opened the native Files picker and produced a visible 412 KB artifact under **On My iPhone**. After leaving, updating/restarting the iPhone and restarting Mac from a fresh-checkout package, both reopened the accepted six-object archive read-only with its durable photo and ink intact.
+
+The user initially reported a success card with no picker or resulting file. Subsequent tests, including the first save after another fresh launch, displayed the picker and saved successfully. Its original cause was not established. The saver now rejects callbacks that identify its own source/staging file or an invalid destination. Six selected native destination tests pass. A crash introduced by direct native vararg diagnostic formatting was identified from the iPhone crash report, replaced with the existing logger, and the corrected signed app passed the physical first-save/Replace test.
+
+These media runs did not independently verify radio/network settings or measure latency. Automated Mac drag synthesis produced dots rather than a continuous curve; a dedicated mouse-input regression checks the application's held-pointer path separately. Physical Android, three-device gameplay/recovery, range and instrumented performance acceptance remain open. Personal photos and device logs are not bundled in the repository.
 
 ## SDK references
 

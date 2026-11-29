@@ -270,4 +270,19 @@
     <string name="canvas_replay_exit">Return to current canvas</string>
     <string name="canvas_replay_position">%1$d / %2$d</string>
     <string name="canvas_game_gallery">Completed drawings</string>
+    <string name="canvas_file_action_import_photo">Add photo</string>
+    <string name="canvas_file_action_import_file">Add file</string>
+    <string name="canvas_file_action_download">Download file</string>
+    <string name="canvas_file_action_export">Export canvas</string>
+    <string name="canvas_file_action_choosing">Choose a file to continue.</string>
+    <string name="canvas_file_action_preparing">Preparing your file…</string>
+    <string name="canvas_file_action_waiting">Waiting for this file…</string>
+    <string name="canvas_file_action_saving">Saving your file…</string>
+    <string name="canvas_file_action_cancelling">Cancelling this action…</string>
+    <string name="canvas_file_action_cancelled">Action cancelled.</string>
+    <string name="canvas_file_action_added">Added to the canvas.</string>
+    <string name="canvas_file_action_download_ready">Download requested.</string>
+    <string name="canvas_file_action_export_ready">Export ready.</string>
+    <string name="canvas_file_action_failed">This file action could not finish.</string>
+    <string name="canvas_file_action_retry">Try again</string>
 </resources>

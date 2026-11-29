@@ -7,3 +7,50 @@ html, body {
     background: #000;
     color: #f2f1eb;
 }
+
+#huddle-offline-notice {
+    position: fixed;
+    z-index: 2147483647;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    max-width: min(560px, calc(100vw - 32px));
+    box-sizing: border-box;
+    padding: 8px 10px 8px 18px;
+    border: 1px solid #ffffff22;
+    border-radius: 24px;
+    color: #f2f1eb;
+    background: #1c1c1ee8;
+    backdrop-filter: blur(20px);
+    font: 14px/1.4 system-ui, sans-serif;
+    text-align: start;
+}
+
+#huddle-offline-notice button {
+    min-height: 44px;
+    flex-shrink: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 16px;
+    font: inherit;
+    color: #a9f4c5;
+    background: transparent;
+    cursor: pointer;
+}
+
+#huddle-offline-notice button:hover,
+#huddle-offline-notice button:focus-visible {
+    background: #ffffff14;
+}
+
+#huddle-offline-notice button:focus-visible {
+    outline: 2px solid #a9f4c5;
+}
+
+@media (max-width: 440px) {
+    #huddle-offline-notice { gap: 4px; font-size: 13px; }
+}

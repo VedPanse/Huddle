@@ -1,0 +1,47 @@
+# Huddle third-party notices
+
+Reviewed November 28, 2026. Huddle originated in the Kotlin Foundation contest starter kit. The original [MIT license and copyright notices](LICENSE) are preserved. This inventory records bundled assets, directly reviewed runtime components and the pinned Swift native dependency sources; it is not a claim that every possible destination-OS dependency has been audited.
+
+## Fonts and icons
+
+| Component | Bundled source | Notice |
+| --- | --- | --- |
+| Poppins 4.004, Regular/Medium/SemiBold/Bold | `MobileApp/designsystem/src/commonMain/composeResources/font/poppins_*.ttf` | Copyright 2020 The Poppins Project Authors; [SIL OFL 1.1 text](MobileApp/designsystem/src/commonMain/composeResources/files/licenses/Poppins-OFL.txt) |
+| Inter 4.001 | `MobileApp/shared/src/commonMain/composeResources/font/inter_*.ttf` | Copyright 2016 The Inter Project Authors; [preserved SIL OFL 1.1](MobileApp/shared/src/commonMain/composeResources/files/licenses/Inter-OFL.txt) |
+| IBM Plex Mono 2.3 | `MobileApp/shared/src/commonMain/composeResources/font/ibm_plex_mono_regular.ttf` | Copyright 2017 IBM Corp.; [preserved SIL OFL 1.1, including Reserved Font Name](MobileApp/shared/src/commonMain/composeResources/files/licenses/IBM-Plex-Mono-OFL.txt) |
+| Lucide vector resources | `MobileApp/shared/src/commonMain/composeResources/drawable/orbital_*.xml` | [ISC and applicable Feather-derived MIT notices](MobileApp/shared/src/commonMain/composeResources/files/licenses/Lucide-ISC.txt) |
+
+Font family/version/copyright/license fields were read from the bundled font name tables. The added Poppins notice matches their 2020 copyright and was copied unchanged from [Google Fonts' upstream OFL file](https://github.com/google/fonts/blob/main/ofl/poppins/OFL.txt). The font binaries and existing Inter/Plex/Lucide notices were not modified. Retained starter vector files remain in the original MIT-licensed project history; no new third-party authorship claim is inferred from unlabeled XML.
+
+## Directly reviewed runtime libraries
+
+- [Liquid 1.1.1](https://github.com/FletchMcKee/liquid/tree/1.1.1), copyright 2025 Colin McKee, supplies the frosted backdrop effect under [Apache 2.0](MobileApp/shared/src/commonMain/composeResources/files/licenses/Liquid-Apache-2.0.txt). Huddle uses its library, not its sample photographs. The upstream [README](https://github.com/FletchMcKee/liquid/blob/1.1.1/README.md) retains the author's acknowledgements.
+- [FileKit 0.15.0](https://github.com/vinceglb/FileKit/tree/0.15.0), copyright 2026 Vincent Guillebaud, supplies local file/dialog APIs under its [MIT license](MobileApp/shared/src/commonMain/composeResources/files/licenses/FileKit-MIT.txt).
+- [UUID 0.8.4](https://github.com/benasher44/uuid/tree/0.8.4) retains its upstream [MIT license](MobileApp/shared/src/commonMain/composeResources/files/licenses/Uuid-MIT.txt).
+- Kotlin, Compose/AndroidX, Room/SQLite drivers, Ktor, Koin, kotlinx libraries, Napier and Coil retain their publisher licenses and notices. Exact declared versions are in [the version catalog](MobileApp/gradle/libs.versions.toml) and dependency declarations. Test/build tools are distinct from shipped runtime components.
+- Android's Google Play services Nearby SDK is governed by Google's applicable SDK/API terms, separately from the open-source C++/Swift library below. Its [official overview](https://developers.google.com/nearby/connections/overview) documents SDK usage/diagnostics collection and the user's system control for that collection. Huddle does not add an application analytics backend.
+
+## Native Nearby dependencies
+
+The Mac helper and physical-iPhone adapter pin Google Nearby to `a2ba4a485152f4ea648e56ab09d4a1a27311487b`. The checked-out revision was verified. Swift package dependencies are pinned in [Package.resolved](MobileApp/nearby-macos/Package.resolved). License texts below were copied from those exact downloaded source trees, preserving their original contents.
+
+| Native component | Source/revision context | Preserved text |
+| --- | --- | --- |
+| Google Nearby | [Pinned source](https://github.com/google/nearby/tree/a2ba4a485152f4ea648e56ab09d4a1a27311487b), Apache 2.0 | [Apache 2.0](MobileApp/shared/src/commonMain/composeResources/files/licenses/native/Apache-2.0.txt) |
+| Abseil SwiftPM | `ecabd65f38702137240fd2599f710b0f5cd89cf1` | [Upstream license](MobileApp/shared/src/commonMain/composeResources/files/licenses/native/Abseil-LICENSE.txt) |
+| BoringSSL SwiftPM 0.7.2 | `734a8247442fde37df4364c21f6a0085b6a36728` | [Composite upstream notices](MobileApp/shared/src/commonMain/composeResources/files/licenses/native/BoringSSL-LICENSE.txt), including OpenSSL, Eric Young, Google and other included component notices |
+| Protobuf | Included under the pinned Nearby source tree | [BSD license](MobileApp/shared/src/commonMain/composeResources/files/licenses/native/Protobuf-LICENSE.txt) |
+| utf8_range | Included by Nearby's Protobuf/Swift package | [MIT notice](MobileApp/shared/src/commonMain/composeResources/files/licenses/native/Utf8Range-LICENSE.txt) |
+| Ukey2 | Included by Nearby's Swift package | [Apache 2.0](MobileApp/shared/src/commonMain/composeResources/files/licenses/native/Ukey2-LICENSE.txt) |
+| nlohmann/json | Included by Nearby's Swift package | [MIT notice](MobileApp/shared/src/commonMain/composeResources/files/licenses/native/NlohmannJson-MIT.txt) |
+| MurmurHash3/smhasher | `MurmurHash3.cpp`, included by Nearby's Swift package | [Original public-domain header](MobileApp/shared/src/commonMain/composeResources/files/licenses/native/Smhasher-PUBLIC-DOMAIN.txt) |
+
+This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit. This product includes cryptographic software written by Eric Young. The complete upstream terms and further acknowledgements remain in the BoringSSL composite notice above.
+
+These files are ordinary Compose file resources so application distributions can retain them independently of ignored build/dependency caches. The Native package's own source license/header notices remain in its pinned checkout. Reassess notices when changing native pins, build flags, dependencies or destination-OS packaging; this inventory does not license third-party files under Huddle's MIT license.
+
+## Artwork provenance and final review
+
+The launcher master and export pipeline are described in [the Orbital icon provenance record](MobileApp/branding/icons/README.md), which records image generation and its material reference. Toolbar geometry authored in Kotlin is project source. Freeform/Procreate are layout references; their screenshots and product artwork are not bundled as UI resources.
+
+The record does not independently establish the origin/rights of every earlier Orbital texture or user-supplied reference. Confirm that provenance with the entrant before making a blanket original-artwork or redistribution-rights claim. No license, attribution or original asset has been removed to conceal that remaining review.

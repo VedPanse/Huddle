@@ -120,6 +120,18 @@ sealed interface CanvasWorkspaceUiEvent {
         val name: String,
     ) : CanvasWorkspaceUiEvent
 
+    data class CancelFileAction(
+        val id: Long,
+    ) : CanvasWorkspaceUiEvent
+
+    data class RetryFileAction(
+        val id: Long,
+    ) : CanvasWorkspaceUiEvent
+
+    data class DismissFileAction(
+        val id: Long,
+    ) : CanvasWorkspaceUiEvent
+
     data object RequestClear : CanvasWorkspaceUiEvent
 
     data object ConfirmClear : CanvasWorkspaceUiEvent
