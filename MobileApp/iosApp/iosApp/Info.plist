@@ -31,5 +31,7 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Huddle uses the camera when you choose to take a photo.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Huddle uses Bluetooth to find nearby people and share your canvas directly, without internet or a shared Wi-Fi network.</string>
 </dict>
 </plist>

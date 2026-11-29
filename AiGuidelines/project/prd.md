@@ -1,4 +1,6 @@
 > **Current milestone update:** The rich collaborative canvas is implemented on Android/macOS, including typed objects, local drafts/archives, photo/file handling, PNG export, widgets, templates, saved-change replay and Draw & Guess. See `MobileApp/CANVAS.md` for current behavior/limits and `PROGRESS_FEATURES.md` for validation. Earlier “current milestone” passages below are historical scope notes; future ideas are not promises of implemented capability. Cloud/auth/ads/billing starter features are removed.
+>
+> **iPhone extension (November 28, 2026):** A physical iPhone BLE adapter now shares the same profile/admission/canvas protocol as macOS, without internet or a shared Wi-Fi network. Both devices discovered each other, accepted an iPhone-hosted huddle, and delivered iPhone drawing to Mac. The initial three-second gesture replayed over twelve seconds; after preview limits and delivery backpressure, the user reported Mac under one second behind in the requested offline-phone retest. This is a qualitative result, not an instrumented guarantee; bidirectional visual confirmation, recovery and range checks remain open. The iOS simulator and iOS media import/export remain unsupported. See `MobileApp/IOS_NEARBY.md` for setup and test boundaries. Button labels use plain text without decorative square brackets.
 
 # Huddle — Product Vision and Requirements
 

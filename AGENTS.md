@@ -1,6 +1,6 @@
 # Huddle
 
-Huddle is an accountless, offline creative space built with Kotlin and Compose Multiplatform. Its main experience is Android and macOS nearby discovery, explicit activity admission, living Orbital identities and a shared expansive canvas. Preserve the existing no-internet/no-common-Wi-Fi requirement. Unsupported native adapters must report that honestly; do not substitute LAN discovery.
+Huddle is an accountless, offline creative space built with Kotlin and Compose Multiplatform. Its main experience is Android, macOS and physical iPhone nearby discovery, explicit activity admission, living Orbital identities and a shared expansive canvas. Preserve the existing no-internet/no-common-Wi-Fi requirement. Unsupported native adapters, including the iOS simulator, must report that honestly; do not substitute LAN discovery. Physical iPhone/Mac observations and remaining acceptance checks are recorded in `MobileApp/IOS_NEARBY.md`.
 
 Read `README.md`, `MobileApp/CANVAS.md`, `AiGuidelines/project/prd.md` and `PROGRESS_FEATURES.md` before changing product behavior. Earlier PRD sections record future ideas; current implemented behavior and limits are documented in CANVAS.md. The project originated in the KMP contest starter kit; preserve LICENSE and third-party font/artwork attributions.
 
@@ -9,6 +9,7 @@ Read `README.md`, `MobileApp/CANVAS.md`, `AiGuidelines/project/prd.md` and `PROG
 - `MobileApp/shared`: shared models, reducers, repositories, local Room storage, protocol DTOs, editor controller, UI and tests.
 - `MobileApp/androidApp`, `desktopApp`, `webApp`, `iosApp`: platform entry points/wrappers.
 - `MobileApp/nearby-macos`: pinned Google Nearby Swift BLE process. This Google dependency is essential transport, not a retired cloud service.
+- `MobileApp/iosApp/iosApp/IosNearbyDriver.swift`: in-process BLE-only iPhone SDK adapter at the same revision as macOS; shared Kotlin owns profile/admission/canvas rules. Preserve lazy Bluetooth consent and construction without radio startup.
 - `MobileApp/designsystem`: the retained theme and two shared icons.
 - `skills/` and `.agents/skills/`: project workflows. Use the relevant workflow, resolving obsolete starter examples against current Huddle code.
 
@@ -27,6 +28,8 @@ Use Kotlin idioms, immutable `val` data, small cohesive functions, semantic name
 Public profile exchange does not admit a peer. Pending/declined invitations never grant document access. The host derives actor identity from an admitted endpoint, validates generations/versions/resource budgets and publishes canonical changes. Preserve consent, credential and reconnect boundaries.
 
 Keep independent cameras, conditional per-person undo, five-second reservations, bounded previews and paged snapshots. Preserve canonical object order. Transient cursor/ink state is excluded from saved documents. File cards fetch bytes only on explicit download; automatic loading is photo-only. Photo display caches and pending transfers are bounded; export resolves durable assets rather than relying on the display cache.
+
+Live ink previews retain at most 16 sampled points/2 KiB and five updates per second, including host relay. Clear bypasses throttling; canonical geometry keeps full precision. iPhone native send completion waits for delivery, not merely SDK enqueue, so conflated transient channels apply real backpressure. Preserve this distinction when changing transport code.
 
 Game projections are recipient-specific. Only the current artist receives the current clue; completed rounds may reveal their word. Turn-tagged snapshots/deltas cannot overwrite a later round. Private clues never enter saved-change replay.
 

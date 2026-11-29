@@ -2,7 +2,7 @@ package com.kotlinfoundation.koko.data.source.nearby
 
 import kotlinx.coroutines.flow.Flow
 
-/** Native discovery/data boundary, implemented independently by Android and macOS. */
+/** Native discovery/data boundary, implemented independently by Android, macOS and iOS. */
 interface NearbyTransport {
     val isSupported: Boolean
     val events: Flow<NearbyTransportEvent>

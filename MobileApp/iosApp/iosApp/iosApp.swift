@@ -7,6 +7,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
+        IosNearbyPlatform.shared.configure(factory: IosNearbyDriverFactoryImpl())
         AppInitializer.shared.initialize(onKoinStart: { _ in })
         return true
     }

@@ -3,10 +3,12 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 60;
+	objectVersion = 56;
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B1D4D1E10000000000000001 /* IosNearbyDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1D4D1E10000000000000002 /* IosNearbyDriver.swift */; };
+		B1D4D1E10000000000000003 /* NearbyConnections in Frameworks */ = {isa = PBXBuildFile; productRef = B1D4D1E10000000000000004 /* NearbyConnections */; };
 		A631C8A62C8DE8B50075EE70 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A631C8A52C8DE8B50075EE70 /* ContentView.swift */; };
 		A93A953B29CC810C00F8E227 /* iosApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A93A953A29CC810C00F8E227 /* iosApp.swift */; };
 		A93A953F29CC810D00F8E227 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A93A953E29CC810D00F8E227 /* Assets.xcassets */; };
@@ -14,6 +16,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		B1D4D1E10000000000000002 /* IosNearbyDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosNearbyDriver.swift; sourceTree = "<group>"; };
 		A631C8A52C8DE8B50075EE70 /* ContentView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A631C8B72C8DEAA50075EE70 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A6C616B02D7C8E90008FE51C /* DebugConfig.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = DebugConfig.xcconfig; sourceTree = "<group>"; };
@@ -30,6 +33,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1D4D1E10000000000000003 /* NearbyConnections in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -66,6 +70,7 @@
 		A93A953929CC810C00F8E227 /* iosApp */ = {
 			isa = PBXGroup;
 			children = (
+				B1D4D1E10000000000000002 /* IosNearbyDriver.swift */,
 				A631C8B72C8DEAA50075EE70 /* Info.plist */,
 				A631C8A52C8DE8B50075EE70 /* ContentView.swift */,
 				A93A953A29CC810C00F8E227 /* iosApp.swift */,
@@ -101,6 +106,7 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
+				B1D4D1E10000000000000004 /* NearbyConnections */,
 			);
 			productName = iosApp;
 			productReference = A93A953729CC810C00F8E227 /* Koko.app */;
@@ -130,6 +136,7 @@
 			);
 			mainGroup = A93A952E29CC810C00F8E227;
 			packageReferences = (
+				B1D4D1E10000000000000005 /* XCRemoteSwiftPackageReference "nearby" */,
 			);
 			productRefGroup = A93A953829CC810C00F8E227 /* Products */;
 			projectDirPath = "";
@@ -177,6 +184,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1D4D1E10000000000000001 /* IosNearbyDriver.swift in Sources */,
 				A93A953B29CC810C00F8E227 /* iosApp.swift in Sources */,
 				A631C8A62C8DE8B50075EE70 /* ContentView.swift in Sources */,
 			);
@@ -309,11 +317,12 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
+				DEVELOPMENT_TEAM = 3SHAP8328D;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Koko;
+				INFOPLIST_KEY_CFBundleDisplayName = Huddle;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -342,11 +351,12 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
+				DEVELOPMENT_TEAM = 3SHAP8328D;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Koko;
+				INFOPLIST_KEY_CFBundleDisplayName = Huddle;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -390,13 +400,23 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCLocalSwiftPackageReference section */
-/* End XCLocalSwiftPackageReference section */
-
 /* Begin XCRemoteSwiftPackageReference section */
+		B1D4D1E10000000000000005 /* XCRemoteSwiftPackageReference "nearby" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/nearby.git";
+			requirement = {
+				kind = revision;
+				revision = a2ba4a485152f4ea648e56ab09d4a1a27311487b;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		B1D4D1E10000000000000004 /* NearbyConnections */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B1D4D1E10000000000000005 /* XCRemoteSwiftPackageReference "nearby" */;
+			productName = NearbyConnections;
+		};
 /* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A93A952F29CC810C00F8E227 /* Project object */;

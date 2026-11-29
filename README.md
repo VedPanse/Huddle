@@ -30,10 +30,10 @@ During prototype testing, every fresh launch opens Huddle profile setup with sav
 | Android | Implemented | Google Nearby Connections | Implemented |
 | macOS desktop | Implemented | Pinned Google Nearby Swift BLE helper | Implemented |
 | Other JVM desktops | Shared implementation | Unsupported | JVM implementation |
-| iOS | Source target retained | Unsupported | Not implemented |
+| iOS | Shared UI and local canvas | Pinned Google Nearby Swift BLE adapter; physical test pending | Not implemented |
 | JS / Wasm | Source targets retained | Unsupported | Not implemented |
 
-Physical Android-to-Mac discovery and drawing still need a hardware acceptance test. Automated transports exercise admission, framing and document synchronization, but do not establish real radio range, latency or interoperability. An ordinary Android emulator cannot verify physical Bluetooth discovery.
+Physical iPhone-to-Mac discovery, explicit admission and iPhone drawing delivery have been exercised. After fixing a preview backlog, the user reported the Mac was less than one second behind in the requested offline-phone retest. This is a qualitative observation, not a measured latency guarantee. Full recovery/range acceptance checks and the Android-to-Mac hardware test remain open. Emulators and the iOS simulator cannot verify physical Bluetooth discovery; iOS simulator sharing reports unsupported.
 
 ## Run
 
@@ -55,9 +55,11 @@ open desktopApp/build/compose/binaries/main/app/Huddle.app
 
 A radio-free, nonpersistent five-person visual fixture is available through the desktop `HUDDLE_NEARBY_DEMO=1` environment flag. Simulated invitations do not admit fake people to a real session.
 
+For iPhone, open `MobileApp/iosApp/iosApp.xcodeproj` in Xcode, select the `iosApp` scheme and a physical iPhone, and run with your development team. Confirm your profile and allow Bluetooth. Both apps must remain in the foreground; no shared Wi-Fi, hotspot or internet is required. See [iPhone setup and the offline acceptance test](MobileApp/IOS_NEARBY.md).
+
 ## Architecture
 
-`MobileApp/shared` contains pure canvas/game models and reducers, repositories, local Room storage, versioned transport DTOs, editor state and Compose UI. Android and desktop supply native adapters and media implementations. Screens expose state/event overloads for previews and headless tests; transport and persistence stay outside composables.
+`MobileApp/shared` contains pure canvas/game models and reducers, repositories, local Room storage, versioned transport DTOs, editor state and Compose UI. Android, macOS and iOS supply native nearby adapters; media import/export remains Android and desktop only. Screens expose state/event overloads for previews and headless tests; transport and persistence stay outside composables.
 
 The host derives actor identity from admitted endpoints, validates object versions, deduplicates operations and publishes canonical changes. Five-second edit reservations and conditional per-person undo protect concurrent edits. Cursors and live previews are transient. Large snapshots and media use bounded paged transfers so drawing and control messages can run between pages.
 

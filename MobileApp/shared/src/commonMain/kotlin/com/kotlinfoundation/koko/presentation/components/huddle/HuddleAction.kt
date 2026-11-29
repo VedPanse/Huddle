@@ -47,7 +47,7 @@ fun HuddleAction(
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         ) {
             Text(
-                text = if (text.startsWith("[")) text else "[ $text ]",
+                text = text,
                 fontFamily = HuddleStyle.fontFamily,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

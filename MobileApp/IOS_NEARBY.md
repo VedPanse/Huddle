@@ -1,0 +1,54 @@
+# iPhone nearby sharing
+
+Huddle's physical iPhone adapter uses Google Nearby Connections over Bluetooth LE, matching the packaged Mac helper's `.cluster` strategy, `HDL3` framing and service identifier. Advertising, discovery and outgoing connection requests explicitly select only `.ble`. There is no LAN, Wi-Fi Direct, WebRTC or internet fallback. This is a public Nearby SDK implementation, not Apple's proprietary AirDrop protocol.
+
+Both Apple targets pin Nearby to `a2ba4a485152f4ea648e56ab09d4a1a27311487b`. Xcode resolves the `NearbyConnections` product and its transitive cryptography dependencies; those packages do not add Firebase application initialization or cloud calls.
+
+## Run on iPhone
+
+1. Open `iosApp/iosApp.xcodeproj` in Xcode and select the `iosApp` scheme.
+2. Connect a physical iPhone, unlock it with its passcode, trust the Mac and enable Developer Mode when requested by iOS. Select that phone as the run destination and your development team under Signing & Capabilities. Keep the existing `com.kotlinfoundation.koko` bundle identifier so saved data is retained.
+3. Run. The normal build phase builds the shared Kotlin framework and bundles local resources. Every fresh app launch intentionally opens profile setup with saved values prefilled. Confirm a name and Orbital color, then allow Huddle's Bluetooth request.
+4. Open the packaged Mac Huddle app and confirm its profile too. Allow Bluetooth in macOS System Settings if requested. Keep Bluetooth enabled and both apps visible in the foreground.
+
+The purpose string is `NSBluetoothAlwaysUsageDescription`. BLE-only foreground operation requests no location, local-network or Wi-Fi entitlement. Denial provides the existing Settings recovery action. Bluetooth off, unavailable or restarting is reported as an error rather than a silent successful discovery. No radios start during application initialization or profile setup.
+
+The iOS simulator deliberately reports nearby sharing as unsupported. It can render the shared UI but cannot test this physical Bluetooth path. A locked phone can also prevent Xcode from mounting its developer image; unlock with the passcode and retry the device operation.
+
+## Offline acceptance test
+
+These checks require real hardware and are not established by compilation or fake-driver tests.
+
+1. Disable Wi-Fi in **iPhone Settings**, disable Mac Wi-Fi, and disconnect any Ethernet/tethered internet. Keep Bluetooth enabled. Control Center's Wi-Fi button alone is not the test setup. Do this after the build and installation; dependency downloads require internet during development.
+2. Confirm both profiles with distinct names/colors. They should appear in each other's nearby rail. Record discovery time and the exact hardware/OS versions.
+3. On Mac, select the iPhone and Create huddle. Decline on iPhone first: it must not receive the canvas or an accepted archive. Invite again and accept explicitly.
+4. Draw several strokes in both directions, change colors, add text/shapes and move objects. Verify the accepted canvas converges while each device keeps its own pan/zoom. Repeat with iPhone hosting.
+5. Briefly disable Bluetooth on the client. Editing must pause after disconnection. Restore Bluetooth, foreground both apps and use Reconnect; the authoritative board must return without duplicate changes.
+6. Leave normally and reopen the locally saved huddle on each device. It opens read-only without rejoining. Restart both apps and confirm profile setup preserves identity and saved work.
+
+Do not claim physical interoperability, latency, range, background operation or group performance until measured. Bluetooth LE is the current data path; large boards/assets can be slow. iOS media import/export is not implemented by this transport change.
+
+## Boundaries
+
+Swift owns SDK and Core Bluetooth lifecycle; shared Kotlin owns public profile exchange, invitation consent, admitted actor identity, canvas ordering/snapshots, game privacy and persistence. Approving a native profile connection never admits someone to an activity.
+
+The Kotlin callback adapter serializes commands, enforces a deadline, clones mutable byte buffers and bounds pending events to 64. Overflow or malformed callbacks closes the native session and reports failure/disconnections. A transport failure is an ordinary operation error, preserving the event collector so it can finish disconnect recovery; genuine coroutine cancellation remains cancellation. iPhone send completion waits for actual payload delivery, so the common conflated preview/presence channels can replace stale updates while the radio is busy.
+
+The iPhone driver limits endpoints to 128, native messages to 24 KiB, announcements to 120 bytes and outgoing native transfers to 64 plus one waiting send. It observes Bluetooth state independently because the pinned SDK's advertisement completion alone does not prove the radio is powered on. Discovery stops with foreground visibility; active channels are handled separately. No Bluetooth background modes are enabled.
+
+Live previews contain at most 16 sampled points and 2 KiB and are sent at most five times per second. Their normalized coordinates are rounded to 0.001; completed canonical strokes retain all original points and precision. Clear messages bypass preview throttling. Hosts bound relayed previews and derive their author from the admitted endpoint. Presence is limited to two updates per second, with unchanged updates suppressed for five seconds; unchanged lease maps are not repeatedly broadcast.
+
+Successful native enqueue does not prove delivery. A failed/canceled byte transfer disconnects its active endpoint, pausing edits and allowing the existing reconnect/snapshot path to restore canonical state. Delayed callbacks are checked against their original manager/generation. Closing the driver releases approval callbacks, delegates, pending commands and native resources.
+
+## Physical observations
+
+The signed app was installed and launched on an iPhone 17 Pro Max. The phone saw the Mac's profile, the Mac saw the phone's chosen profile, and an iPhone-hosted invitation was accepted on Mac. The user confirmed that an iPhone stroke appeared correctly on Mac. The first performance test was poor: a curve drawn over about three seconds replayed over about twelve seconds. This prompted preview byte/rate limits and delivery backpressure.
+
+After the corrected apps were installed/reopened, the user reported the Mac was nearly in sync, less than one second behind. That retest was requested with iPhone Wi-Fi and mobile data off and Bluetooth on; radio settings were not independently inspected. The Mac's live canvas showed the new phone strokes and presence. This is a qualitative hardware result, not an instrumented latency/frame-rate benchmark. Full bidirectional visual, reconnection, range and sustained-session checks remain open.
+
+## SDK references
+
+- [Pinned Swift APIs](https://github.com/google/nearby/tree/a2ba4a485152f4ea648e56ab09d4a1a27311487b/connections/swift/NearbyConnections/Sources)
+- [Pinned Apple BLE implementation](https://github.com/google/nearby/blob/a2ba4a485152f4ea648e56ab09d4a1a27311487b/internal/platform/implementation/apple/ble_medium.mm)
+- [Google Swift setup](https://developers.google.com/nearby/connections/swift/get-started)
+- [Apple Bluetooth purpose string](https://developer.apple.com/documentation/BundleResources/Information-Property-List/NSBluetoothAlwaysUsageDescription)

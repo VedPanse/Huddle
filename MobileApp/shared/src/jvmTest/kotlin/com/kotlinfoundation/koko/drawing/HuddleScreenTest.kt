@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -72,8 +73,8 @@ class HuddleScreenTest {
     @Test
     fun `a room address is required to join and hosting is desktop only`() = runComposeUiTest {
         setContent { AppTheme { HuddleScreen(HuddleUiState(stage = HuddleStage.JOIN, canHost = false), {}) } }
-        onNodeWithText("[ Join room ]").assertIsNotEnabled()
-        onNodeWithText("[ Create room ]").assertDoesNotExist()
+        onNodeWithText("Join room").assertIsNotEnabled()
+        onNodeWithText("Create room").assertDoesNotExist()
     }
 
     @Test
@@ -87,10 +88,10 @@ class HuddleScreenTest {
                 )
             }
         }
-        onNodeWithText("[ Join with an invite ]").assertIsEnabled().performScrollTo().performClick()
-        onNodeWithText("[ Create room ]").assertIsEnabled().performScrollTo().performClick()
+        onNodeWithText("Join with an invite").assertIsEnabled().performScrollTo().performClick()
+        onNodeWithText("Create room").assertIsEnabled().performScrollTo().performClick()
         assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.OpenJoin), events)
-        onNode(hasText("[ Create room ]") and hasAnyAncestor(isDialog())).performClick()
+        onNode(hasText("Create room") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         assertEquals(listOf(HuddleUiEvent.OpenJoin, HuddleUiEvent.Host), events)
     }
 
@@ -174,7 +175,7 @@ class HuddleScreenTest {
         onNodeWithTag("huddle_canvas").assertDoesNotExist()
         onNodeWithText("Connected locally").assertDoesNotExist()
         onNodeWithText("LOCAL / READY").assertDoesNotExist()
-        onNodeWithText("[ Open the canvas ]").performScrollTo().performClick()
+        onNodeWithText("Open the canvas").performScrollTo().performClick()
         assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.OpenCanvas), events)
     }
 
@@ -187,7 +188,7 @@ class HuddleScreenTest {
             }
         }
         onNodeWithContentDescription("Brush width").performSemanticsAction(SemanticsActions.SetProgress) { it(0.012f) }
-        onNodeWithText("[ Back to canvas ]").performClick()
+        onNodeWithText("Back to canvas").performClick()
         assertTrue(events.contains(HuddleUiEvent.BrushWidthChanged(0.012f)))
         assertEquals(HuddleUiEvent.OpenCanvas, events.last())
     }
@@ -211,7 +212,7 @@ class HuddleScreenTest {
         onNodeWithText("NEARBY").assertExists()
         onNodeWithContentDescription("Huddle with Alex").assertIsEnabled().performClick()
         onNodeWithContentDescription("Huddle with Mia").assertDoesNotExist()
-        onNodeWithText("[ Join with an invite ]").assertDoesNotExist()
+        onNodeWithText("Join with an invite").assertDoesNotExist()
         onNodeWithText("Connected locally").assertDoesNotExist()
         assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.PeerSelected("native-alex")), events)
     }
@@ -245,7 +246,7 @@ class HuddleScreenTest {
 
         onNodeWithText("Alex wants to huddle.").assertExists()
         assertTrue(events.isEmpty())
-        onNodeWithText("[ Start together ]").performClick()
+        onNodeWithText("Start together").performClick()
         assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.PeerInvitationAccepted("invite-alex")), events)
     }
 
@@ -260,7 +261,7 @@ class HuddleScreenTest {
 
         onNodeWithText("Your profile").assertExists()
         onNodeWithContentDescription("Room address").assertDoesNotExist()
-        onNodeWithText("[ Save profile ]").assertIsEnabled().performClick()
+        onNodeWithText("Save profile").assertIsEnabled().performClick()
         assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.SaveProfile), events)
     }
 

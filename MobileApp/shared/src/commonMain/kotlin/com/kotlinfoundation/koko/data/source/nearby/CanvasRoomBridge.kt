@@ -82,8 +82,9 @@ class CanvasRoomBridge(
     private var queuedBulkBytes = 0L
     private var sessionEpoch = 0L
     private val assetOwners = mutableMapOf<String, String>()
-    private var lastPreview = 0L
-    private var lastPresence = 0L
+    private var lastPreview: Long? = null
+    private var lastPresence: Long? = null
+    private var lastSentPresence: CanvasPresenceRequest? = null
     private var ticker: Job? = null
 
     init {
@@ -190,12 +191,12 @@ class CanvasRoomBridge(
     }
 
     suspend fun preview(element: CanvasElement?, gameId: String? = null) = mutex.withLock {
-        if (activityId.isEmpty() || (element != null && nowMillis() - lastPreview < 32)) return@withLock
+        if (activityId.isEmpty()) return@withLock
         validatePreviewActor(selfId, gameId, clearing = element == null)
-        lastPreview = nowMillis()
+        if (element != null && lastPreview?.let { nowMillis() - it < PREVIEW_INTERVAL_MILLIS } == true) return@withLock
+        lastPreview = if (element == null) null else nowMillis()
         require(element == null || element.content is CanvasContent.Ink) { "Only ink has a transient preview." }
-        val encoded = element?.let { CanvasDocumentCodec.encode(CanvasDocument(id = gameId ?: activityId, elements = listOf(it))) }
-        require(encoded == null || encoded.encodeToByteArray().size <= 128 * 1024) { "The ink preview is too large." }
+        val encoded = element?.let { CanvasInkPreviewCodec.encode(it, gameId ?: activityId) ?: return@withLock }
         if (host != null) {
             broadcast(CanvasPreviewResponse(activityId, selfId, encoded, gameId))
         } else {
@@ -209,9 +210,11 @@ class CanvasRoomBridge(
             localViewport = viewport
             ensurePhotoAssets()
         }
-        if (nowMillis() - lastPresence < 150) return@withLock
-        lastPresence = nowMillis()
         val packet = CanvasPresenceRequest(activityId, cursor?.x, cursor?.y, viewport.x, viewport.y, viewport.width, viewport.height)
+        val elapsed = lastPresence?.let { nowMillis() - it }
+        if (elapsed != null && (elapsed < PRESENCE_INTERVAL_MILLIS || (packet == lastSentPresence && elapsed < 5_000))) return@withLock
+        lastPresence = nowMillis()
+        lastSentPresence = packet
         if (host != null) broadcast(CanvasPresenceResponse(activityId, selfId, packet)) else hostEndpoint?.let { send(it, packet) }
     }
 
@@ -351,8 +354,13 @@ class CanvasRoomBridge(
                 require(host != null)
                 val actor = members.getValue(endpoint).id
                 try {
+                    validatePreviewActor(actor, packet.gameId, clearing = packet.element == null)
+                    val last = if (packet.gameId == null) previewTimes[actor] else gamePreviewTimes[packet.gameId to actor]
+                    if (packet.element != null && last != null && nowMillis() - last < PREVIEW_INTERVAL_MILLIS) return@withLock
                     acceptPreview(actor, packet.element, packet.gameId)
-                    broadcast(CanvasPreviewResponse(activityId, actor, packet.element, packet.gameId), except = endpoint)
+                    val element = if (packet.gameId == null) previewElements[actor] else gamePreviewElements[packet.gameId]?.get(actor)
+                    val encoded = element?.let { CanvasInkPreviewCodec.encode(it, packet.gameId ?: activityId) ?: return@withLock }
+                    broadcast(CanvasPreviewResponse(activityId, actor, encoded, packet.gameId), except = endpoint)
                 } catch (error: IllegalArgumentException) {
                     send(endpoint, CanvasErrorResponse(activityId, "", error.message?.take(180) ?: "This preview was rejected.", refreshRequired = false))
                 }
@@ -369,6 +377,8 @@ class CanvasRoomBridge(
             is CanvasPresenceRequest -> {
                 require(host != null)
                 val actor = members.getValue(endpoint).id
+                val last = mutable.value.presence.firstOrNull { it.personId == actor }?.seenAtMillis
+                if (last != null && nowMillis() - last < PRESENCE_INTERVAL_MILLIS) return@withLock
                 acceptPresence(actor, packet)
                 broadcast(CanvasPresenceResponse(activityId, actor, packet), except = endpoint)
             }
@@ -466,6 +476,9 @@ class CanvasRoomBridge(
         previewTimes.clear()
         gamePreviewElements.clear()
         gamePreviewTimes.clear()
+        lastPreview = null
+        lastPresence = null
+        lastSentPresence = null
         requestedAssets.clear()
         automaticPhotoRequests.clear()
         deferredAssetRequests.clear()
@@ -502,6 +515,7 @@ class CanvasRoomBridge(
     private suspend fun apply(operation: CanvasOperation, actor: String) {
         val authority = requireNotNull(host)
         val previous = authority.document
+        val previousLeases = mutable.value.leases
         val next = authority.apply(operation, actor, nowMillis())
         refreshHost()
         ensurePhotoAssets()
@@ -517,7 +531,7 @@ class CanvasRoomBridge(
                 broadcast(CanvasDeltaResponse(activityId, operation.id, encoded, deleted, ids.filter(authority::canUndo), ids.filter(authority::canRedo)))
             }
         }
-        broadcast(CanvasLeaseResponse(activityId, mutable.value.leases))
+        if (previousLeases != mutable.value.leases) broadcast(CanvasLeaseResponse(activityId, mutable.value.leases))
         ensureTicker()
     }
 
@@ -861,6 +875,8 @@ class CanvasRoomBridge(
     private data class BulkTransfer(val endpoint: String, val activityId: String, val kind: String, val metadata: String, val bytes: ByteArray, val epoch: Long = 0)
 
     companion object {
+        internal const val PREVIEW_INTERVAL_MILLIS = 200L
+        private const val PRESENCE_INTERVAL_MILLIS = 500L
         private const val MAX_CACHED_ASSETS = 32
         private const val MAX_AUTOMATIC_PHOTO_REQUESTS = 2
         private const val MAX_CACHED_BYTES = 8L * 1024 * 1024

@@ -273,8 +273,14 @@ private final class NearbyBridge: AdvertiserDelegate, DiscovererDelegate, Connec
 
     func connectionManager(_ connectionManager: ConnectionManager, didReceiveTransferUpdate update: TransferUpdate, from endpointID: EndpointID, forPayload payloadID: PayloadID) {
         switch update {
-        case .failure: events.failure("Bluetooth byte transfer failed")
-        case .canceled: events.failure("Bluetooth byte transfer was canceled")
+        case .failure, .canceled:
+            guard activeEndpoints.contains(endpointID) else { return }
+            // A failed canonical frame requires reconnect/snapshot recovery; enqueue success
+            // alone must not leave the shared canvas accepting edits against stale state.
+            clear(endpointID)
+            connectionManager.disconnect(from: endpointID)
+            events.failure("Bluetooth byte delivery failed. Reconnect to receive the current canvas.")
+            events.emit("disconnected", ["endpoint": endpointID])
         case .success, .progress: break
         }
     }

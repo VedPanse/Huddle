@@ -19,4 +19,14 @@ The debug APK before starter cleanup is 39,278,327 bytes. No physical Android↔
 
 Android assembly, shared and app JS/Wasm compilation, actual shared iOS source metadata compilation and desktop packaging pass. No full iOS build or physical-radio session was performed. Room v4 schema export is unchanged; raw legacy tables retain data without obsolete feature APIs. Missing migrations now fail safely.
 
+## iPhone adapter validation
+
+The iPhone extension passed a signed physical-device Xcode build with the native Nearby SDK linked at the same revision as Mac. Shared quality gates passed in 57 seconds: zero configured Spotless/ktlint violations, 215 JVM tests, 147 Android host executions including 26 previews, Android assembly, JS/Wasm compilation, actual iOS metadata compilation and desktop packaging. Fourteen new transport tests verify native bounds, ordering, immutable buffers, overflow, deadlines, teardown and non-canceling error recovery. Fresh phone/desktop canvas PNGs were inspected. Mac package deep signature verification passes.
+
+This supersedes the earlier statement that no full iOS build was performed. Compilation and protocol doubles do not prove physical iPhone↔Mac BLE discovery, drawing, range or latency. The hardware checklist remains open in [IOS_NEARBY.md](IOS_NEARBY.md). No iOS media import/export capability is claimed.
+
+The user subsequently confirmed physical profile discovery, admission and iPhone-to-Mac drawing delivery. Initial latency was poor (about 12 seconds to replay a 3-second curve). The bounded-preview/backpressure/plain-label correction passed fresh gates in 53 seconds: 221 JVM tests and 153 Android host executions, zero failures/errors/skips, Spotless/ktlint, Android assembly, JS/Wasm and iOS metadata compilation, Mac packaging and package signature. Phone profile/room PNGs show unbracketed button labels. The corrected signed iPhone build was installed/launched and Mac reopened.
+
+In the requested offline-phone retest, the user reported that Mac was nearly in sync, under one second behind. New phone strokes and presence were observed in the Mac canvas. Radio settings were not independently inspected, and this was not an instrumented benchmark. Full recovery/range/sustained-session checks remain open.
+
 The final debug APK is 24,594,119 bytes, 37% smaller than before cleanup. Actual phone/desktop previews were inspected again. The packaged Mac app passes deep strict signature verification.
