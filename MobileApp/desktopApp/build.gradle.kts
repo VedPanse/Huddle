@@ -47,7 +47,7 @@ compose.desktop {
             packageName = "Huddle"
             packageVersion = "1.0.0"
             modules("java.sql")
-            appResourcesRootDir.set(nativeHelperDirectory.dir("build/app-resources"))
+            if (hostIsMac) appResourcesRootDir.set(nativeHelperDirectory.dir("build/app-resources"))
             macOS {
                 bundleID = "com.kotlinfoundation.koko"
                 iconFile.set(rootProject.file("branding/icons/huddle-macos.icns"))

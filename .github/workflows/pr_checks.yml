@@ -43,3 +43,50 @@ jobs:
           name: android-debug-apk
           retention-days: 7
           path: MobileApp/androidApp/build/outputs/apk/debug/**.apk
+
+  desktop-hosts:
+    name: Desktop package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java and Gradle
+        uses: ./.github/actions/setup-gradle
+        with:
+          gradle-cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
+      - name: Use Java 21 for the packaged FileKit runtime
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+      - name: Test local features and package the current host
+        shell: bash
+        run: ./gradlew :shared:jvmTest :desktopApp:createDistributable
+      - name: Launch the Linux app image once and capture its UI
+        if: runner.os == 'Linux'
+        run: >-
+          xvfb-run -a -s '-screen 0 1600x1000x24'
+          java scripts/DesktopLaunchSmoke.java
+          desktopApp/build/compose/binaries/main/app/Huddle/bin/Huddle
+          desktopApp/build/reports/launch-smoke
+      - name: Launch the Windows app image once and capture its UI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: >-
+          java scripts/DesktopLaunchSmoke.java
+          desktopApp/build/compose/binaries/main/app/Huddle/Huddle.exe
+          desktopApp/build/reports/launch-smoke
+      - name: Upload desktop acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-evidence-${{ runner.os }}
+          path: |
+            MobileApp/desktopApp/build/reports/launch-smoke/
+            MobileApp/shared/build/reports/tests/jvmTest/
+            MobileApp/shared/build/test-results/jvmTest/
+          retention-days: 7
