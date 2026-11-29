@@ -17,7 +17,7 @@ Cloud/authentication/AI generation/billing/ads/notifications and the separate Fi
 
 ## Architecture and Kotlin conventions
 
-Keep UI and logic separate. Screens accept immutable state and typed events; an entry overload may collect a ViewModel. `HuddleViewModel` owns lifecycle/navigation and delegates rich editing effects to `HuddleCanvasRuntime`. `CanvasEditorController` maps gestures/tools into deterministic intents; it owns no transport, file picker or database. Composables render state and emit events.
+Keep UI and logic separate. Screens accept immutable state and typed events; an entry overload may collect a ViewModel. `HuddleViewModel` owns lifecycle/navigation, delegates the retained drawing queue to `HuddleStrokeController`, and delegates rich editing effects to `HuddleCanvasRuntime`. `CanvasEditorController` maps gestures/tools into deterministic intents; it owns no transport, file picker or database. Composables render state and emit events.
 
 Pure canvas/game models and reducers live in `domain/model/canvas` and `domain/canvas`. Data codecs and serialized wire DTOs live in data; DTO fields use `@SerialName`. Repositories map storage/wire values at their boundaries. Prefer concrete repositories; interfaces need multiple live implementations. Do not add pass-through use cases. Inject dispatchers and clocks where asynchronous behavior needs testing; preserve cancellation. Server/platform IO uses BackgroundExecutor. Avoid redundant catch/wrap layers.
 
@@ -60,6 +60,8 @@ Spotless/ktlint reports configured violations, not a numerical quality score. Te
 A successful Android assembly is the Android build gate; do not install/launch repeatedly to verify it. Use headless UI tests/previews. Long-running desktop/web run tasks do not exit: start once and keep them running. Physical Mac↔Android BLE behavior, permissions, range and latency require real hardware; an emulator and protocol doubles do not prove those properties.
 
 ## Working in parallel
+
+Before starting an item from `CONTEST_TODO.md`, mark it `[In Progress]` with your chat/branch and a brief ownership scope. Preserve other chats' claims; choose unclaimed work unless coordinated. Keep the claim current while working. After validation, record the result in `PROGRESS_FEATURES.md` and remove the completed item from the unfinished TODO list.
 
 Parallelize independent reads and implementations in disjoint feature folders. Give each file one owner. Root DI, schema registration, resources, Gradle files and shared navigation integration belong to the orchestrator. Scaffold scripts are sequential. Subagents do not run Gradle. Merge work, format and validate once before committing.
 
