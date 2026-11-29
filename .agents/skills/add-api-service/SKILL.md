@@ -1,37 +1,28 @@
 ---
 name: add-api-service
-description: Add a Ktor-backed network request end-to-end — request/response DTOs, an API service, a repository, and a ViewModel call. Use when the user wants to fetch or post data over HTTP, call any REST/third-party API, or extend an AI provider call (OpenAI/Replicate route through AiTransport — this skill explains how). To deploy the Cloud Functions AI proxy itself, use integrate-web-proxy instead.
+description: Reference for an explicitly authorized HTTP feature using Ktor DTOs, an API service, a concrete repository and a ViewModel. Huddle's current offline nearby and canvas work does not need HTTP. Removed AI, authentication and cloud helpers must not be restored as scaffolding.
 ---
 
-# Add an API service (network request)
+# Add an explicitly authorized API service
 
-Generic Ktor call to **any** URL — this is not tied to the project's own backend. Follow the layering:
-DTOs → API service → repository (`Result` wrapping) → ViewModel.
+Huddle's current product is accountless and offline. Native nearby messages are not HTTP requests.
+Use this reference only when the user explicitly chooses a feature that needs a remote API. Keep
+existing local editing and native sharing independent of that service. A generic request to build
+or improve Huddle does not authorize adding a backend, account or AI provider.
 
-Paths below are under `shared/src/commonMain/kotlin/com/kotlinfoundation/koko/`.
+The starter's `AiTransport`, provider services, Firebase interceptors and configured HTTP factory
+were removed. Do not assume they exist or recreate them incidentally. If an external service is in
+scope, inspect current dependencies and inject only the client/configuration needed for that feature.
 
-> **AI services are special.** The OpenAI/Replicate services route through `AiTransport` (proxy vs direct
-> mode) rather than calling the client directly. In **proxy** mode the response is the
-> `{statusCode, errorMessage, data}` envelope (`AiApiBaseResponse<T>`); in **direct** mode the provider
-> returns its **raw body at the top level** and `AiTransport` re-wraps it into the same envelope — so the
-> DTOs (`T`) stay identical. If you add a new AI provider, mirror this: pass your `directUrl` + auth
-> headers + key-readiness to `AiTransport.execute`. Non-AI services just use the Ktor client directly, as
-> below.
+Paths below are under `MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/`.
 
-## 1. DTOs — `data/source/remote/request/` and `data/source/remote/response/`
+## 1. DTOs at the data boundary
 
-`*Request` / `*Response` suffixes are required. All DTOs `@Serializable` + `@SerialName`. Response DTOs
-carry an `asDomain()` mapper. **Return raw types, never `Result`** — repositories do the wrapping.
+Use `*Request` and `*Response` suffixes under `data/source/remote/request/` and `response/`.
+Serialized wire fields use `@SerialName`. Services return raw DTOs; repositories map them into
+domain values and own `Result` boundaries.
 
 ```kotlin
-// response/GetJobsResponse.kt
-@Serializable
-data class GetJobsResponse(
-    @SerialName("jobs") val jobs: List<JobResponse>,
-) {
-    fun asDomain(): List<Job> = jobs.map { it.asDomain() }
-}
-
 @Serializable
 data class JobResponse(
     @SerialName("id") val id: String,
@@ -41,10 +32,10 @@ data class JobResponse(
 }
 ```
 
-## 2. API service — `data/source/remote/apiservices/`
+## 2. A small API service
 
-Take the shared `HttpClient` (base URL + JSON + logging are already configured in
-`data/source/remote/HttpClientFactory.kt`). Return raw DTOs; let exceptions propagate.
+Inject a configured Ktor `HttpClient`; configure the endpoint, serialization, authentication and
+timeouts for the approved API rather than relying on removed starter initialization.
 
 ```kotlin
 class JobApiService(private val httpClient: HttpClient) {
@@ -52,20 +43,19 @@ class JobApiService(private val httpClient: HttpClient) {
         httpClient.post("/jobs") { setBody(request) }.body()
 }
 ```
-Register in `root/Di.kt` `dataModule` alongside the existing `factoryOf(::ApiService)`:
-```kotlin
-factoryOf(::JobApiService)
-```
 
-## 3. Repository — `data/repository/`
+Let exceptions propagate to the repository. Do not embed provider secrets in client code or logs.
+External deployment and service-setting changes need authorization for those actions.
 
-Concrete class (no interface). Wrap in `Result` via `backgroundExecutor.execute { }` — it already
-catches, logs, and returns `Result.failure`, so **no redundant try-catch**.
+## 3. A concrete repository
+
+Inject the service and `BackgroundExecutor`. It preserves coroutine cancellation and turns other
+exceptions into `Result.failure`, so avoid redundant catch/wrap layers and pass-through use cases.
 
 ```kotlin
 class JobRepository(
     private val jobApiService: JobApiService,
-    private val backgroundExecutor: BackgroundExecutor = BackgroundExecutor.IO,
+    private val backgroundExecutor: BackgroundExecutor,
 ) {
     suspend fun getJobs(page: Int, limit: Int): Result<List<Job>> =
         backgroundExecutor.execute {
@@ -74,22 +64,19 @@ class JobRepository(
         }
 }
 ```
-Register in `dataModule`: `single { JobRepository(get()) }`.
 
-## 4. Call from a ViewModel
+The orchestrator registers the approved dependencies in the existing Koin modules. Do not add an
+interface unless multiple live implementations need it.
 
-Inject the repository, call the suspend function inside `viewModelScope`, fold the `Result` into UiState.
+## 4. ViewModel integration and verification
 
-## Testing
+Call the repository from a ViewModel coroutine and map its result into immutable UI state.
+Keep composables as rendering plus typed events; preserve cancellation and define useful offline
+behavior without making Huddle's existing local/native flow depend on the server.
 
-Use Ktor `MockEngine` to stub responses/errors — never hit the real network in unit tests
-(`shared/src/commonTest/`). See `AiGuidelines/tech/api_services.md`.
+Use Ktor `MockEngine` in `shared/src/commonTest/` for response, failure and cancellation behavior.
+Unit tests do not call a live service. Run the native `run-quality-gates` workflow before completion.
 
-Validate with the `run-quality-gates` skill.
-
-## Talking to Firebase?
-
-If the endpoint is backed by Firestore — cloud sync, cross-device state, a server-authoritative balance
-— start from `sync-data-firebase`, not here. No Firebase client SDK supports the `wasmJs` target, so the
-approach has to be decided with the developer before any code is written. This skill still describes the
-client layering once that decision is made.
+Cloud synchronization, authentication and AI generation remain separate product decisions.
+`sync-data-firebase`, `setup-firebase` and `integrate-web-proxy` are dormant starter references;
+their presence does not authorize those features or restore their old files/configuration.

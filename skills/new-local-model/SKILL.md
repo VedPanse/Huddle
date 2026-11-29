@@ -24,14 +24,14 @@ Insertion points are marked `// Add new ... — make_local.sh inserts here.` —
 ## After running
 
 1. Edit the generated entity to add real columns, then update both mappers.
-2. If the schema has already shipped, bump `@Database(version = ...)` and add a `Migration`.
+2. Bump `@Database(version = ...)` and add a versioned `Migration`; preserve all existing records and raw retired tables.
 3. Rules: use `androidx.room3.*` imports (never `androidx.room.*`); DAO functions must be `suspend` or return `Flow<T>`; repositories inject DAOs directly (no LocalDataSource abstraction).
-4. DAO tests go in `shared/src/jvmTest/` using `Room.inMemoryDatabaseBuilder<AppDatabase>().setDriver(BundledSQLiteDriver())` — see `ExampleDaoTest.kt` for the pattern.
+4. DAO tests go in `shared/src/jvmTest/` using the pinned Room 3 and `BundledSQLiteDriver` — see `CanvasGroupHistoryDatabaseTest.kt` for a real database pattern.
 5. Validate with the `run-quality-gates` skill.
 
-**Want this model in the cloud too?** Use the `sync-data-firebase` skill rather than reaching for a
-Firestore SDK — no Firebase client SDK supports the `wasmJs` target, so that choice trades away the web
-build and the developer has to make it.
+**Huddle keeps this model local.** Cloud sync is outside the current accountless, offline product.
+Only an explicit new product decision can introduce it; `sync-data-firebase` is a dormant starter
+reference for that future work. Do not add a cloud SDK, startup, account or key as scaffolding.
 
 ---
 

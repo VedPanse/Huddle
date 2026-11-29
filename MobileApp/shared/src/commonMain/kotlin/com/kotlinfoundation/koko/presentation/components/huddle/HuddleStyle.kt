@@ -37,10 +37,7 @@ object HuddlePalette {
             accentSoft = Color(0xFF153328),
             green = Color(0xFFA9F4C5),
         )
-    val light: HuddleColors = orbital
-    val dark: HuddleColors = orbital
     val coral = Color(0xFFFF535B)
-    val cobalt = Color(0xFF93ACFF)
     val honey = Color(0xFFF7D28C)
 }
 

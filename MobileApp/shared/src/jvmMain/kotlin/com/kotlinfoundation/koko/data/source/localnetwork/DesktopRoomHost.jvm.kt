@@ -46,13 +46,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 actual fun createRoomHost(dispatcher: CoroutineDispatcher): RoomHost = DesktopRoomHost(dispatcher)
@@ -72,6 +71,7 @@ class DesktopRoomHost(
     private val lifecycleMutex = Mutex()
     private var running: RunningRoom? = null
 
+    @Suppress("TooGenericExceptionCaught") // Any startup failure must close the server and lifetime, then rethrow unchanged.
     override suspend fun start(): HostedRoom =
         withContext(dispatcher) {
             lifecycleMutex.withLock {
@@ -106,7 +106,7 @@ class DesktopRoomHost(
                 } catch (error: Exception) {
                     withContext(NonCancellable) {
                         try {
-                            server.stop(0, 1_000)
+                            server.stop(0, SERVER_STOP_TIMEOUT_MILLIS)
                         } finally {
                             serverLifetime.cancelAndJoin()
                         }
@@ -130,7 +130,7 @@ class DesktopRoomHost(
                 running = null
                 try {
                     current.room.close()
-                    current.server.stop(0, 1_000)
+                    current.server.stop(0, SERVER_STOP_TIMEOUT_MILLIS)
                 } finally {
                     current.lifetime.cancelAndJoin()
                 }
@@ -159,62 +159,27 @@ private class HostedSession {
         if (connections.incrementAndGet() > MAX_CONNECTIONS) {
             connections.decrementAndGet()
             session.close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "Room is busy."))
-            return
+        } else {
+            serveAdmittedConnection(session)
         }
+    }
+
+    private suspend fun serveAdmittedConnection(session: DefaultWebSocketServerSession) {
         var peer: Peer? = null
         try {
-            val join = withTimeoutOrNull(5_000) { session.receiveMessage() } as? JoinRoomRequest
-            if (join == null || !validJoin(join)) {
+            val join = withTimeoutOrNull(JOIN_TIMEOUT_MILLIS.milliseconds) { session.receiveMessage() } as? JoinRoomRequest
+            if (join == null || !validJoin(join, token)) {
                 session.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Invalid room invitation."))
                 return
             }
             val candidate = Peer(Participant(join.participantId, join.name.trim()), session)
-            val admitted =
-                mutex.withLock {
-                    val previousSecret = identitySecrets[join.participantId]
-                    val previousPeer = peers[join.participantId]
-                    val identityMatches =
-                        previousSecret == null ||
-                            MessageDigest.isEqual(previousSecret.toByteArray(), join.resumeToken.toByteArray())
-                    if (closed || !identityMatches ||
-                        (previousPeer == null && peers.size >= MAX_PARTICIPANTS) ||
-                        (previousSecret == null && identitySecrets.size >= MAX_IDENTITIES)
-                    ) {
-                        false
-                    } else {
-                        identitySecrets[join.participantId] = join.resumeToken
-                        peers[join.participantId] = candidate
-                        // Queueing the snapshot while holding the same lock as updates eliminates
-                        // the race where a joining client misses an operation between snapshot and subscription.
-                        candidate.enqueue(snapshot())
-                        broadcast(ParticipantsChangedResponse(participants()))
-                        // A lost Wi-Fi link can leave its old socket alive until heartbeat expiry.
-                        // Only possession of the private resume credential can replace that socket.
-                        previousPeer?.session?.cancel(CancellationException("Participant reconnected."))
-                        true
-                    }
-                }
+            val admitted = admit(join, candidate)
             if (!admitted) {
                 session.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Room full or identity not admitted."))
                 return
             }
             peer = candidate
-            val writer =
-                session.launch {
-                    for (message in candidate.outgoing) session.send(message)
-                }
-            try {
-                for (frame in session.incoming) {
-                    val request = decode(frame)
-                    if (request !is UpdateStrokeRequest) {
-                        session.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Expected a drawing update."))
-                        break
-                    }
-                    update(candidate, request)
-                }
-            } finally {
-                writer.cancelAndJoin()
-            }
+            exchangeUpdates(session, candidate)
         } catch (error: CancellationException) {
             throw error
         } catch (_: SerializationException) {
@@ -234,6 +199,61 @@ private class HostedSession {
                 }
                 connections.decrementAndGet()
             }
+        }
+    }
+
+    private suspend fun admit(
+        join: JoinRoomRequest,
+        candidate: Peer,
+    ): Boolean =
+        mutex.withLock {
+            val previousSecret = identitySecrets[join.participantId]
+            val previousPeer = peers[join.participantId]
+            val identityMatches =
+                previousSecret == null ||
+                    MessageDigest.isEqual(previousSecret.toByteArray(), join.resumeToken.toByteArray())
+            if (closed || !identityMatches || admissionCapacityReached(previousPeer, previousSecret)) {
+                false
+            } else {
+                identitySecrets[join.participantId] = join.resumeToken
+                peers[join.participantId] = candidate
+                // Queueing the snapshot while holding the same lock as updates eliminates
+                // the race where a joining client misses an operation between snapshot and subscription.
+                candidate.enqueue(snapshot())
+                broadcast(ParticipantsChangedResponse(participants()))
+                // A lost Wi-Fi link can leave its old socket alive until heartbeat expiry.
+                // Only possession of the private resume credential can replace that socket.
+                previousPeer?.session?.cancel(CancellationException("Participant reconnected."))
+                true
+            }
+        }
+
+    private fun admissionCapacityReached(
+        previousPeer: Peer?,
+        previousSecret: String?,
+    ): Boolean =
+        (previousPeer == null && peers.size >= MAX_PARTICIPANTS) ||
+            (previousSecret == null && identitySecrets.size >= MAX_IDENTITIES)
+
+    private suspend fun exchangeUpdates(
+        session: DefaultWebSocketServerSession,
+        candidate: Peer,
+    ) {
+        val writer =
+            session.launch {
+                for (message in candidate.outgoing) session.send(message)
+            }
+        try {
+            for (frame in session.incoming) {
+                val request = decode(frame)
+                if (request !is UpdateStrokeRequest) {
+                    session.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Expected a drawing update."))
+                    break
+                }
+                update(candidate, request)
+            }
+        } finally {
+            writer.cancelAndJoin()
         }
     }
 
@@ -277,14 +297,6 @@ private class HostedSession {
         }
     }
 
-    private fun validJoin(join: JoinRoomRequest): Boolean =
-        join.protocolVersion == DrawingProtocol.VERSION &&
-            MessageDigest.isEqual(join.token.toByteArray(), token.toByteArray()) &&
-            join.resumeToken.matches(Regex("[a-f0-9]{32}")) &&
-            join.participantId.matches(Regex("[A-Za-z0-9-]{1,64}")) &&
-            join.name.trim().length in 1..DrawingLimits.MAX_NAME_LENGTH &&
-            join.name.none { it.isISOControl() }
-
     private fun participants() = peers.values.map { it.participant.asResponse() }
 
     private fun snapshot(value: DrawingBoard = board) =
@@ -303,7 +315,7 @@ private class HostedSession {
         val participant: Participant,
         val session: DefaultWebSocketServerSession,
     ) {
-        val outgoing = Channel<String>(capacity = 32)
+        val outgoing = Channel<String>(capacity = PEER_QUEUE_CAPACITY)
 
         fun enqueue(message: ServerMessageResponse) = enqueue(encode(message))
 
@@ -340,8 +352,25 @@ private fun localAddresses(): List<String> =
         .toList()
         .filter { it.isUp && !it.isLoopback && !it.isVirtual }
         .flatMap { it.inetAddresses.toList() }
+        .asSequence()
         .filterIsInstance<Inet4Address>()
         .filter { it.isSiteLocalAddress }
         .map { it.hostAddress }
         .distinct()
         .sorted()
+        .toList()
+
+private const val JOIN_TIMEOUT_MILLIS = 5_000L
+private const val PEER_QUEUE_CAPACITY = 32
+private const val SERVER_STOP_TIMEOUT_MILLIS = 1_000L
+
+private fun validJoin(
+    join: JoinRoomRequest,
+    expectedToken: String,
+): Boolean =
+    join.protocolVersion == DrawingProtocol.VERSION &&
+        MessageDigest.isEqual(join.token.toByteArray(), expectedToken.toByteArray()) &&
+        join.resumeToken.matches(Regex("[a-f0-9]{32}")) &&
+        join.participantId.matches(Regex("[A-Za-z0-9-]{1,64}")) &&
+        join.name.trim().length in 1..DrawingLimits.MAX_NAME_LENGTH &&
+        join.name.none { it.isISOControl() }

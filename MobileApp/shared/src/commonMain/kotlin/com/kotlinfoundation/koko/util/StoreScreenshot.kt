@@ -49,11 +49,21 @@ enum class StoreDevice(
     val dpi: Int,
 ) {
     // Apple App Store
-    IPHONE_6_5(widthPx = 1284, heightPx = 2778, dpi = 458), // iPhone 14 Pro Max
-    IPHONE_6_9(widthPx = 1320, heightPx = 2868, dpi = 460), // iPhone 16 Pro Max
+    IPHONE_6_5(widthPx = 1284, heightPx = 2778, dpi = 458),
+
+    // iPhone 14 Pro Max
+    @Suppress("unused") // Public preset for annotation-driven store captures.
+    IPHONE_6_9(widthPx = 1320, heightPx = 2868, dpi = 460),
+
+    // iPhone 16 Pro Max
+    @Suppress("unused") // Public preset for annotation-driven store captures.
     IPAD_13(widthPx = 2064, heightPx = 2752, dpi = 264), // iPad Pro 13"
 
     // Google Play Store
-    PIXEL_PHONE(widthPx = 1080, heightPx = 1920, dpi = 480), // xxhdpi phones (Pixel 6/7)
+    @Suppress("unused") // Public preset for annotation-driven store captures.
+    PIXEL_PHONE(widthPx = 1080, heightPx = 1920, dpi = 480),
+
+    // xxhdpi phones (Pixel 6/7)
+    @Suppress("unused") // Public preset for annotation-driven store captures.
     ANDROID_TABLET_10(widthPx = 1920, heightPx = 1200, dpi = 240), // hdpi 10" tablet
 }

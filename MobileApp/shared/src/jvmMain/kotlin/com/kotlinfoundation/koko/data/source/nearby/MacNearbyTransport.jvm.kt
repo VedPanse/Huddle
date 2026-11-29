@@ -1,7 +1,5 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
-import kotlinx.coroutines.CancellableContinuation
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -11,36 +9,20 @@ import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import java.io.ByteArrayOutputStream
-import java.io.EOFException
 import java.io.IOException
-import java.io.InputStream
-import java.nio.ByteBuffer
-import java.nio.charset.CodingErrorAction
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.Base64
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ScheduledThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /**
  * BLE-only native Nearby transport. The helper owns Core Bluetooth and the official Swift SDK;
  * this class owns its process and validates every line before exposing a callback to shared code.
  * One repository collects [events]; the bounded channel applies backpressure without dropping data.
  */
+@Suppress("TooManyFunctions") // The stable native transport API and its serialized process lifecycle share one owner.
 class MacNearbyTransport(
     private val dispatcher: CoroutineDispatcher,
     private val helperPath: Path = findMacNearbyHelperPath(),
@@ -54,7 +36,7 @@ class MacNearbyTransport(
     private val writer = MacNearbyCommandWriter(dispatcher, writeTimeoutMillis)
 
     @Volatile
-    private var running: BridgeSession? = null
+    private var running: MacNearbySession? = null
 
     override val isSupported: Boolean
         get() = isSupportedMac() && Files.isRegularFile(helperPath) && Files.isExecutable(helperPath)
@@ -98,6 +80,7 @@ class MacNearbyTransport(
         command("stop-discovery", ignoreMissingHelper = true)
     }
 
+    @Suppress("SwallowedException") // Pipe failure details may contain private native metadata; publish a fixed recovery message.
     private suspend fun command(
         type: String,
         endpointId: String? = null,
@@ -107,7 +90,7 @@ class MacNearbyTransport(
     ) = withContext(dispatcher) {
         if (endpointId != null) requireValidMacNearbyEndpoint(endpointId)
         check(!closed.get()) { "The nearby transport has been closed." }
-        var failure: Pair<BridgeSession?, String>? = null
+        var failure: Pair<MacNearbySession?, String>? = null
         commandMutex.withLock {
             val session =
                 running ?: if (startHelper) {
@@ -138,13 +121,30 @@ class MacNearbyTransport(
         }
     }
 
-    private fun createSession(): BridgeSession {
-        if (!isSupportedMac()) throw IOException("Nearby Bluetooth discovery currently requires macOS 10.15 or later.")
-        if (!Files.isRegularFile(helperPath) || !Files.isExecutable(helperPath)) {
-            throw IOException(
-                "Huddle's Bluetooth helper is missing. Build MobileApp/nearby-macos/scripts/build-helper.sh and reopen Huddle.",
-            )
-        }
+    private fun createSession(): MacNearbySession {
+        validateHelper()
+        return launchHelper()
+    }
+
+    private fun validateHelper() {
+        val failure =
+            when {
+                !isSupportedMac() -> {
+                    "Nearby Bluetooth discovery currently requires macOS 10.15 or later."
+                }
+
+                !Files.isRegularFile(helperPath) || !Files.isExecutable(helperPath) -> {
+                    "Huddle's Bluetooth helper is missing. Build MobileApp/nearby-macos/scripts/build-helper.sh and reopen Huddle."
+                }
+
+                else -> {
+                    null
+                }
+            }
+        if (failure != null) throw IOException(failure)
+    }
+
+    private fun launchHelper(): MacNearbySession {
         val process =
             ProcessBuilder(
                 helperPath.toAbsolutePath().toString(),
@@ -156,7 +156,7 @@ class MacNearbyTransport(
                 "--max-endpoint-info-bytes",
                 NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES.toString(),
             ).start()
-        val session = BridgeSession(process)
+        val session = MacNearbySession(process)
         synchronized(stateLock) {
             if (closed.get()) {
                 process.destroy()
@@ -164,9 +164,11 @@ class MacNearbyTransport(
             }
             running = session
         }
-        lifetime.launch { readEvents(session) }
-        lifetime.launch { drainDiagnostics(session) }
+        lifetime.launch { session.readEvents(closed, ::emit) { message -> finish(session, message) } }
+        lifetime.launch { session.drainDiagnostics() }
         lifetime.launch {
+            // lifetime uses the injected background dispatcher; close/watchdog terminate the owned helper to release this wait.
+            @Suppress("BlockingMethodInNonBlockingContext")
             val exitCode = process.waitFor()
             finish(
                 session,
@@ -176,43 +178,8 @@ class MacNearbyTransport(
         return session
     }
 
-    private suspend fun readEvents(session: BridgeSession) {
-        try {
-            val input = session.process.inputStream.buffered()
-            while (!closed.get()) {
-                val line = MacNearbyLineProtocol.readLine(input) ?: break
-                val event = MacNearbyLineProtocol.decode(line) ?: continue
-                when (event) {
-                    is NearbyTransportEvent.Found -> session.discoveredEndpoints.add(event.endpointId)
-                    is NearbyTransportEvent.Lost -> session.discoveredEndpoints.remove(event.endpointId)
-                    is NearbyTransportEvent.Connected -> session.endpoints.add(event.endpointId)
-                    is NearbyTransportEvent.Disconnected -> session.endpoints.remove(event.endpointId)
-                    else -> Unit
-                }
-                emit(event)
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            finish(session, "Invalid response from Huddle's Bluetooth helper. Rebuild the helper and reopen Huddle.")
-        }
-    }
-
-    private fun drainDiagnostics(session: BridgeSession) {
-        // Drain SDK stderr continuously so verbose native logging cannot fill the process pipe.
-        // Diagnostics may contain endpoint metadata; keep them out of UI and persistent storage.
-        try {
-            val buffer = ByteArray(2_048)
-            while (session.process.errorStream.read(buffer) >= 0) {
-                // Discard diagnostics after draining the process pipe.
-            }
-        } catch (_: IOException) {
-            // Closing a child process closes its diagnostic pipe as well.
-        }
-    }
-
     private suspend fun finish(
-        session: BridgeSession,
+        session: MacNearbySession,
         message: String,
     ) {
         val ownsSession =
@@ -253,16 +220,6 @@ class MacNearbyTransport(
         callbacks.close()
         lifetime.cancel()
     }
-
-    private class BridgeSession(
-        val process: Process,
-    ) {
-        val endpoints: MutableSet<String> = ConcurrentHashMap.newKeySet()
-        val discoveredEndpoints: MutableSet<String> = ConcurrentHashMap.newKeySet()
-
-        @Volatile
-        var terminalFailure: String? = null
-    }
 }
 
 /** Supports both a packaged Compose application and a checkout launched from either project root. */
@@ -287,9 +244,14 @@ private fun helperExecutable(path: Path): Path =
         path
     }
 
-private fun isSupportedMac(): Boolean {
-    if (!System.getProperty("os.name", "").startsWith("Mac", ignoreCase = true)) return false
+private fun isSupportedMac(): Boolean = System.getProperty("os.name", "").startsWith("Mac", ignoreCase = true) && isSupportedMacVersion()
+
+private fun isSupportedMacVersion(): Boolean {
     val version = System.getProperty("os.version", "").split('.').mapNotNull(String::toIntOrNull)
-    val major = version.getOrNull(0) ?: return false
-    return major > 10 || (major == 10 && (version.getOrNull(1) ?: 0) >= 15)
+    val major = version.getOrNull(0) ?: 0
+    return major > FIRST_SUPPORTED_MAC_MAJOR ||
+        (major == FIRST_SUPPORTED_MAC_MAJOR && (version.getOrNull(1) ?: 0) >= FIRST_SUPPORTED_MAC_MINOR)
 }
+
+private const val FIRST_SUPPORTED_MAC_MAJOR = 10
+private const val FIRST_SUPPORTED_MAC_MINOR = 15

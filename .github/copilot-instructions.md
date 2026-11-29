@@ -11,8 +11,5 @@ check whether a skill already covers it.
 - Broader project conventions and the same skills index live in
   [`AGENTS.md`](../AGENTS.md).
 
-**Firebase data in shared code** (Firestore, sync, cloud storage, server-side
-balances): there is no Firebase client SDK for the `wasmJs` target, so this
-decision trades away the web build. **Stop and ask the developer which they
-want** before writing code or recommending an approach — see
-[`skills/setup-firebase/SKILL.md`](../skills/setup-firebase/SKILL.md).
+Huddle targets Android, iOS and JVM desktop. The web platform was retired at the entrant’s request.
+Keep the offline/accountless product free of cloud/auth/billing scaffolding; follow current `AGENTS.md`.

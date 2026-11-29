@@ -22,6 +22,8 @@ class BackgroundExecutor(
 
     suspend fun <T> execute(func: suspend () -> Result<T>): Result<T> =
         withContext(scope) {
+            // Repository failure boundary intentionally maps any Exception to Result; cancellation is rethrown below.
+            @Suppress("TooGenericExceptionCaught")
             try {
                 func.invoke()
             } catch (e: Exception) {

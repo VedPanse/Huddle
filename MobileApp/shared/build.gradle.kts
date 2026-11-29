@@ -1,7 +1,6 @@
 @file:OptIn(ExperimentalKotlinGradlePluginApi::class)
 
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
@@ -24,18 +23,6 @@ kotlin {
                 group("ios")
                 // Match by platformType so the new AGP 9 KMP library Android target is included.
                 withCompilations { it.target.platformType == KotlinPlatformType.androidJvm }
-            }
-
-            group("nonMobile") {
-                withJs()
-                withWasmJs()
-                withJvm()
-            }
-
-            group("nonWeb") {
-                group("ios")
-                withCompilations { it.target.platformType == KotlinPlatformType.androidJvm }
-                withJvm()
             }
         }
     }
@@ -70,26 +57,6 @@ kotlin {
     }
 
     jvm()
-    // Browser codecs need real browser APIs. Enable their opt-in headless checks locally with
-    // -Phuddle.webTests=true; ordinary source/build gates do not require Chrome in CI.
-    val browserTestsEnabled = providers.gradleProperty("huddle.webTests").map(String::toBoolean).getOrElse(false)
-    js {
-        browser {
-            testTask {
-                enabled = browserTestsEnabled
-                useKarma { useChromeHeadless() }
-            }
-        }
-    }
-    @OptIn(ExperimentalWasmDsl::class)
-    wasmJs {
-        browser {
-            testTask {
-                enabled = browserTestsEnabled
-                useKarma { useChromeHeadless() }
-            }
-        }
-    }
 
     sourceSets {
         commonMain.dependencies {
@@ -105,6 +72,7 @@ kotlin {
             implementation(libs.napier)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.async)
+            implementation(libs.sqlite.bundled)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.ktor.core)
             implementation(libs.ktor.client.websockets)
@@ -170,21 +138,6 @@ kotlin {
                 implementation(compose.desktop.currentOs)
             }
         }
-
-        getByName("nonWebMain") {
-            dependencies {
-                implementation(libs.sqlite.bundled)
-            }
-        }
-
-        getByName("webMain") {
-            dependencies {
-                implementation(libs.ktor.client.js)
-                implementation(libs.sqlite.web)
-                implementation(npm("@sqlite.org/sqlite-wasm", "3.50.1-build1"))
-                implementation(npm("sqlite-wasm-worker", project.file("sqlite-wasm-worker")))
-            }
-        }
     }
 }
 
@@ -229,8 +182,6 @@ dependencies {
     add("kspIosArm64", libs.room.compiler)
     add("kspIosSimulatorArm64", libs.room.compiler)
     add("kspJvm", libs.room.compiler)
-    add("kspWasmJs", libs.room.compiler)
-    add("kspJs", libs.room.compiler)
 
     // Compose UI tooling — runtime-only artifact for inspecting the composition tree at runtime.
     // Per the JetBrains KMP-library AGP 9 skill, `androidRuntimeClasspath` keeps it off compile.

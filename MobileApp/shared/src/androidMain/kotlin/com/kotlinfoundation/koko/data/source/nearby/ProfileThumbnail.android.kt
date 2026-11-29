@@ -1,11 +1,12 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Matrix
 import android.graphics.Rect
-import android.media.ExifInterface
+import androidx.core.graphics.scale
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyLimits
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -49,8 +50,15 @@ private fun thumbnailFromRegion(
     try {
         val matrix = orientationMatrix(orientation)
         if (!matrix.isIdentity) oriented = Bitmap.createBitmap(region, 0, 0, region.width, region.height, matrix, true)
-        thumbnail = Bitmap.createScaledBitmap(oriented, THUMBNAIL_SIZE, THUMBNAIL_SIZE, true)
-        for (quality in listOf(88, 76, 64, 52)) {
+        thumbnail = oriented.scale(THUMBNAIL_SIZE, THUMBNAIL_SIZE, filter = true)
+        val qualities =
+            listOf(
+                THUMBNAIL_JPEG_QUALITY_HIGH,
+                THUMBNAIL_JPEG_QUALITY_BALANCED,
+                THUMBNAIL_JPEG_QUALITY_LOW,
+                THUMBNAIL_JPEG_QUALITY_MINIMUM,
+            )
+        for (quality in qualities) {
             val bytes =
                 ByteArrayOutputStream().use { output ->
                     check(thumbnail.compress(Bitmap.CompressFormat.JPEG, quality, output)) { "This photo could not be prepared." }
@@ -66,48 +74,64 @@ private fun thumbnailFromRegion(
     }
 }
 
+// Keep the established platform parser and its IOException fallback; replacing it can change imported photo orientation.
+@SuppressLint("ExifInterface")
 private fun readOrientation(source: ByteArray): Int =
     try {
         ByteArrayInputStream(
             source,
-        ).use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+        ).use {
+            android.media.ExifInterface(it).getAttributeInt(
+                android.media.ExifInterface.TAG_ORIENTATION,
+                android.media.ExifInterface.ORIENTATION_NORMAL,
+            )
+        }
     } catch (_: IOException) {
-        ExifInterface.ORIENTATION_NORMAL
+        android.media.ExifInterface.ORIENTATION_NORMAL
     }
 
+// These orientation constants belong to the retained platform parser; keep the same transform mapping.
+@SuppressLint("ExifInterface")
 private fun orientationMatrix(orientation: Int): Matrix =
     Matrix().apply {
         when (orientation) {
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> {
+            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> {
                 setScale(-1f, 1f)
             }
 
-            ExifInterface.ORIENTATION_ROTATE_180 -> {
-                setRotate(180f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> {
+                setRotate(HALF_TURN_DEGREES)
             }
 
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
                 setScale(1f, -1f)
             }
 
-            ExifInterface.ORIENTATION_TRANSPOSE -> {
-                setRotate(90f)
+            android.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
+                setRotate(QUARTER_TURN_DEGREES)
                 postScale(-1f, 1f)
             }
 
-            ExifInterface.ORIENTATION_ROTATE_90 -> {
-                setRotate(90f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> {
+                setRotate(QUARTER_TURN_DEGREES)
             }
 
-            ExifInterface.ORIENTATION_TRANSVERSE -> {
-                setRotate(-90f)
+            android.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
+                setRotate(-QUARTER_TURN_DEGREES)
                 postScale(-1f, 1f)
             }
 
-            ExifInterface.ORIENTATION_ROTATE_270 -> {
-                setRotate(-90f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> {
+                setRotate(-QUARTER_TURN_DEGREES)
             }
         }
     }
 
 private const val THUMBNAIL_SIZE = 128
+
+private const val THUMBNAIL_JPEG_QUALITY_HIGH = 88
+private const val THUMBNAIL_JPEG_QUALITY_BALANCED = 76
+private const val THUMBNAIL_JPEG_QUALITY_LOW = 64
+private const val THUMBNAIL_JPEG_QUALITY_MINIMUM = 52
+private const val HALF_TURN_DEGREES = 180f
+private const val QUARTER_TURN_DEGREES = 90f

@@ -83,20 +83,33 @@ internal fun prepareIosJpeg(
     square: Boolean,
 ): PreparedCanvasImage {
     require(source.size in 1..CanvasAssetLimits.MAX_SOURCE_BYTES) { "Choose a photo smaller than 20 MB." }
-    require(maximumDimension in 1..1024 && maximumBytes in 1..CanvasAssetLimits.MAX_PHOTO_BYTES)
+    require(maximumDimension in 1..MAX_DECODE_EDGE && maximumBytes in 1..CanvasAssetLimits.MAX_PHOTO_BYTES)
     return withImageSource(source) { imageSource ->
-        val decodeEdge = if (square) minOf(1024, maximumDimension * 4) else maximumDimension
+        val decodeEdge = if (square) minOf(MAX_DECODE_EDGE, maximumDimension * PROFILE_CROP_OVERSAMPLE_FACTOR) else maximumDimension
         withOwnedCf(createThumbnail(imageSource, decodeEdge)) { thumbnail ->
             val width = CGImageGetWidth(thumbnail).toInt()
             val height = CGImageGetHeight(thumbnail).toInt()
             require(width in 1..decodeEdge && height in 1..decodeEdge) { "The prepared photo has unsupported dimensions." }
-            val edges = if (square) listOf(maximumDimension) else listOf(maximumDimension, maximumDimension * 3 / 4, maximumDimension / 2)
+            val edges =
+                if (square) {
+                    listOf(maximumDimension)
+                } else {
+                    listOf(maximumDimension, maximumDimension * REDUCED_EDGE_NUMERATOR / REDUCED_EDGE_DENOMINATOR, maximumDimension / 2)
+                }
             for (edge in edges) {
                 val scale = minOf(1.0, edge.toDouble() / max(width, height))
                 val targetWidth = if (square) edge else (width * scale).roundToInt().coerceAtLeast(1)
                 val targetHeight = if (square) edge else (height * scale).roundToInt().coerceAtLeast(1)
                 withOwnedCf(renderOpaqueImage(thumbnail, targetWidth, targetHeight, square)) { opaque ->
-                    for (quality in listOf(0.88, 0.72, 0.56, 0.40, 0.28)) {
+                    val qualities =
+                        listOf(
+                            JPEG_QUALITY_HIGH,
+                            JPEG_QUALITY_BALANCED,
+                            JPEG_QUALITY_MEDIUM,
+                            JPEG_QUALITY_LOW,
+                            JPEG_QUALITY_MINIMUM,
+                        )
+                    for (quality in qualities) {
                         val encoded = encodeJpeg(opaque, quality, maximumBytes) ?: continue
                         require(
                             canvasJpegDimensions(encoded) == targetWidth to targetHeight,
@@ -125,7 +138,7 @@ private inline fun <T> withImageSource(
                     val width = imageDimension(properties, kCGImagePropertyPixelWidth)
                     val height = imageDimension(properties, kCGImagePropertyPixelHeight)
                     require(
-                        width in 1..32768 && height in 1..32768 && width * height <= 100_000_000L,
+                        width in 1..MAX_SOURCE_EDGE && height in 1..MAX_SOURCE_EDGE && width * height <= MAX_SOURCE_PIXELS,
                     ) { "This photo has unsupported dimensions." }
                 }
                 block(source)
@@ -181,8 +194,8 @@ private fun renderOpaqueImage(
                     null,
                     width.toULong(),
                     height.toULong(),
-                    8u,
-                    width.toULong() * 4u,
+                    BITS_PER_COMPONENT,
+                    width.toULong() * NATIVE_RGBA_BYTES_PER_PIXEL,
                     colorSpace,
                     CGImageAlphaInfo.kCGImageAlphaNoneSkipLast.value,
                 ),
@@ -224,8 +237,10 @@ private fun encodeJpeg(
                 val count = CFDataGetLength(data)
                 // ImageIO adds default EXIF even to a fresh CGImage. Bound the native encoding before
                 // copying it, then apply the wire budget after removing those generated header tags.
-                val encodedLimit = CGImageGetWidth(image).toLong() * CGImageGetHeight(image).toLong() * 4 + 65536
-                if (count !in 4..encodedLimit) return@destinationScope null
+                val encodedLimit =
+                    CGImageGetWidth(image).toLong() * CGImageGetHeight(image).toLong() *
+                        ENCODED_RGBA_BYTES_PER_PIXEL + ENCODED_METADATA_ALLOWANCE
+                if (count !in MIN_JPEG_BYTES..encodedLimit) return@destinationScope null
                 val encoded = requireNotNull(CFDataGetBytePtr(data)).reinterpret<kotlinx.cinterop.ByteVar>().readBytes(count.toInt())
                 stripGeneratedJpegMetadata(encoded).takeIf { it.size <= maximumBytes }
             }
@@ -238,22 +253,24 @@ private fun encodeJpeg(
  * byte-for-byte intact. Received-photo validators stay strict and never use this preparation step.
  */
 private fun stripGeneratedJpegMetadata(encoded: ByteArray): ByteArray {
-    fun byte(index: Int) = encoded[index].toInt() and 255
+    fun byte(index: Int) = encoded[index].toInt() and JPEG_MARKER_PREFIX
 
-    fun word(index: Int) = byte(index) * 256 + byte(index + 1)
-    require(encoded.size >= 4 && word(0) == 0xffd8 && word(encoded.size - 2) == 0xffd9) { "The photo encoder returned an incomplete JPEG." }
+    fun word(index: Int) = byte(index) * BYTE_RADIX + byte(index + 1)
+    require(encoded.size >= MIN_JPEG_BYTES && word(0) == JPEG_START_OF_IMAGE && word(encoded.size - 2) == JPEG_END_OF_IMAGE) {
+        "The photo encoder returned an incomplete JPEG."
+    }
     val result = ByteArray(encoded.size)
     encoded.copyInto(result, endIndex = 2)
     var input = 2
     var output = 2
     while (input + 1 < encoded.size) {
         val start = input
-        require(byte(input) == 255) { "The photo encoder returned an invalid JPEG marker." }
-        while (input < encoded.size && byte(input) == 255) input++
+        require(byte(input) == JPEG_MARKER_PREFIX) { "The photo encoder returned an invalid JPEG marker." }
+        while (input < encoded.size && byte(input) == JPEG_MARKER_PREFIX) input++
         require(input < encoded.size) { "The photo encoder returned an incomplete JPEG marker." }
         val marker = byte(input++)
-        require(marker !in listOf(0, 0xd8, 0xd9)) { "The photo encoder returned an invalid JPEG header." }
-        if (marker == 1 || marker in 0xd0..0xd7) {
+        require(marker !in listOf(0, JPEG_START_MARKER, JPEG_END_MARKER)) { "The photo encoder returned an invalid JPEG header." }
+        if (marker == 1 || marker in JPEG_RESTART_FIRST..JPEG_RESTART_LAST) {
             encoded.copyInto(result, output, start, input)
             output += input - start
             continue
@@ -261,12 +278,12 @@ private fun stripGeneratedJpegMetadata(encoded: ByteArray): ByteArray {
         require(input + 2 <= encoded.size) { "The photo encoder returned a truncated JPEG segment." }
         val length = word(input)
         require(length >= 2 && length <= encoded.size - input) { "The photo encoder returned a truncated JPEG segment." }
-        if (marker == 0xda) {
+        if (marker == JPEG_START_OF_SCAN) {
             encoded.copyInto(result, output, start)
             return result.copyOf(output + encoded.size - start)
         }
         input += length
-        if (marker !in listOf(0xe1, 0xed, 0xfe)) {
+        if (marker !in listOf(JPEG_APP1_METADATA, JPEG_APP13_METADATA, JPEG_COMMENT_METADATA)) {
             encoded.copyInto(result, output, start, input)
             output += input - start
         }
@@ -286,3 +303,33 @@ private inline fun <T : CPointed, R> withOwnedCf(
         CFRelease(owned)
     }
 }
+
+private const val MAX_DECODE_EDGE = 1024
+private const val MAX_SOURCE_EDGE = 32768
+private const val MAX_SOURCE_PIXELS = 100_000_000L
+private const val BITS_PER_COMPONENT = 8uL
+private const val JPEG_QUALITY_HIGH = 0.88
+private const val JPEG_QUALITY_BALANCED = 0.72
+private const val JPEG_QUALITY_MEDIUM = 0.56
+private const val JPEG_QUALITY_LOW = 0.40
+private const val JPEG_QUALITY_MINIMUM = 0.28
+private const val JPEG_MARKER_PREFIX = 255
+private const val BYTE_RADIX = 256
+private const val JPEG_START_OF_IMAGE = 0xffd8
+private const val JPEG_END_OF_IMAGE = 0xffd9
+private const val JPEG_START_MARKER = 0xd8
+private const val JPEG_END_MARKER = 0xd9
+private const val JPEG_RESTART_FIRST = 0xd0
+private const val JPEG_RESTART_LAST = 0xd7
+private const val JPEG_START_OF_SCAN = 0xda
+private const val JPEG_APP1_METADATA = 0xe1
+private const val JPEG_APP13_METADATA = 0xed
+private const val JPEG_COMMENT_METADATA = 0xfe
+private const val MIN_JPEG_BYTES = 4
+
+private const val PROFILE_CROP_OVERSAMPLE_FACTOR = 4
+private const val REDUCED_EDGE_NUMERATOR = 3
+private const val REDUCED_EDGE_DENOMINATOR = 4
+private const val ENCODED_RGBA_BYTES_PER_PIXEL = 4
+private const val NATIVE_RGBA_BYTES_PER_PIXEL = 4u
+private const val ENCODED_METADATA_ALLOWANCE = 65536

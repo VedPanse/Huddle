@@ -1,8 +1,5 @@
-@file:OptIn(kotlin.uuid.ExperimentalUuidApi::class)
-
 package com.kotlinfoundation.koko.presentation.components.canvas
 
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCrop
@@ -36,34 +33,102 @@ internal class CanvasObjectEditor(
     private val onEffect: (CanvasWorkspaceEffect) -> Unit,
     private val fitContent: () -> Unit,
 ) {
+    private val operations = ElementOperations(this)
+
+    /** Versioned object construction and state access stay private to this editor owner. */
+    private class ElementOperations(
+        private val owner: CanvasObjectEditor,
+    ) {
+        fun addElement(
+            content: CanvasContent,
+            width: Double,
+            height: Double,
+        ) = with(owner) {
+            val state = currentState()
+            if (state.elements.size >= CanvasLimits.MAX_ELEMENTS) return@with
+            val element =
+                CanvasElement(
+                    Uuid.random().toString(),
+                    state.shared.userId,
+                    safeBounds(
+                        state.viewport.center.x - width / 2,
+                        state.viewport.center.y - height / 2,
+                        width,
+                        height,
+                    ),
+                    content,
+                    zIndex = operations.nextZ(),
+                )
+            commit(CanvasCommand.Add(element))
+            operations.change {
+                it.copy(
+                    tool = CanvasTool.SELECT,
+                    selection = setOf(element.id),
+                    optimistic = it.optimistic + (element.id to element.copy(version = 1)),
+                )
+            }
+        }
+
+        fun selectionBounds() =
+            with(owner) {
+                unionBounds(currentState().selectedElements.map { it.bounds })
+            }
+
+        fun locked(id: String): Boolean =
+            with(owner) {
+                currentState().shared.leases[id]?.let { it != currentState().shared.userId } ?: false
+            }
+
+        fun nextZ(): Int =
+            with(owner) {
+                (currentState().elements.maxOfOrNull { it.zIndex } ?: -1) + 1
+            }
+
+        inline fun change(block: (CanvasWorkspaceUiState) -> CanvasWorkspaceUiState) =
+            with(owner) {
+                updateState(block(currentState()))
+            }
+
+        fun addShape(kind: CanvasAddKind) =
+            with(owner) {
+                operations.addElement(
+                    CanvasContent.Shape(
+                        when (kind) {
+                            CanvasAddKind.ELLIPSE -> CanvasShapeKind.ELLIPSE
+                            CanvasAddKind.LINE -> CanvasShapeKind.LINE
+                            CanvasAddKind.ARROW -> CanvasShapeKind.ARROW
+                            else -> CanvasShapeKind.RECTANGLE
+                        },
+                        strokeArgb = currentState().colorArgb,
+                    ),
+                    width = 260.0,
+                    height = 180.0,
+                )
+            }
+    }
+
     fun addTemplate(event: CanvasWorkspaceUiEvent.AddTemplate) {
         val state = currentState()
-        if (!state.canEdit || state.elements.size > CanvasLimits.MAX_ELEMENTS - 6) return
+        if (!state.canEdit || state.elements.size > CanvasLimits.MAX_ELEMENTS - TEMPLATE_ELEMENT_RESERVATION) return
         val center = state.viewport.center
         val group = Uuid.random().toString()
         val specifications = canvasTemplateContent(event, center)
         if (event.template == CanvasTemplate.PHOTO_ANNOTATION) {
-            onEffect(CanvasWorkspaceEffect.ImportPhoto(CanvasPoint(center.x - 160, center.y)))
+            onEffect(CanvasWorkspaceEffect.ImportPhoto(CanvasPoint(x = center.x - 160, y = center.y)))
         }
         val elements =
-            specifications.mapIndexed {
-                index,
-                (
-                    bounds,
-                    content,
-                ),
-                ->
+            specifications.mapIndexed { index, (bounds, content) ->
                 CanvasElement(
                     Uuid.random().toString(),
                     state.shared.userId,
                     bounds,
                     content,
-                    zIndex = nextZ() + index,
+                    zIndex = operations.nextZ() + index,
                     groupId = if (content is CanvasContent.Frame) null else group,
                 )
             }
         elements.forEach { commit(CanvasCommand.Add(it)) }
-        change {
+        operations.change {
             it.copy(
                 optimistic =
                     it.optimistic +
@@ -80,7 +145,7 @@ internal class CanvasObjectEditor(
 
     fun add(kind: CanvasAddKind) {
         if (!currentState().canEdit || currentState().activeGameId != null) return
-        change { it.copy(panel = CanvasPanel.NONE) }
+        operations.change { it.copy(panel = CanvasPanel.NONE) }
         when (kind) {
             CanvasAddKind.PHOTO -> {
                 onEffect(CanvasWorkspaceEffect.ImportPhoto(currentState().viewport.center))
@@ -96,7 +161,7 @@ internal class CanvasObjectEditor(
             CanvasAddKind.VOTE,
             CanvasAddKind.STICKER,
             -> {
-                change { it.copy(editor = CanvasTextEditor(kind)) }
+                operations.change { it.copy(editor = CanvasTextEditor(kind)) }
             }
 
             CanvasAddKind.DRAW_GUESS -> {
@@ -106,27 +171,15 @@ internal class CanvasObjectEditor(
             }
 
             CanvasAddKind.TIMER -> {
-                addElement(CanvasContent.Widget(CanvasWidget.Timer()), 240.0, 160.0)
+                operations.addElement(CanvasContent.Widget(CanvasWidget.Timer()), width = 240.0, height = 160.0)
             }
 
             CanvasAddKind.DICE -> {
-                addElement(CanvasContent.Widget(CanvasWidget.Dice()), 160.0, 160.0)
+                operations.addElement(CanvasContent.Widget(CanvasWidget.Dice()), width = 160.0, height = 160.0)
             }
 
             else -> {
-                addElement(
-                    CanvasContent.Shape(
-                        when (kind) {
-                            CanvasAddKind.ELLIPSE -> CanvasShapeKind.ELLIPSE
-                            CanvasAddKind.LINE -> CanvasShapeKind.LINE
-                            CanvasAddKind.ARROW -> CanvasShapeKind.ARROW
-                            else -> CanvasShapeKind.RECTANGLE
-                        },
-                        strokeArgb = currentState().colorArgb,
-                    ),
-                    260.0,
-                    180.0,
-                )
+                operations.addShape(kind)
             }
         }
     }
@@ -140,20 +193,20 @@ internal class CanvasObjectEditor(
             update(existing.copy(content = content))
         } else {
             when (editor.kind) {
-                CanvasAddKind.FRAME -> addElement(content, 720.0, 480.0)
-                CanvasAddKind.STICKER -> addElement(content, 120.0, 120.0)
-                CanvasAddKind.VOTE -> addElement(content, 320.0, 280.0)
-                CanvasAddKind.NOTE -> addElement(content, 240.0, 220.0)
-                else -> addElement(content, 360.0, 120.0)
+                CanvasAddKind.FRAME -> operations.addElement(content, width = 720.0, height = 480.0)
+                CanvasAddKind.STICKER -> operations.addElement(content, width = 120.0, height = 120.0)
+                CanvasAddKind.VOTE -> operations.addElement(content, width = 320.0, height = 280.0)
+                CanvasAddKind.NOTE -> operations.addElement(content, width = 240.0, height = 220.0)
+                else -> operations.addElement(content, width = 360.0, height = 120.0)
             }
         }
         releaseSelection()
-        change { it.copy(editor = null) }
+        operations.change { it.copy(editor = null) }
     }
 
     fun editText() {
         val element = currentState().selectedElements.singleOrNull() ?: return
-        if (locked(element.id) || !currentState().canEdit) return
+        if (operations.locked(element.id) || !currentState().canEdit) return
         val editor =
             when (val content = element.content) {
                 is CanvasContent.Text -> CanvasTextEditor(CanvasAddKind.TEXT, content.text, element.id)
@@ -163,140 +216,156 @@ internal class CanvasObjectEditor(
             }
         if (editor != null) {
             commit(CanvasCommand.AcquireLease(element.id))
-            change { it.copy(editor = editor) }
+            operations.change { it.copy(editor = editor) }
         }
     }
 
-    private fun addElement(
-        content: CanvasContent,
-        width: Double,
-        height: Double,
-    ) {
-        val state = currentState()
-        if (state.elements.size >= CanvasLimits.MAX_ELEMENTS) return
-        val element =
-            CanvasElement(
-                Uuid.random().toString(),
-                state.shared.userId,
-                safeBounds(
-                    state.viewport.center.x - width / 2,
-                    state.viewport.center.y - height / 2,
-                    width,
-                    height,
-                ),
-                content,
-                zIndex = nextZ(),
-            )
-        commit(CanvasCommand.Add(element))
-        change {
-            it.copy(
-                tool = CanvasTool.SELECT,
-                selection = setOf(element.id),
-                optimistic = it.optimistic + (element.id to element.copy(version = 1)),
-            )
-        }
-    }
+    private val selectionActions = SelectionActions(this)
 
     fun editSelection(action: CanvasEditAction) {
-        val state = currentState()
-        if (!state.canEdit || state.selectedElements.any { locked(it.id) }) return
-        when (action) {
-            CanvasEditAction.DELETE -> {
-                state.selectedElements.forEach {
-                    commit(CanvasCommand.Delete(it.id, it.version))
-                    change { current ->
-                        current.copy(
-                            optimistic = current.optimistic + (it.id to null),
-                            selection =
-                                current.selection - it.id,
+        selectionActions.apply(action)
+    }
+
+    /** Selection actions retain the caller's admission snapshot and the same optimistic command order. */
+    private class SelectionActions(
+        private val owner: CanvasObjectEditor,
+    ) {
+        fun apply(action: CanvasEditAction) =
+            with(owner) {
+                val state = currentState()
+                if (!state.canEdit || state.selectedElements.any { operations.locked(it.id) }) return@with
+                when (action) {
+                    CanvasEditAction.DELETE, CanvasEditAction.DUPLICATE, CanvasEditAction.GROUP,
+                    CanvasEditAction.UNGROUP, CanvasEditAction.FRONT, CanvasEditAction.BACK,
+                    -> structure(state, action)
+
+                    CanvasEditAction.ROTATE_LEFT, CanvasEditAction.ROTATE_RIGHT,
+                    CanvasEditAction.GROW, CanvasEditAction.SHRINK,
+                    -> geometry(action)
+
+                    CanvasEditAction.CROP_SQUARE, CanvasEditAction.CROP_RESET -> crop(action)
+                }
+            }
+
+        private fun structure(
+            state: CanvasWorkspaceUiState,
+            action: CanvasEditAction,
+        ) = with(owner) {
+            when (action) {
+                CanvasEditAction.DELETE -> {
+                    state.selectedElements.forEach {
+                        commit(CanvasCommand.Delete(it.id, it.version))
+                        operations.change { current ->
+                            current.copy(
+                                optimistic = current.optimistic + (it.id to null),
+                                selection =
+                                    current.selection - it.id,
+                            )
+                        }
+                    }
+                }
+
+                CanvasEditAction.DUPLICATE -> {
+                    val group = if (state.selectedElements.size > 1) Uuid.random().toString() else null
+                    val copies =
+                        state.selectedElements.mapIndexed { index, element ->
+                            element.copy(
+                                id = Uuid.random().toString(),
+                                authorId = state.shared.userId,
+                                bounds = element.bounds.copy(x = element.bounds.x + 24, y = element.bounds.y + 24),
+                                version = 0,
+                                groupId = group,
+                                zIndex = operations.nextZ() + index,
+                            )
+                        }
+                    copies.forEach { commit(CanvasCommand.Add(it)) }
+                    operations.change {
+                        it.copy(
+                            optimistic = it.optimistic + copies.associate { element -> element.id to element.copy(version = 1) },
+                            selection = copies.map { element -> element.id }.toSet(),
                         )
                     }
                 }
-            }
 
-            CanvasEditAction.DUPLICATE -> {
-                val group = if (state.selectedElements.size > 1) Uuid.random().toString() else null
-                val copies =
-                    state.selectedElements.mapIndexed { index, element ->
-                        element.copy(
-                            id = Uuid.random().toString(),
-                            authorId = state.shared.userId,
-                            bounds = element.bounds.copy(x = element.bounds.x + 24, y = element.bounds.y + 24),
-                            version = 0,
-                            groupId = group,
-                            zIndex = nextZ() + index,
-                        )
-                    }
-                copies.forEach { commit(CanvasCommand.Add(it)) }
-                change {
-                    it.copy(
-                        optimistic = it.optimistic + copies.associate { element -> element.id to element.copy(version = 1) },
-                        selection = copies.map { element -> element.id }.toSet(),
-                    )
+                CanvasEditAction.GROUP -> {
+                    val id = Uuid.random().toString()
+                    mutateSelected { it.copy(groupId = id) }
                 }
-            }
 
-            CanvasEditAction.GROUP -> {
-                val id = Uuid.random().toString()
-                mutateSelected { it.copy(groupId = id) }
-            }
-
-            CanvasEditAction.UNGROUP -> {
-                mutateSelected { it.copy(groupId = null) }
-            }
-
-            CanvasEditAction.FRONT -> {
-                var z = nextZ()
-                mutateSelected { it.copy(zIndex = z++) }
-            }
-
-            CanvasEditAction.BACK -> {
-                var z = (state.elements.minOfOrNull { it.zIndex } ?: 0) - state.selection.size
-                mutateSelected { it.copy(zIndex = z++) }
-            }
-
-            CanvasEditAction.ROTATE_LEFT -> {
-                transformSelection(
-                    CanvasTransform(rotationDegrees = -15.0, pivot = selectionBounds()?.center ?: return),
-                )
-            }
-
-            CanvasEditAction.ROTATE_RIGHT -> {
-                transformSelection(
-                    CanvasTransform(rotationDegrees = 15.0, pivot = selectionBounds()?.center ?: return),
-                )
-            }
-
-            CanvasEditAction.GROW -> {
-                transformSelection(CanvasTransform(scale = 1.1, pivot = selectionBounds()?.center ?: return))
-            }
-
-            CanvasEditAction.SHRINK -> {
-                transformSelection(CanvasTransform(scale = 1 / 1.1, pivot = selectionBounds()?.center ?: return))
-            }
-
-            CanvasEditAction.CROP_SQUARE -> {
-                mutateSelected { element ->
-                    val photo = element.content as? CanvasContent.Photo
-                    if (photo == null) element else element.copy(content = photo.copy(crop = CanvasCrop(0.15, 0.15, 0.85, 0.85)))
+                CanvasEditAction.UNGROUP -> {
+                    mutateSelected { it.copy(groupId = null) }
                 }
-            }
 
-            CanvasEditAction.CROP_RESET -> {
-                mutateSelected { element ->
-                    val photo = element.content as? CanvasContent.Photo
-                    if (photo == null) element else element.copy(content = photo.copy(crop = CanvasCrop()))
+                CanvasEditAction.FRONT -> {
+                    var z = operations.nextZ()
+                    mutateSelected { it.copy(zIndex = z++) }
+                }
+
+                CanvasEditAction.BACK -> {
+                    var z = (state.elements.minOfOrNull { it.zIndex } ?: 0) - state.selection.size
+                    mutateSelected { it.copy(zIndex = z++) }
+                }
+
+                else -> {
+                    Unit
                 }
             }
         }
+
+        private fun geometry(action: CanvasEditAction) =
+            with(owner) {
+                val pivot = operations.selectionBounds()?.center ?: return@with
+                val transform =
+                    when (action) {
+                        CanvasEditAction.ROTATE_LEFT -> CanvasTransform(rotationDegrees = -15.0, pivot = pivot)
+                        CanvasEditAction.ROTATE_RIGHT -> CanvasTransform(rotationDegrees = 15.0, pivot = pivot)
+                        CanvasEditAction.GROW -> CanvasTransform(scale = 1.1, pivot = pivot)
+                        CanvasEditAction.SHRINK -> CanvasTransform(scale = 1 / 1.1, pivot = pivot)
+                        else -> return@with
+                    }
+                transformSelection(transform)
+            }
+
+        private fun crop(action: CanvasEditAction) =
+            with(owner) {
+                when (action) {
+                    CanvasEditAction.CROP_SQUARE -> {
+                        mutateSelected { element ->
+                            val photo = element.content as? CanvasContent.Photo
+                            if (photo ==
+                                null
+                            ) {
+                                element
+                            } else {
+                                element.copy(content = photo.copy(crop = CanvasCrop(left = 0.15, top = 0.15, right = 0.85, bottom = 0.85)))
+                            }
+                        }
+                    }
+
+                    CanvasEditAction.CROP_RESET -> {
+                        mutateSelected { element ->
+                            val photo = element.content as? CanvasContent.Photo
+                            if (photo == null) element else element.copy(content = photo.copy(crop = CanvasCrop()))
+                        }
+                    }
+
+                    else -> {
+                        Unit
+                    }
+                }
+            }
     }
 
     fun transformSelection(transform: CanvasTransform) {
         val state = currentState()
-        if (!state.canEdit || state.selectedElements.isEmpty() || state.selectedElements.any { locked(it.id) }) return
+        if (!state.canEdit || state.selectedElements.isEmpty() || state.selectedElements.any { operations.locked(it.id) }) return
         val changed = runCatching { state.selectedElements.associate { it.id to transformed(it, transform) } }.getOrNull() ?: return
         commit(CanvasCommand.Transform(state.selectedElements.map { CanvasVersion(it.id, it.version) }, transform))
-        change { it.copy(optimistic = it.optimistic + changed.mapValues { (_, element) -> element.copy(version = element.version + 1) }) }
+        operations.change {
+            it.copy(
+                optimistic = it.optimistic + changed.mapValues { (_, element) -> element.copy(version = element.version + 1) },
+            )
+        }
     }
 
     fun editColor(argb: Long) =
@@ -316,7 +385,7 @@ internal class CanvasObjectEditor(
     fun mutateSelected(transform: (CanvasElement) -> CanvasElement) {
         val state = currentState()
         if (state.canEdit) {
-            state.selectedElements.filterNot { locked(it.id) }.forEach { element ->
+            state.selectedElements.filterNot { operations.locked(it.id) }.forEach { element ->
                 val next = transform(element)
                 if (next != element) update(next)
             }
@@ -325,20 +394,12 @@ internal class CanvasObjectEditor(
 
     fun update(element: CanvasElement) {
         commit(CanvasCommand.Update(element.id, element.version, element))
-        change { it.copy(optimistic = it.optimistic + (element.id to element.copy(version = element.version + 1))) }
+        operations.change { it.copy(optimistic = it.optimistic + (element.id to element.copy(version = element.version + 1))) }
     }
 
     fun releaseSelection() {
         currentState().selection.forEach { commit(CanvasCommand.ReleaseLease(it)) }
     }
-
-    private fun selectionBounds() = unionBounds(currentState().selectedElements.map { it.bounds })
-
-    private fun locked(id: String): Boolean = currentState().shared.leases[id]?.let { it != currentState().shared.userId } ?: false
-
-    private fun nextZ(): Int = (currentState().elements.maxOfOrNull { it.zIndex } ?: -1) + 1
-
-    private inline fun change(block: (CanvasWorkspaceUiState) -> CanvasWorkspaceUiState) {
-        updateState(block(currentState()))
-    }
 }
+
+private const val TEMPLATE_ELEMENT_RESERVATION = 6

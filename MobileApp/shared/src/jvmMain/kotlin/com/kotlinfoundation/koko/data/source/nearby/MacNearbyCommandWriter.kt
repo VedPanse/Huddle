@@ -6,29 +6,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedSendChannelException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import java.io.ByteArrayOutputStream
-import java.io.EOFException
 import java.io.IOException
-import java.io.InputStream
-import java.nio.ByteBuffer
-import java.nio.charset.CodingErrorAction
-import java.nio.file.Files
-import java.nio.file.Path
-import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -63,7 +43,7 @@ internal class MacNearbyCommandWriter(
         bytes: ByteArray,
         onFailure: (String) -> Unit = {},
     ) {
-        suspendCancellableCoroutine<Unit> { continuation ->
+        suspendCancellableCoroutine { continuation ->
             val completed = AtomicBoolean(false)
             val deadline =
                 synchronized(stateLock) {
@@ -71,17 +51,21 @@ internal class MacNearbyCommandWriter(
                         null
                     } else {
                         pending.add(continuation)
-                        watchdog.schedule({
-                            if (completed.compareAndSet(false, true)) {
-                                val message =
-                                    "Huddle's Bluetooth helper stopped responding. " +
-                                        "Connections were closed; retry nearby discovery."
-                                onFailure(message)
-                                process.destroyForcibly()
-                                pending.remove(continuation)
-                                continuation.resumeWithException(IOException(message))
-                            }
-                        }, timeoutMillis, TimeUnit.MILLISECONDS)
+                        watchdog.schedule(
+                            {
+                                if (completed.compareAndSet(false, true)) {
+                                    val message =
+                                        "Huddle's Bluetooth helper stopped responding. " +
+                                            "Connections were closed; retry nearby discovery."
+                                    onFailure(message)
+                                    process.destroyForcibly()
+                                    pending.remove(continuation)
+                                    continuation.resumeWithException(IOException(message))
+                                }
+                            },
+                            timeoutMillis,
+                            TimeUnit.MILLISECONDS,
+                        )
                     }
                 }
             if (deadline == null) {
@@ -99,7 +83,10 @@ internal class MacNearbyCommandWriter(
             workers.launch {
                 try {
                     if (!continuation.isActive) return@launch
+                    // workers uses the injected background dispatcher; the independent watchdog releases a stalled pipe.
+                    @Suppress("BlockingMethodInNonBlockingContext")
                     process.outputStream.write(bytes)
+                    @Suppress("BlockingMethodInNonBlockingContext")
                     process.outputStream.flush()
                     if (completed.compareAndSet(false, true)) continuation.resume(Unit)
                 } catch (error: IOException) {

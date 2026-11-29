@@ -20,19 +20,23 @@ data class CanvasSavedWork(
     init {
         requireValidDrawingId(id)
         requireValidDrawingId(ownerId)
-        require(title.isNotBlank() && title.length <= 160 && title.none { it < ' ' }) { "Invalid saved canvas title." }
         require(
-            participants.size in 1..48 && participants
+            title.isNotBlank() && title.length <= SavedWorkLimits.MAX_TITLE_LENGTH && title.none { it < ' ' },
+        ) { "Invalid saved canvas title." }
+        require(
+            participants.size in 1..SavedWorkLimits.MAX_PARTICIPANTS && participants
                 .map {
                     it.id
                 }.distinct()
                 .size == participants.size,
         ) { "Invalid saved canvas participants." }
-        require(documentJson.isNotBlank() && documentJson.length <= 8 * 1024 * 1024) { "The saved canvas is too large." }
-        require(startedAtEpochMillis >= 0 && updatedAtEpochMillis >= startedAtEpochMillis) { "Invalid saved canvas dates." }
-        require(assetIds.size <= 256 && assetIds.distinct().size == assetIds.size) { "Too many canvas assets." }
+        require(
+            documentJson.isNotBlank() && documentJson.length <= SavedWorkLimits.MAX_DOCUMENT_CHARACTERS,
+        ) { "The saved canvas is too large." }
+        require(startedAtEpochMillis in 0..updatedAtEpochMillis) { "Invalid saved canvas dates." }
+        require(assetIds.size <= SavedWorkLimits.MAX_ASSETS && assetIds.distinct().size == assetIds.size) { "Too many canvas assets." }
         assetIds.forEach(::requireValidDrawingId)
-        require(replayJson.length <= 8 * 1024 * 1024) { "The saved replay is too large." }
+        require(replayJson.length <= SavedWorkLimits.MAX_REPLAY_CHARACTERS) { "The saved replay is too large." }
     }
 }
 
@@ -50,3 +54,12 @@ data class CanvasSavedWorkSummary(
     val updatedAtEpochMillis: Long,
     val preview: CanvasDocument? = null,
 )
+
+/** Local checkpoint limits retain full records while bounding any single decoded value. */
+object SavedWorkLimits {
+    const val MAX_TITLE_LENGTH = 160
+    const val MAX_PARTICIPANTS = 48
+    const val MAX_DOCUMENT_CHARACTERS = 8 * 1024 * 1024
+    const val MAX_REPLAY_CHARACTERS = 8 * 1024 * 1024
+    const val MAX_ASSETS = 256
+}

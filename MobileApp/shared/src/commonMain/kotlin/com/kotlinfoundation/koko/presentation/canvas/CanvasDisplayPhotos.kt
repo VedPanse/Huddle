@@ -14,9 +14,10 @@ internal fun visibleCanvasPhotoIds(
     viewport: CanvasBounds,
 ): List<String> =
     document.elements
+        .asSequence()
         .filter { element ->
             if (element.content !is CanvasContent.Photo) return@filter false
-            val angle = element.rotationDegrees * PI / 180
+            val angle = element.rotationDegrees * PI / HALF_CIRCLE_DEGREES
             val halfWidth = (abs(cos(angle)) * element.bounds.width + abs(sin(angle)) * element.bounds.height) / 2
             val halfHeight = (abs(sin(angle)) * element.bounds.width + abs(cos(angle)) * element.bounds.height) / 2
             val center = element.bounds.center
@@ -31,6 +32,7 @@ internal fun visibleCanvasPhotoIds(
         ).map { (it.content as CanvasContent.Photo).assetId }
         .distinct()
         .take(MAX_DISPLAY_PHOTOS)
+        .toList()
 
 /** A display cache is independent from export, which resolves every selected photo separately. */
 internal fun boundedCanvasPhotoCache(
@@ -40,13 +42,16 @@ internal fun boundedCanvasPhotoCache(
     val result = linkedMapOf<String, ByteArray>()
     var bytes = 0L
     for (id in ids.distinct().take(MAX_DISPLAY_PHOTOS)) {
-        val image = available[id] ?: continue
-        if (bytes + image.size > MAX_DISPLAY_PHOTO_BYTES) continue
-        result[id] = image
-        bytes += image.size
+        val image = available[id]
+        if (image != null && bytes + image.size <= MAX_DISPLAY_PHOTO_BYTES) {
+            result[id] = image
+            bytes += image.size
+        }
     }
     return result
 }
 
 internal const val MAX_DISPLAY_PHOTOS = 32
 internal const val MAX_DISPLAY_PHOTO_BYTES = 8 * 1024 * 1024
+
+private const val HALF_CIRCLE_DEGREES = 180

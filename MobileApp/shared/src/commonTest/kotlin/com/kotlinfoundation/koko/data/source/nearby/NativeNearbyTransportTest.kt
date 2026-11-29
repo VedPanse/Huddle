@@ -2,12 +2,14 @@ package com.kotlinfoundation.koko.data.source.nearby
 
 import com.kotlinfoundation.koko.data.BackgroundExecutor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -460,24 +462,36 @@ class NativeNearbyTransportTest {
                     triggerFailure(listener)
                     runCurrent()
 
-                    val error = assertIs<IllegalStateException>(assertNotNull(commandResult).exceptionOrNull())
-                    assertEquals(1, reportedErrors.size)
-                    assertEquals(error.message, events.filterIsInstance<NearbyTransportEvent.Failure>().single().message)
-                    assertTerminalDisconnect(events, "peer")
-                    assertTrue(collector.isCompleted)
-                    assertFalse(collector.isCancelled)
-                    assertEquals(1, driver.closeCount)
-                    assertNull(driver.callbacks)
-                    val eventCount = events.size
-                    driver.complete(0)
-                    listener.failure("Late native failure")
-                    runCurrent()
-                    assertEquals(eventCount, events.size)
-                    transport.close()
-                    assertEquals(1, driver.closeCount)
+                    assertFailureTeardown(driver, transport, listener, collector, events, reportedErrors, commandResult)
                 }
             }
         }
+
+    private fun TestScope.assertFailureTeardown(
+        driver: FakeNativeNearbyDriver,
+        transport: NativeNearbyTransport,
+        listener: NativeNearbyListener,
+        collector: Job,
+        events: MutableList<NearbyTransportEvent>,
+        reportedErrors: List<Exception>,
+        commandResult: Result<Unit>?,
+    ) {
+        val error = assertIs<IllegalStateException>(assertNotNull(commandResult).exceptionOrNull())
+        assertEquals(1, reportedErrors.size)
+        assertEquals(error.message, events.filterIsInstance<NearbyTransportEvent.Failure>().single().message)
+        assertTerminalDisconnect(events, "peer")
+        assertTrue(collector.isCompleted)
+        assertFalse(collector.isCancelled)
+        assertEquals(1, driver.closeCount)
+        assertNull(driver.callbacks)
+        val eventCount = events.size
+        driver.complete(0)
+        listener.failure("Late native failure")
+        runCurrent()
+        assertEquals(eventCount, events.size)
+        transport.close()
+        assertEquals(1, driver.closeCount)
+    }
 
     private fun assertTerminalDisconnect(
         events: List<NearbyTransportEvent>,
@@ -488,7 +502,7 @@ class NativeNearbyTransportTest {
         assertEquals(NearbyTransportEvent.Disconnected(endpointId), events.last())
     }
 
-    private fun announcement() = "HDL3:profile-id".encodeToByteArray()
+    private fun announcement() = "HDL4:profile-id".encodeToByteArray()
 
     private class FakeNativeNearbyDriver(
         private val autoComplete: Boolean = false,

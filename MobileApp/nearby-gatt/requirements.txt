@@ -1,0 +1,2 @@
+# Direct transport dependency, deliberately pinned. See README for OS dependencies.
+bleak==3.1.0

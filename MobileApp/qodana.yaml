@@ -1,0 +1,28 @@
+# Local Community analysis; no cloud token, baseline or automatic fixes.
+version: "1.0"
+linter: qodana-jvm-android
+withinDocker: true
+profile:
+  name: qodana.recommended
+include:
+  - name: IncorrectFormatting
+exclude:
+  - name: All
+    paths:
+      - .gradle
+      - .kotlin
+      - .idea
+      - build
+      - shared/build
+      - androidApp/build
+      - desktopApp/build
+      - nearby-gatt/build
+      - designsystem/build
+      - build-logic/build
+      - build-logic/.gradle
+      - iosApp/Pods
+      - iosApp/.build
+      - iosApp/.swiftpm
+      - nearby-macos/.build
+      - node_modules
+failThreshold: 0

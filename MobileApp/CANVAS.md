@@ -2,6 +2,8 @@
 
 ## Product behavior
 
+Current application targets are Android, iOS and JVM desktop. Native nearby sharing retains the no-internet/no-common-Wi-Fi requirement; the former web application is retired.
+
 Profile setup and editing use a dedicated full-screen black page. The Nearby screen and pending invitations are not rendered behind it. Name, photo, Orbital palette, validation and saving retain their existing Huddle state owner and stable local identity. An existing profile can return using Cancel, Escape or native Back; first-use setup requires a name before saving. Short screens and the on-screen keyboard retain a scrolling form. Prototype relaunch setup still prefills saved values without erasing work.
 
 The workspace is an expansive shared canvas with a private camera for each person. Pan and zoom never move another person's view. Draw with a pen or highlighter; erase whole strokes. Use Select to move, resize, rotate, duplicate, group, delete, or reorder objects. Hand navigates the canvas. Undo and redo apply to your own accepted changes and stop when another person's later edit makes restoration unsafe.
@@ -20,6 +22,14 @@ Clear is available to the host in More and requires confirmation. Leaving or ope
 
 A canvas with pending invitations is a private draft until someone else accepts. Accepted sessions save as huddles. Nearby scrolls into real local history, with lightweight document previews and pages of twenty records. Drafts reopen for editing. Accepted huddles reopen read-only and offer Edit a copy; archives do not rejoin former hosts. Opening a draft that belongs to a still-live native session forks it to avoid overwriting accepted work.
 
+Tapping a nearby person immediately sends an explicit invitation into a fresh/reused waiting studio. The inviter stays on Nearby and can invite others. Accepted guests enter Shared Studio, with the admitted roster and waiting caption, without a canvas or an Open canvas action. Admission is confirmed independently from document readiness; a waiting studio produces no saved-board archive. Selected people remain visible across decline, timeout and disconnection until the inviter removes them or retries.
+
+**Create huddle** opens the inviter’s full-page **Huddles together** chooser. Its history contains accepted archives whose stable participant IDs include everyone selected and the local person. Exact matches and larger former groups qualify; an archive missing anyone does not. Names, order and current endpoint IDs do not affect matching. Cards show their title, original people, date and bounded preview, without object counts. Metadata loads in pages of twenty, ordered by recency.
+
+**New huddle**, or tapping a past-board card, opens the current studio’s canvas. Required photos and archive membership are checked before publication. Preparation failure leaves guests waiting and preserves the selected group. The original archive remains unchanged; restored games use fresh lobbies and former extra participants are not invited automatically. Existing accepted guests enter automatically, and pending invitees join the open canvas after accepting. Full snapshots must finish before editing is ready. Back returns to inviting without ending the studio; Cancel huddle closes it. Removing a waiting member revokes that admission.
+
+The application announcement is **HDL4**; participating apps must be updated together. Native BLE transport and framing are unchanged. Guests cannot send canvas/media/game operations while waiting, and phase updates must come from their admitted host for the current activity. Delayed or duplicate updates cannot reopen another activity or regress its phase.
+
 Replay shows observed accepted checkpoints in order, including object edits, removals and clears. It retains at most 256 recent transitions and an exact starting checkpoint within an 8 MiB journal budget. It does not invent intermediate states skipped by a conflated observation. Private artist clues are never journaled. Playback does not edit the saved current document.
 
 Checkpoint writes coalesce over 500 ms. Leave explicitly flushes. Close attempts a final write, but abrupt process termination can lose the most recent pending window. Original legacy 4:3 histories remain readable; migration does not reconstruct sessions that were never saved.
@@ -28,7 +38,7 @@ Checkpoint writes coalesce over 500 ms. Leave explicitly flushes. Close attempts
 
 PNG export supports the viewport, selection or whole current document. The offscreen painter uses the live screen's font resolver and the same geometric primitives. Export resolves photo assets from durable storage instead of relying on the bounded display cache; unavailable media produces an error. Output is bounded to 4096 pixels per side and 16 MiB. A deliberate platform save picker chooses the destination.
 
-Import, download and export share one file-action slot. A nonmodal card reports choosing, preparing, waiting for a peer and saving without inventing a percentage; drawing remains available. The system picker supplies its own Cancel control. Preparation and peer waits can be cancelled from Huddle, and a safe failed or cancelled action offers an explicit retry. A result from a previous document, generation or view cannot mutate the current canvas. Once canonical insertion or an external save starts, an ambiguous failure offers no automatic retry. Cancelling does not recall bytes already sent to a peer or filesystem provider. Browser success means a download was requested, not a confirmed filesystem write.
+Import, download and export share one file-action slot. A nonmodal card reports choosing, preparing, waiting for a peer and saving without inventing a percentage; drawing remains available. The system picker supplies its own Cancel control. Preparation and peer waits can be cancelled from Huddle, and a safe failed or cancelled action offers an explicit retry. A result from a previous document, generation or view cannot mutate the current canvas. Once canonical insertion or an external save starts, an ambiguous failure offers no automatic retry. Cancelling does not recall bytes already sent to a peer or filesystem provider.
 
 ## Draw & Guess
 
@@ -47,6 +57,7 @@ Game projections are tailored to each recipient. Current words and private word 
 - `presentation/components/canvas`: deterministic editor controller, drawing surface, tools, cards and export painter.
 - `presentation/screens/huddle`: lifecycle/profile/navigation adapter with a pure state/event screen.
 - `presentation/screens/huddleprofile`: the full-page profile's immutable presentation state, typed events and pure UI.
+- `presentation/screens/huddlegroup`: source-owned invited groups, paged compatible-group history and a pure chooser UI; the Huddle state owner starts fresh native sessions.
 
 The native endpoint supplies actor identity independently of command data. The host checks admission, generation, expected object versions, duplicate operation IDs, reservations and resource budgets before committing. A single logical command represents a completed gesture; live previews can be dropped without losing accepted work. Deltas preserve canonical object order. Late joins and reconnects receive authoritative snapshots.
 
@@ -65,8 +76,10 @@ The native endpoint supplies actor identity independently of command data. The h
 | Game drawing per round | 128 KiB |
 | Replay | 256 transitions, 8 MiB |
 
-Native payloads remain bounded; larger documents/assets travel in pages with limits on concurrent buffers and idle transfers. Imported media is validated and content-addressed with SHA-256. Android/JVM media operations are implemented. iOS and both browser targets have bounded photo/profile preparation and PNG codecs. Physical iPhone picker/save/overwrite and photo annotation/export were exercised. Real JS/Wasm tests retain profile, document and photo bytes across a server-stopped offline reload and export identical PNGs. Browser download handoff cannot confirm a filesystem write; accessibility/repaint acceptance remains open. Native nearby capability remains explicit on each target.
+Native payloads remain bounded; larger documents/assets travel in pages with limits on concurrent buffers and idle transfers. Imported media is validated and content-addressed with SHA-256. Android, JVM and iOS have bounded photo/profile preparation and PNG codecs. Physical iPhone picker/save/overwrite and photo annotation/export were exercised. Native nearby capability remains explicit on each current target.
+
+Before web retirement, real JS/Wasm tests retained profile, document and photo bytes across a server-stopped offline reload and exported identical PNGs. Browser download handoff could not confirm a filesystem write, and accessibility/repaint acceptance was still open. These are historical results of a retired platform, not current requirements; the implementation record remains in `../PROGRESS_FEATURES.md`.
 
 ## Hardware acceptance still required
 
-Use physical devices and the packaged macOS app with Bluetooth enabled, no internet, and no shared Wi-Fi. The observed iPhone/Mac media, drawing and archive results are in [IOS_NEARBY.md](IOS_NEARBY.md); they do not close Android, three-device gameplay/recovery, radio-setting, range or measured latency acceptance. Browser-local media/persistence is tested separately from nearby capability. Emulators and the iOS simulator cannot establish Bluetooth interoperability or range. Automated protocol tests and headless renderings do not replace the remaining hardware checks.
+Use physical devices and the packaged macOS app with Bluetooth enabled, no internet, and no shared Wi-Fi. The observed iPhone/Mac media, drawing and archive results are in [IOS_NEARBY.md](IOS_NEARBY.md); they do not close Android, three-device gameplay/recovery, radio-setting, range or measured latency acceptance. Emulators and the iOS simulator cannot establish Bluetooth interoperability or range. Automated protocol tests and headless renderings do not replace the remaining hardware checks.

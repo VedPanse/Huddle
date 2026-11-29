@@ -9,6 +9,8 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
+    // This centralized settings DSL is the documented Gradle repository configuration boundary.
+    @Suppress("UnstableApiUsage")
     repositories {
         google {
             content {

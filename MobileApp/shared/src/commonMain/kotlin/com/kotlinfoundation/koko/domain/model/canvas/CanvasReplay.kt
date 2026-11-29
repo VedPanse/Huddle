@@ -19,11 +19,22 @@ data class CanvasReplay(
     }
 
     /** Conflated observations remain valid checkpoints; unobserved intermediate states are not invented. */
-    fun append(document: CanvasDocument): CanvasReplay {
-        if (document.id != base.id || document.revision < frame(frameCount - 1).revision) return CanvasReplay(document)
-        val previous = frame(frameCount - 1)
-        if (previous == document) return this
-        if (previous.revision == document.revision) return CanvasReplay(document)
+    fun append(document: CanvasDocument): CanvasReplay =
+        if (document.id != base.id || document.revision < frame(frameCount - 1).revision) {
+            CanvasReplay(document)
+        } else {
+            val previous = frame(frameCount - 1)
+            when {
+                previous == document -> this
+                previous.revision == document.revision -> CanvasReplay(document)
+                else -> appendChange(document, previous)
+            }
+        }
+
+    private fun appendChange(
+        document: CanvasDocument,
+        previous: CanvasDocument,
+    ): CanvasReplay {
         val previousById = previous.elements.associateBy { it.id }
         val nextIds = document.elements.map { it.id }.toSet()
         val step =

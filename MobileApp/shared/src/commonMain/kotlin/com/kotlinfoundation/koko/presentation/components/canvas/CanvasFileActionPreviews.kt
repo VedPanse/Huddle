@@ -12,6 +12,7 @@ import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWork
 
 @Preview(device = "spec:width=1280dp,height=900dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CanvasFileWaitingDesktopPreview() {
     FileActionPreview(
         CanvasFileActionUiState(
@@ -26,6 +27,7 @@ private fun CanvasFileWaitingDesktopPreview() {
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=420")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CanvasFilePreparingPhonePreview() {
     FileActionPreview(
         CanvasFileActionUiState(2, CanvasFileActionKind.IMPORT_PHOTO, CanvasFileActionStage.PREPARING, canCancel = true),
@@ -34,10 +36,11 @@ private fun CanvasFilePreparingPhonePreview() {
 
 @Preview(device = "spec:width=390dp,height=600dp,dpi=420")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CanvasFileFailedShortPhonePreview() {
     FileActionPreview(
         CanvasFileActionUiState(
-            3,
+            DOWNLOAD_ACTION_PREVIEW_ID,
             CanvasFileActionKind.DOWNLOAD,
             CanvasFileActionStage.FAILED,
             fileName = "Our plans for the afternoon.pdf",
@@ -49,8 +52,11 @@ private fun CanvasFileFailedShortPhonePreview() {
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=420")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CanvasFileCancellingPhonePreview() {
-    FileActionPreview(CanvasFileActionUiState(4, CanvasFileActionKind.IMPORT_PHOTO, CanvasFileActionStage.CANCELLING))
+    FileActionPreview(
+        CanvasFileActionUiState(CANCELLING_ACTION_PREVIEW_ID, CanvasFileActionKind.IMPORT_PHOTO, CanvasFileActionStage.CANCELLING),
+    )
 }
 
 @Composable
@@ -65,3 +71,6 @@ private fun FileActionPreview(action: CanvasFileActionUiState) {
         )
     }
 }
+
+private const val DOWNLOAD_ACTION_PREVIEW_ID = 3L
+private const val CANCELLING_ACTION_PREVIEW_ID = 4L

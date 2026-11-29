@@ -2,10 +2,10 @@ package com.kotlinfoundation.koko.presentation.screens.canvasworkspace
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,34 +31,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasBoardMenu
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasButton
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasChromeIcon
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasChromeIconButton
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasCopy
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasDrawingToolbar
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasFileActionCard
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasGameHeader
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasGlassScene
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasGlassSurface
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasInsertToolbar
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasSelectionTools
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasSessionToolbar
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasUndoRedoToolbar
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasViewportControls
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspaceBackground
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspacePanels
@@ -68,6 +55,7 @@ import com.kotlinfoundation.koko.presentation.components.canvas.canvasGlassSourc
 import com.kotlinfoundation.koko.presentation.components.canvas.canvasText
 import com.kotlinfoundation.koko.presentation.components.canvas.renderCanvasPng
 import com.kotlinfoundation.koko.presentation.components.canvas.unionBounds
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleTheme
 
 /** Repository-free scene. All changes leave through typed editor events. */
@@ -82,12 +70,7 @@ fun CanvasWorkspaceScreen(
         val textMeasurer = rememberTextMeasurer()
         val renderer: CanvasPngRenderer =
             remember(textMeasurer) {
-                {
-                    document,
-                    assets,
-                    bounds,
-                    maxDimension,
-                    ->
+                { document, assets, bounds, maxDimension ->
                     renderCanvasPng(document, assets, bounds, maxDimension, textMeasurer)
                 }
             }
@@ -96,20 +79,7 @@ fun CanvasWorkspaceScreen(
         CanvasGlassScene {
             BoxWithConstraints(
                 modifier.fillMaxSize().background(CanvasWorkspaceBackground).focusRequester(focus).focusable().onKeyEvent { event ->
-                    if (event.key == Key.Spacebar) {
-                        onUiEvent(CanvasWorkspaceUiEvent.SpacePressed(event.type == KeyEventType.KeyDown))
-                        true
-                    } else if (event.type != KeyEventType.KeyDown || uiState.editor != null) {
-                        false
-                    } else {
-                        val action = canvasKeyboardAction(event)
-                        if (action == null) {
-                            false
-                        } else {
-                            onUiEvent(action)
-                            true
-                        }
-                    }
+                    canvasWorkspaceKeyEvent(event, uiState, onUiEvent)
                 },
             ) {
                 val sidebarAvailable = maxWidth >= 1100.dp
@@ -122,182 +92,193 @@ fun CanvasWorkspaceScreen(
                     )
                 }
                 BoxWithConstraints(Modifier.fillMaxSize().padding(start = if (sidebarShown) 216.dp else 0.dp)) {
-                    val compact = maxWidth < 600.dp
-                    val singleRow = maxWidth >= 900.dp
-                    val narrow = maxWidth < 360.dp
-                    val edge = if (compact) 12.dp else 20.dp
-                    val headerBottom = if (singleRow) 78.dp else 130.dp
-                    val density = LocalDensity.current
-                    var gameHeaderHeight by remember(uiState.activeGameId) { mutableStateOf(0.dp) }
-                    val hasInspector =
-                        uiState.tool == CanvasTool.SELECT && uiState.selection.isNotEmpty() && uiState.panel == CanvasPanel.NONE &&
-                            uiState.editor == null
-                    CanvasWorkspaceSurface(uiState, onUiEvent, Modifier.canvasGlassSource())
-                    Box(
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .height(headerBottom)
-                            .background(Color(0xFF101010)),
-                    )
-                    Box(
-                        Modifier
-                            .align(
-                                Alignment.TopCenter,
-                            ).fillMaxWidth()
-                            .padding(horizontal = edge, vertical = if (compact) 10.dp else 14.dp),
-                    ) {
-                        if (singleRow) {
-                            Box(Modifier.fillMaxWidth().height(50.dp)) {
-                                Row(
-                                    Modifier.align(Alignment.CenterStart),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    if (sidebarAvailable && !sidebarShown) {
-                                        CanvasGlassSurface(cornerRadius = 22.dp) {
-                                            CanvasChromeIconButton(CanvasChromeIcon.SIDEBAR, canvasText(CanvasCopy.ShowSidebar), {
-                                                onUiEvent(CanvasWorkspaceUiEvent.SidebarVisibilityChanged(true))
-                                            }, Modifier.testTag("canvas-sidebar-show"))
-                                        }
-                                    }
-                                    CanvasBoardMenu(uiState, onUiEvent)
-                                }
-                                Row(
-                                    Modifier.align(Alignment.Center),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    CanvasUndoRedoToolbar(uiState, onUiEvent)
-                                    CanvasInsertToolbar(uiState, onUiEvent)
-                                }
-                                CanvasSessionToolbar(uiState, onUiEvent, modifier = Modifier.align(Alignment.CenterEnd))
-                            }
-                        } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    CanvasBoardMenu(uiState, onUiEvent, Modifier.weight(1f, fill = false))
-                                    CanvasSessionToolbar(uiState, onUiEvent, compact = compact)
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (!narrow) CanvasUndoRedoToolbar(uiState, onUiEvent)
-                                    CanvasInsertToolbar(uiState, onUiEvent, compact = compact)
-                                }
-                            }
-                        }
-                    }
-                    if (uiState.activeGame != null) {
-                        Box(
-                            Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = headerBottom, start = edge, end = edge)
-                                .fillMaxWidth()
-                                .heightIn(max = (maxHeight - headerBottom - 140.dp).coerceIn(44.dp, if (compact) 176.dp else 200.dp))
-                                .onSizeChanged { gameHeaderHeight = with(density) { it.height.toDp() } }
-                                .verticalScroll(rememberScrollState()),
-                        ) { CanvasGameHeader(uiState, onUiEvent, compact) }
-                    }
-                    CanvasDrawingToolbar(uiState, onUiEvent, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
-                    CanvasViewportControls(
-                        uiState,
-                        onUiEvent,
-                        Modifier.align(Alignment.BottomStart).padding(start = edge, bottom = if (compact) 84.dp else 16.dp),
-                        compact,
-                    )
-                    uiState.followPersonId?.let { id ->
-                        val name =
-                            uiState.shared.people
-                                .firstOrNull { it.id == id }
-                                ?.name
-                                .orEmpty()
-                        CanvasGlassSurface(Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp), cornerRadius = 22.dp) {
-                            Row(Modifier.padding(start = 14.dp, end = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    canvasText(CanvasCopy.Following, name),
-                                    color = Color(0xFFA9F4C5),
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                                CanvasButton(canvasText(CanvasCopy.StopFollow), { onUiEvent(CanvasWorkspaceUiEvent.FollowPerson(null)) })
-                            }
-                        }
-                    }
-                    if (hasInspector) {
-                        if (compact) {
-                            Box(Modifier.align(Alignment.BottomCenter).padding(start = edge, end = edge, bottom = 84.dp)) {
-                                CanvasSelectionTools(uiState, onUiEvent, compact = true)
-                            }
-                        } else {
-                            val bounds = unionBounds(uiState.selectedElements.map { it.bounds })
-                            val anchor = bounds?.let { uiState.viewport.screenAt(CanvasPoint(it.x + it.width, it.y)) }
-                            val contextX =
-                                ((anchor?.x ?: 0.0) + 20).coerceIn(
-                                    edge.value.toDouble(),
-                                    (maxWidth.value - 320).coerceAtLeast(edge.value).toDouble(),
-                                )
-                            val contextY =
-                                (anchor?.y ?: headerBottom.value.toDouble()).coerceIn(
-                                    headerBottom.value.toDouble(),
-                                    (
-                                        maxHeight.value -
-                                            440
-                                    ).coerceAtLeast(headerBottom.value).toDouble(),
-                                )
-                            Box(
-                                Modifier.align(Alignment.TopStart).offset(contextX.dp, contextY.dp).heightIn(
-                                    max =
-                                        (
-                                            maxHeight - contextY.dp -
-                                                84.dp
-                                        ).coerceAtLeast(44.dp),
-                                ),
-                            ) {
-                                CanvasSelectionTools(uiState, onUiEvent, compact = false)
-                            }
-                        }
-                    }
-                    CanvasWorkspacePanels(uiState, onUiEvent, compact, headerBottom, narrow)
-                    uiState.fileAction?.let { action ->
-                        CanvasFileActionCard(
-                            action,
-                            onUiEvent,
-                            Modifier
-                                .align(if (compact) Alignment.TopCenter else Alignment.BottomEnd)
-                                .padding(
-                                    start = edge,
-                                    end = edge,
-                                    top = if (compact) headerBottom + gameHeaderHeight + 12.dp else 0.dp,
-                                    bottom = if (compact) 0.dp else 96.dp,
-                                ).widthIn(max = 360.dp)
-                                .fillMaxWidth(),
-                        )
-                    }
-                    uiState.error?.let { message ->
-                        Row(
-                            Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = headerBottom + gameHeaderHeight, start = edge, end = edge)
-                                .background(
-                                    Color(0xFF3B2225),
-                                    androidx.compose.foundation.shape
-                                        .RoundedCornerShape(12.dp),
-                                ).padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                message,
-                                modifier = Modifier.weight(1f),
-                                color = Color(0xFFFFB9BC),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            CanvasButton(canvasText(CanvasCopy.ErrorClose), { onUiEvent(CanvasWorkspaceUiEvent.DismissError) })
-                        }
-                    }
+                    CanvasWorkspaceContent(uiState, onUiEvent, sidebarAvailable, sidebarShown)
                 }
             }
         }
     }
 }
+
+@Composable
+private fun BoxWithConstraintsScope.CanvasWorkspaceContent(
+    uiState: CanvasWorkspaceUiState,
+    onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    sidebarAvailable: Boolean,
+    sidebarShown: Boolean,
+) {
+    val compact = maxWidth < 600.dp
+    val singleRow = maxWidth >= 900.dp
+    val narrow = maxWidth < 360.dp
+    val edge = if (compact) 12.dp else 20.dp
+    val headerBottom = if (singleRow) 78.dp else 130.dp
+    var gameHeaderHeight by remember(uiState.activeGameId) { mutableStateOf(0.dp) }
+    val hasInspector =
+        uiState.tool == CanvasTool.SELECT && uiState.selection.isNotEmpty() && uiState.panel == CanvasPanel.NONE &&
+            uiState.editor == null
+    CanvasWorkspaceSurface(uiState, onUiEvent, Modifier.canvasGlassSource())
+    Box(
+        Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .height(headerBottom)
+            .background(Color(WORKSPACE_HEADER_ARGB)),
+    )
+    CanvasWorkspaceHeader(uiState, onUiEvent, compact, singleRow, narrow, edge, sidebarAvailable, sidebarShown)
+    if (uiState.activeGame != null) {
+        CanvasWorkspaceGame(uiState, onUiEvent, compact, headerBottom, edge, maxHeight) { gameHeaderHeight = it }
+    }
+    CanvasWorkspaceFloatingTools(uiState, onUiEvent, compact, edge)
+    if (hasInspector) {
+        CanvasWorkspaceInspector(uiState, onUiEvent, compact, edge, headerBottom, maxWidth, maxHeight)
+    }
+    CanvasWorkspacePanels(uiState, onUiEvent, compact, headerBottom, narrow)
+    CanvasWorkspaceFeedback(uiState, onUiEvent, compact, edge, headerBottom, gameHeaderHeight)
+}
+
+@Composable
+private fun BoxScope.CanvasWorkspaceGame(
+    uiState: CanvasWorkspaceUiState,
+    onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    compact: Boolean,
+    headerBottom: Dp,
+    edge: Dp,
+    maxHeight: Dp,
+    onHeight: (Dp) -> Unit,
+) {
+    val density = LocalDensity.current
+
+    Box(
+        Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = headerBottom, start = edge, end = edge)
+            .fillMaxWidth()
+            .heightIn(max = (maxHeight - headerBottom - 140.dp).coerceIn(44.dp, if (compact) 176.dp else 200.dp))
+            .onSizeChanged { onHeight(with(density) { it.height.toDp() }) }
+            .verticalScroll(rememberScrollState()),
+    ) { CanvasGameHeader(uiState, onUiEvent, compact) }
+}
+
+@Composable
+private fun BoxScope.CanvasWorkspaceFloatingTools(
+    uiState: CanvasWorkspaceUiState,
+    onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    compact: Boolean,
+    edge: Dp,
+) {
+    CanvasDrawingToolbar(uiState, onUiEvent, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+    CanvasViewportControls(
+        uiState,
+        onUiEvent,
+        Modifier.align(Alignment.BottomStart).padding(start = edge, bottom = if (compact) 84.dp else 16.dp),
+        compact,
+    )
+    uiState.followPersonId?.let { id ->
+        val name =
+            uiState.shared.people
+                .firstOrNull { it.id == id }
+                ?.name
+                .orEmpty()
+        CanvasGlassSurface(Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp), cornerRadius = 22.dp) {
+            Row(Modifier.padding(start = 14.dp, end = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    canvasText(CanvasCopy.Following, name),
+                    color = HuddlePalette.orbital.accent,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                CanvasButton(canvasText(CanvasCopy.StopFollow), { onUiEvent(CanvasWorkspaceUiEvent.FollowPerson(null)) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.CanvasWorkspaceInspector(
+    uiState: CanvasWorkspaceUiState,
+    onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    compact: Boolean,
+    edge: Dp,
+    headerBottom: Dp,
+    maxWidth: Dp,
+    maxHeight: Dp,
+) {
+    if (compact) {
+        Box(Modifier.align(Alignment.BottomCenter).padding(start = edge, end = edge, bottom = 84.dp)) {
+            CanvasSelectionTools(uiState, onUiEvent, compact = true)
+        }
+    } else {
+        val bounds = unionBounds(uiState.selectedElements.map { it.bounds })
+        val anchor = bounds?.let { uiState.viewport.screenAt(CanvasPoint(it.x + it.width, it.y)) }
+        val contextX =
+            ((anchor?.x ?: 0.0) + 20).coerceIn(
+                edge.value.toDouble(),
+                (maxWidth.value - INSPECTOR_WIDTH).coerceAtLeast(edge.value).toDouble(),
+            )
+        val maximumContextY = maxHeight.value - INSPECTOR_HEIGHT
+        val contextY =
+            (anchor?.y ?: headerBottom.value.toDouble()).coerceIn(
+                headerBottom.value.toDouble(),
+                maximumContextY.coerceAtLeast(headerBottom.value).toDouble(),
+            )
+        val availableHeight = maxHeight - contextY.dp - 84.dp
+        Box(
+            Modifier.align(Alignment.TopStart).offset(contextX.dp, contextY.dp).heightIn(
+                max = availableHeight.coerceAtLeast(44.dp),
+            ),
+        ) {
+            CanvasSelectionTools(uiState, onUiEvent, compact = false)
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.CanvasWorkspaceFeedback(
+    uiState: CanvasWorkspaceUiState,
+    onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    compact: Boolean,
+    edge: Dp,
+    headerBottom: Dp,
+    gameHeaderHeight: Dp,
+) {
+    uiState.fileAction?.let { action ->
+        CanvasFileActionCard(
+            action,
+            onUiEvent,
+            Modifier
+                .align(if (compact) Alignment.TopCenter else Alignment.BottomEnd)
+                .padding(
+                    start = edge,
+                    end = edge,
+                    top = if (compact) headerBottom + gameHeaderHeight + 12.dp else 0.dp,
+                    bottom = if (compact) 0.dp else 96.dp,
+                ).widthIn(max = 360.dp)
+                .fillMaxWidth(),
+        )
+    }
+    uiState.error?.let { message ->
+        Row(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = headerBottom + gameHeaderHeight, start = edge, end = edge)
+                .background(
+                    Color(WORKSPACE_ERROR_BACKGROUND_ARGB),
+                    androidx.compose.foundation.shape
+                        .RoundedCornerShape(12.dp),
+                ).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                message,
+                modifier = Modifier.weight(1f),
+                color = Color(WORKSPACE_ERROR_TEXT_ARGB),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            CanvasButton(canvasText(CanvasCopy.ErrorClose), { onUiEvent(CanvasWorkspaceUiEvent.DismissError) })
+        }
+    }
+}
+
+private const val WORKSPACE_HEADER_ARGB = 0xFF101010
+private const val WORKSPACE_ERROR_BACKGROUND_ARGB = 0xFF3B2225
+private const val WORKSPACE_ERROR_TEXT_ARGB = 0xFFFFB9BC
+private const val INSPECTOR_WIDTH = 320
+private const val INSPECTOR_HEIGHT = 440

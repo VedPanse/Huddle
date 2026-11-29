@@ -19,6 +19,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -48,23 +49,10 @@ class NearbyRoomRepositoryTest {
                 runCurrent()
                 host.invite("guest").getOrThrow()
                 host.createHuddle().getOrThrow()
-                val note =
-                    CanvasElement(
-                        "world-note",
-                        host.state.value.participantId,
-                        CanvasBounds(12_000.0, -4_000.0, 300.0, 220.0),
-                        CanvasContent.Note("Far beyond the original board"),
-                    )
+                val note = worldNote(host.state.value.participantId)
                 host.submitCanvas(CanvasCommand.Add(note)).getOrThrow()
                 runCurrent()
-                assertTrue(
-                    guest.canvasState.value.document.elements
-                        .isEmpty(),
-                )
-                assertTrue(
-                    observer.canvasState.value.document.elements
-                        .isEmpty(),
-                )
+                assertPrivateWorldObjects(guest, observer)
                 guest.acceptInvitation(requireNotNull(guest.peopleState.value.invitation).id).getOrThrow()
                 advanceTimeBy(20)
                 runCurrent()
@@ -75,27 +63,7 @@ class NearbyRoomRepositoryTest {
                         .single()
                         .bounds.x,
                 )
-                val text =
-                    CanvasElement(
-                        "guest-text",
-                        guest.state.value.participantId,
-                        CanvasBounds(-800.0, 2_000.0, 200.0, 80.0),
-                        CanvasContent.Text("Hello, offline"),
-                    )
-                guest.submitCanvas(CanvasCommand.Add(text)).getOrThrow()
-                runCurrent()
-                assertEquals(2, host.canvasState.value.document.elements.size)
-                assertEquals(host.canvasState.value.document, guest.canvasState.value.document)
-                assertTrue(
-                    observer.canvasState.value.document.elements
-                        .isEmpty(),
-                )
-                assertEquals(
-                    setOf(host.state.value.participantId, guest.state.value.participantId),
-                    host.canvasState.value.document.elements
-                        .map { it.authorId }
-                        .toSet(),
-                )
+                assertGuestCanEdit(host, guest, observer)
             } finally {
                 host.close()
                 guest.close()
@@ -120,20 +88,7 @@ class NearbyRoomRepositoryTest {
                 sam.startDiscovery().getOrThrow()
                 runCurrent()
 
-                assertEquals(
-                    "Sam",
-                    alex.peopleState.value.people
-                        .single()
-                        .profile.displayName,
-                )
-                assertEquals(
-                    jpegHeader(100, 100),
-                    sam.peopleState.value.people
-                        .single()
-                        .profile.photoBytes,
-                )
-                assertEquals(RoomConnectionStatus.IDLE, alex.state.value.status)
-                assertEquals(RoomConnectionStatus.IDLE, sam.state.value.status)
+                assertDiscoveredProfiles(alex, sam)
                 alex.invite("b").getOrThrow()
                 runCurrent()
                 val invitation = assertNotNull(sam.peopleState.value.invitation)
@@ -151,6 +106,9 @@ class NearbyRoomRepositoryTest {
                     alex.state.value.inviteLinks
                         .isEmpty(),
                 )
+                assertTrue(sam.sendStroke(stroke("stroke", sam.state.value.participantId), 0).isFailure)
+                alex.createHuddle().getOrThrow()
+                runCurrent()
                 assertTrue(sam.sendStroke(stroke("stroke", sam.state.value.participantId), 0).isSuccess)
                 runCurrent()
                 assertEquals(alex.state.value.board, sam.state.value.board)
@@ -165,6 +123,26 @@ class NearbyRoomRepositoryTest {
                 sam.close()
             }
         }
+
+    private fun assertDiscoveredProfiles(
+        alex: NearbyRoomRepository,
+        sam: NearbyRoomRepository,
+    ) {
+        assertEquals(
+            "Sam",
+            alex.peopleState.value.people
+                .single()
+                .profile.displayName,
+        )
+        assertEquals(
+            jpegHeader(100, 100),
+            sam.peopleState.value.people
+                .single()
+                .profile.photoBytes,
+        )
+        assertEquals(RoomConnectionStatus.IDLE, alex.state.value.status)
+        assertEquals(RoomConnectionStatus.IDLE, sam.state.value.status)
+    }
 
     @Test
     fun `late joining reconnecting clearing and leaving keep the host snapshot authoritative`() =
@@ -182,34 +160,20 @@ class NearbyRoomRepositoryTest {
                 runCurrent()
                 host.invite("b").getOrThrow()
                 runCurrent()
-                first
-                    .acceptInvitation(
-                        first.peopleState.value.invitation!!
-                            .id,
-                    ).getOrThrow()
+                acceptCurrentInvitation(first)
+                host.createHuddle().getOrThrow()
                 runCurrent()
                 first.sendStroke(stroke("one", first.state.value.participantId), 0).getOrThrow()
                 runCurrent()
 
                 host.invite("c").getOrThrow()
                 runCurrent()
-                second
-                    .acceptInvitation(
-                        second.peopleState.value.invitation!!
-                            .id,
-                    ).getOrThrow()
-                runCurrent()
+                acceptCurrentInvitation(second)
                 assertEquals(host.state.value.board, second.state.value.board)
                 assertEquals(3, second.state.value.participants.size)
                 assertTrue(first.clearBoard().isFailure)
 
-                network.disconnect("a", "b")
-                runCurrent()
-                assertEquals(RoomConnectionStatus.DISCONNECTED, first.state.value.status)
-                first.reconnect().getOrThrow()
-                runCurrent()
-                assertEquals(RoomConnectionStatus.CONNECTED, first.state.value.status)
-                assertEquals(host.state.value.board, first.state.value.board)
+                assertReconnect(network, host, first)
 
                 host.clearBoard().getOrThrow()
                 runCurrent()
@@ -263,7 +227,7 @@ class NearbyRoomRepositoryTest {
                 runCurrent()
                 assertNull(sam.peopleState.value.invitation)
                 assertEquals(2, alex.peopleState.value.people.size)
-                assertEquals(RoomConnectionStatus.IDLE, alex.state.value.status)
+                assertEquals(RoomConnectionStatus.CONNECTED, alex.state.value.status)
                 network.send("b", "a", byteArrayOf(1))
                 runCurrent()
                 assertTrue(
@@ -333,6 +297,81 @@ class NearbyRoomRepositoryTest {
                 sam.close()
             }
         }
+
+    private fun assertPrivateWorldObjects(
+        guest: NearbyRoomRepository,
+        observer: NearbyRoomRepository,
+    ) {
+        assertTrue(
+            guest.canvasState.value.document.elements
+                .isEmpty(),
+        )
+        assertTrue(
+            observer.canvasState.value.document.elements
+                .isEmpty(),
+        )
+    }
+
+    private suspend fun TestScope.assertGuestCanEdit(
+        host: NearbyRoomRepository,
+        guest: NearbyRoomRepository,
+        observer: NearbyRoomRepository,
+    ) {
+        val text = guestText(guest.state.value.participantId)
+        guest.submitCanvas(CanvasCommand.Add(text)).getOrThrow()
+        runCurrent()
+        assertEquals(2, host.canvasState.value.document.elements.size)
+        assertEquals(host.canvasState.value.document, guest.canvasState.value.document)
+        assertTrue(
+            observer.canvasState.value.document.elements
+                .isEmpty(),
+        )
+        assertEquals(
+            setOf(host.state.value.participantId, guest.state.value.participantId),
+            host.canvasState.value.document.elements
+                .map { it.authorId }
+                .toSet(),
+        )
+    }
+
+    private suspend fun TestScope.assertReconnect(
+        network: FakeNearbyNetwork,
+        host: NearbyRoomRepository,
+        first: NearbyRoomRepository,
+    ) {
+        network.disconnect("a", "b")
+        runCurrent()
+        assertEquals(RoomConnectionStatus.DISCONNECTED, first.state.value.status)
+        first.reconnect().getOrThrow()
+        runCurrent()
+        assertEquals(RoomConnectionStatus.CONNECTED, first.state.value.status)
+        assertEquals(host.state.value.board, first.state.value.board)
+    }
+
+    private fun worldNote(authorId: String) =
+        CanvasElement(
+            "world-note",
+            authorId,
+            CanvasBounds(12_000.0, -4_000.0, 300.0, 220.0),
+            CanvasContent.Note("Far beyond the original board"),
+        )
+
+    private fun guestText(authorId: String) =
+        CanvasElement(
+            "guest-text",
+            authorId,
+            CanvasBounds(-800.0, 2_000.0, 200.0, 80.0),
+            CanvasContent.Text("Hello, offline"),
+        )
+
+    private suspend fun TestScope.acceptCurrentInvitation(repository: NearbyRoomRepository) {
+        repository
+            .acceptInvitation(
+                repository.peopleState.value.invitation!!
+                    .id,
+            ).getOrThrow()
+        runCurrent()
+    }
 
     private fun stroke(
         id: String,

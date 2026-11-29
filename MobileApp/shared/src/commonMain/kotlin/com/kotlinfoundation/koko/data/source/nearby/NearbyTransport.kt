@@ -35,6 +35,8 @@ interface NearbyTransport {
 sealed interface NearbyTransportEvent {
     data class Found(
         val endpointId: String,
+        // Native callback buffers retain identity equality and generated copy/hash behavior; distinct deliveries stay distinct.
+        @Suppress("ArrayInDataClass")
         val endpointInfo: ByteArray,
     ) : NearbyTransportEvent
 
@@ -44,6 +46,8 @@ sealed interface NearbyTransportEvent {
 
     data class ConnectionRequested(
         val endpointId: String,
+        // Native callback buffers retain identity equality and generated copy/hash behavior; distinct deliveries stay distinct.
+        @Suppress("ArrayInDataClass")
         val endpointInfo: ByteArray,
     ) : NearbyTransportEvent
 
@@ -57,6 +61,8 @@ sealed interface NearbyTransportEvent {
 
     data class BytesReceived(
         val endpointId: String,
+        // Native callback buffers retain identity equality and generated copy/hash behavior; distinct deliveries stay distinct.
+        @Suppress("ArrayInDataClass")
         val bytes: ByteArray,
     ) : NearbyTransportEvent
 

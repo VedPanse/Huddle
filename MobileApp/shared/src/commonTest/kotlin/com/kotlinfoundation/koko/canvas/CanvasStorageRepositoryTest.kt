@@ -9,6 +9,7 @@ import com.kotlinfoundation.koko.data.source.local.dao.CanvasSavedWorkDao
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasAssetEntity
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasSavedWorkEntity
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasSavedWorkSummaryEntity
+import com.kotlinfoundation.koko.data.source.local.entity.toModel
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWork
@@ -123,6 +124,38 @@ private class MemoryCanvasWorkDao : CanvasSavedWorkDao {
         rows.value = rows.value + (entity.id to entity)
     }
 
+    override suspend fun groupSummaries(
+        participantIds: List<String>,
+        participantCount: Int,
+        beforeUpdatedAt: Long?,
+        beforeId: String?,
+        limit: Int,
+    ): List<CanvasSavedWorkSummaryEntity> =
+        rows.value.values
+            .filter { row ->
+                val people = row.toModel().participants
+                row.kind == CanvasSavedWorkKind.HUDDLE.name && people.size == participantCount &&
+                    people.map { it.id }.toSet() == participantIds.toSet() &&
+                    (
+                        beforeUpdatedAt == null || row.updatedAtEpochMillis < beforeUpdatedAt ||
+                            (row.updatedAtEpochMillis == beforeUpdatedAt && row.id < requireNotNull(beforeId))
+                    )
+            }.sortedWith(compareByDescending<CanvasSavedWorkEntity> { it.updatedAtEpochMillis }.thenByDescending { it.id })
+            .take(limit)
+            .map { row ->
+                CanvasSavedWorkSummaryEntity(
+                    row.id,
+                    row.title,
+                    row.kind,
+                    row.ownerId,
+                    row.participantsJson,
+                    row.elementCount,
+                    row.startedAtEpochMillis,
+                    row.updatedAtEpochMillis,
+                    row.previewJson,
+                )
+            }
+
     override suspend fun deleteById(id: String) {
         rows.value = rows.value - id
     }
@@ -132,6 +165,11 @@ private class MemoryCanvasAssetDao : CanvasAssetDao {
     val rows = mutableMapOf<String, CanvasAssetEntity>()
 
     override suspend fun getById(id: String) = rows[id]
+
+    override suspend fun availableIds(
+        ids: List<String>,
+        kind: String,
+    ): List<String> = ids.filter { rows[it]?.kind == kind }
 
     override suspend fun upsert(entity: CanvasAssetEntity) {
         rows[entity.id] = entity

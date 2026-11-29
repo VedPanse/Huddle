@@ -42,14 +42,13 @@ abstract class AppDatabase : RoomDatabase() {
     // Add new DAOs above — make_local.sh inserts here.
 }
 
-// Each platform supplies a DatabaseProvider actual that picks the right SQLite driver
-// (bundled native on Android/iOS/JVM, web-worker on js/wasmJs).
+// Each platform supplies the database path; Android/iOS/JVM all use bundled SQLite.
 interface DatabaseProvider {
     fun provideAppDatabaseBuilder(): RoomDatabase.Builder<AppDatabase>
 }
 
-// The Room compiler generates the `actual` implementations.
-@Suppress("NO_ACTUAL_FOR_EXPECT")
+// Room generates the actual implementations; this is the IDE exemption prescribed in its KMP setup guide.
+@Suppress("NO_ACTUAL_FOR_EXPECT", "KotlinNoActualForExpect")
 expect object AppDatabaseConstructor : RoomDatabaseConstructor<AppDatabase> {
     override fun initialize(): AppDatabase
 }

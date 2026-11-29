@@ -1,5 +1,3 @@
-@file:OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
-
 package com.kotlinfoundation.koko.presentation.components.canvas
 
 import androidx.compose.foundation.Canvas
@@ -8,7 +6,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -28,7 +25,11 @@ fun CanvasDocumentThumbnail(
     assets: Map<String, ByteArray> = emptyMap(),
 ) {
     val measurer = rememberTextMeasurer()
-    val bounds = remember(document) { unionBounds(document.elements.map { it.bounds }) ?: CanvasBounds(0.0, 0.0, 1024.0, 768.0) }
+    val bounds =
+        remember(document) {
+            unionBounds(document.elements.map { it.bounds })
+                ?: CanvasBounds(x = 0.0, y = 0.0, width = 1024.0, height = 768.0)
+        }
     val images =
         remember(document.assetIds, assets) {
             document.elements
@@ -53,8 +54,8 @@ fun CanvasDocumentThumbnail(
                             rotate(
                                 element.rotationDegrees.toFloat(),
                                 Offset(
-                                    element.bounds.width.toFloat() / 2,
-                                    element.bounds.height.toFloat() / 2,
+                                    x = element.bounds.width.toFloat() / 2,
+                                    y = element.bounds.height.toFloat() / 2,
                                 ),
                             ) { drawExportObject(element, images, measurer) }
                         }

@@ -80,13 +80,7 @@ class HuddleViewModelIntegrationTest {
             try {
                 withTimeout(20_000) {
                     owner.host("Alex").getOrThrow()
-                    val invitation =
-                        RoomInvite
-                            .parse(
-                                owner.state.value.inviteLinks
-                                    .first(),
-                            ).copy(host = "127.0.0.1")
-                            .asConnectionText()
+                    val invitation = localInvitation(owner)
                     witness.join(invitation, "Sam").getOrThrow()
                     val viewModel = HuddleViewModel(owner)
                     store.put("huddle", viewModel)
@@ -95,71 +89,9 @@ class HuddleViewModelIntegrationTest {
                     viewModel.onUiEvent(HuddleUiEvent.OpenCanvas)
                     viewModel.uiState.first { it.canDraw }
 
-                    val firstPoints = listOf(DrawingPoint(0.1f, 0.2f), DrawingPoint(0.3f, 0.4f), DrawingPoint(0.6f, 0.7f))
-                    val secondPoints = listOf(DrawingPoint(0.8f, 0.2f), DrawingPoint(0.9f, 0.4f))
-                    // No acknowledgement or timer between gestures: their final updates must survive
-                    // the live-update throttle and preserve independent stroke identities.
-                    gesture(viewModel, firstPoints)
-                    gesture(viewModel, secondPoints)
-                    val accepted =
-                        witness.state.first { room ->
-                            room.board.strokes.size == 2 && room.board.strokes
-                                .last()
-                                .points == secondPoints
-                        }
-                    assertEquals(
-                        firstPoints,
-                        accepted.board.strokes
-                            .first()
-                            .points,
-                    )
-                    assertEquals(
-                        secondPoints,
-                        accepted.board.strokes
-                            .last()
-                            .points,
-                    )
-                    assertNotEquals(
-                        accepted.board.strokes
-                            .first()
-                            .id,
-                        accepted.board.strokes
-                            .last()
-                            .id,
-                    )
-                    assertTrue(accepted.board.strokes.all { it.authorId == owner.state.value.participantId })
+                    assertConsecutiveGestures(viewModel, owner, witness)
 
-                    viewModel.onUiEvent(HuddleUiEvent.StrokeStarted(DrawingPoint(0.2f, 0.8f)))
-                    val active = viewModel.uiState.first { it.draftStroke != null }.draftStroke!!
-                    witness.state.first { room -> room.board.strokes.any { it.id == active.id } }
-                    host.clearBoard()
-                    viewModel.uiState.first { it.room.board.generation == 1L && it.draftStroke == null }
-                    assertNull(viewModel.uiState.value.draftStroke)
-                    // A trailing pointer event after clear must not resurrect the old gesture.
-                    viewModel.onUiEvent(HuddleUiEvent.StrokeMoved(DrawingPoint(0.9f, 0.9f)))
-                    viewModel.onUiEvent(HuddleUiEvent.StrokeEnded)
-
-                    val freshPoints = listOf(DrawingPoint(0.4f, 0.1f), DrawingPoint(0.5f, 0.3f))
-                    gesture(viewModel, freshPoints)
-                    val afterClear =
-                        witness.state.first { room ->
-                            room.board.generation == 1L && room.board.strokes
-                                .singleOrNull()
-                                ?.points == freshPoints
-                        }
-                    assertEquals(
-                        freshPoints,
-                        afterClear.board.strokes
-                            .single()
-                            .points,
-                    )
-                    assertNotEquals(
-                        active.id,
-                        afterClear.board.strokes
-                            .single()
-                            .id,
-                    )
-                    assertTrue(viewModel.uiState.value.actionError == null)
+                    assertClearDiscardsGesture(viewModel, host, witness)
                 }
             } finally {
                 try {
@@ -186,13 +118,7 @@ class HuddleViewModelIntegrationTest {
             try {
                 withTimeout(20_000) {
                     owner.host("Alex").getOrThrow()
-                    val invitation =
-                        RoomInvite
-                            .parse(
-                                owner.state.value.inviteLinks
-                                    .first(),
-                            ).copy(host = "127.0.0.1")
-                            .asConnectionText()
+                    val invitation = localInvitation(owner)
                     witness.join(invitation, "Sam").getOrThrow()
                     val viewModel = HuddleViewModel(owner)
                     store.put("huddle", viewModel)
@@ -241,6 +167,92 @@ class HuddleViewModelIntegrationTest {
                 }
             }
         }
+
+    private suspend fun assertConsecutiveGestures(
+        viewModel: HuddleViewModel,
+        owner: DrawingRoomRepository,
+        witness: DrawingRoomRepository,
+    ) {
+        val firstPoints = listOf(DrawingPoint(0.1f, 0.2f), DrawingPoint(0.3f, 0.4f), DrawingPoint(0.6f, 0.7f))
+        val secondPoints = listOf(DrawingPoint(0.8f, 0.2f), DrawingPoint(0.9f, 0.4f))
+        // No acknowledgement or timer between gestures: their final updates must survive
+        // the live-update throttle and preserve independent stroke identities.
+        gesture(viewModel, firstPoints)
+        gesture(viewModel, secondPoints)
+        val accepted =
+            witness.state.first { room ->
+                room.board.strokes.size == 2 && room.board.strokes
+                    .last()
+                    .points == secondPoints
+            }
+        assertEquals(
+            firstPoints,
+            accepted.board.strokes
+                .first()
+                .points,
+        )
+        assertEquals(
+            secondPoints,
+            accepted.board.strokes
+                .last()
+                .points,
+        )
+        assertNotEquals(
+            accepted.board.strokes
+                .first()
+                .id,
+            accepted.board.strokes
+                .last()
+                .id,
+        )
+        assertTrue(accepted.board.strokes.all { it.authorId == owner.state.value.participantId })
+    }
+
+    private suspend fun assertClearDiscardsGesture(
+        viewModel: HuddleViewModel,
+        host: DesktopRoomHost,
+        witness: DrawingRoomRepository,
+    ) {
+        viewModel.onUiEvent(HuddleUiEvent.StrokeStarted(DrawingPoint(0.2f, 0.8f)))
+        val active = viewModel.uiState.first { it.draftStroke != null }.draftStroke!!
+        witness.state.first { room -> room.board.strokes.any { it.id == active.id } }
+        host.clearBoard()
+        viewModel.uiState.first { it.room.board.generation == 1L && it.draftStroke == null }
+        assertNull(viewModel.uiState.value.draftStroke)
+        // A trailing pointer event after clear must not resurrect the old gesture.
+        viewModel.onUiEvent(HuddleUiEvent.StrokeMoved(DrawingPoint(0.9f, 0.9f)))
+        viewModel.onUiEvent(HuddleUiEvent.StrokeEnded)
+
+        val freshPoints = listOf(DrawingPoint(0.4f, 0.1f), DrawingPoint(0.5f, 0.3f))
+        gesture(viewModel, freshPoints)
+        val afterClear =
+            witness.state.first { room ->
+                room.board.generation == 1L && room.board.strokes
+                    .singleOrNull()
+                    ?.points == freshPoints
+            }
+        assertEquals(
+            freshPoints,
+            afterClear.board.strokes
+                .single()
+                .points,
+        )
+        assertNotEquals(
+            active.id,
+            afterClear.board.strokes
+                .single()
+                .id,
+        )
+        assertTrue(viewModel.uiState.value.actionError == null)
+    }
+
+    private fun localInvitation(owner: DrawingRoomRepository): String =
+        RoomInvite
+            .parse(
+                owner.state.value.inviteLinks
+                    .first(),
+            ).copy(host = "127.0.0.1")
+            .asConnectionText()
 
     private fun gesture(
         viewModel: HuddleViewModel,

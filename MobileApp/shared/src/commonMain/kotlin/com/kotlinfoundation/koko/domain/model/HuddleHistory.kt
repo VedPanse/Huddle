@@ -15,15 +15,17 @@ data class HuddleHistory(
 ) {
     init {
         requireValidDrawingId(id)
-        require(title.isNotBlank() && title.length <= 160 && title.none { it < ' ' }) { "Invalid saved huddle title." }
         require(
-            participants.size in 1..48 && participants
+            title.isNotBlank() && title.length <= SavedWorkLimits.MAX_TITLE_LENGTH && title.none { it < ' ' },
+        ) { "Invalid saved huddle title." }
+        require(
+            participants.size in 1..SavedWorkLimits.MAX_PARTICIPANTS && participants
                 .map {
                     it.id
                 }.distinct()
                 .size == participants.size,
         ) { "Invalid saved huddle participants." }
-        require(startedAtEpochMillis >= 0 && updatedAtEpochMillis >= startedAtEpochMillis) { "Invalid saved huddle dates." }
+        require(startedAtEpochMillis in 0..updatedAtEpochMillis) { "Invalid saved huddle dates." }
     }
 }
 

@@ -15,19 +15,21 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun App(nearbyDemo: Boolean = false) {
     AppTheme(isDarkMode = true) {
-        if (nearbyDemo) {
-            HuddleNearbyDemo(showProfileOnLaunch = AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH)
-        } else {
-            val owner =
-                remember {
-                    object : ViewModelStoreOwner {
-                        override val viewModelStore = ViewModelStore()
+        HuddleStartup {
+            if (nearbyDemo) {
+                HuddleNearbyDemo(showProfileOnLaunch = AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH)
+            } else {
+                val owner =
+                    remember {
+                        object : ViewModelStoreOwner {
+                            override val viewModelStore = ViewModelStore()
+                        }
                     }
+                DisposableEffect(owner) {
+                    onDispose { owner.viewModelStore.clear() }
                 }
-            DisposableEffect(owner) {
-                onDispose { owner.viewModelStore.clear() }
+                HuddleScreen(viewModel = koinViewModel<HuddleViewModel>(viewModelStoreOwner = owner))
             }
-            HuddleScreen(viewModel = koinViewModel<HuddleViewModel>(viewModelStoreOwner = owner))
         }
     }
 }

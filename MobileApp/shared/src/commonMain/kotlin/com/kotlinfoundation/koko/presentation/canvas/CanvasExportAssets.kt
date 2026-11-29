@@ -6,6 +6,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Resolves every exported photo from durable assets, independently of the bounded display cache. */
 internal suspend fun resolveCanvasExportAssets(
@@ -20,7 +21,7 @@ internal suspend fun resolveCanvasExportAssets(
     var pixels = 0L
     var bytes = 0L
     val complete =
-        withTimeoutOrNull(timeoutMillis) {
+        withTimeoutOrNull(timeoutMillis.milliseconds) {
             while (result.size < ids.size) {
                 for (id in ids.filterNot { it in result }) {
                     val asset = load(id)
@@ -36,7 +37,7 @@ internal suspend fun resolveCanvasExportAssets(
                         result[id] = asset.bytes.toByteArray()
                     }
                 }
-                if (result.size < ids.size) delay(100)
+                if (result.size < ids.size) delay(100.milliseconds)
             }
             true
         } ?: false

@@ -1,8 +1,15 @@
 
 *.iml
 .gradle
-.idea
+# Share formatting defaults; keep machine-specific IDE state ignored.
+!.idea/
+.idea/*
+!.idea/codeStyles/
+.idea/codeStyles/*
+!.idea/codeStyles/Project.xml
+!.idea/codeStyles/codeStyleConfig.xml
 .kotlin
+__pycache__/
 .DS_Store
 build
 */build
@@ -32,3 +39,6 @@ distribution/ios/appstore-publisher.json
 # Canonical SwiftPM artifacts are committed under iosApp/ (Package.resolved +
 # KotlinMultiplatformLinkedPackage); this is transient build output.
 .swiftpm-locks/
+
+# Safety for native Qodana distributions created by an earlier launcher.
+qodana-QDJVMC-*/

@@ -15,6 +15,7 @@ class NearbyHostedActivityTest {
     @Test
     fun `public channels cannot draw and admitted authors cannot extend someone elses stroke`() {
         val host = NearbyHostedActivity(PeerProfile("host", "Host"))
+        host.studio.open()
         val stroke = stroke("same", "guest")
         val request = ActivityStrokeRequest(host.id, 0, stroke.asRequest())
         assertFailsWith<IllegalArgumentException> { host.update("public", request) }
@@ -33,6 +34,7 @@ class NearbyHostedActivityTest {
     @Test
     fun `clear generations and late join snapshots retain authoritative ordering`() {
         val host = NearbyHostedActivity(PeerProfile("host", "Host"))
+        host.studio.open()
         host.admit("a", PeerProfile("alex", "Alex"))
         host.update("a", ActivityStrokeRequest(host.id, 0, stroke("first", "ignored").asRequest()))
         host.clear()
@@ -53,6 +55,7 @@ class NearbyHostedActivityTest {
     @Test
     fun `resume credentials are bound to admitted identities and revoked on explicit leave`() {
         val host = NearbyHostedActivity(PeerProfile("host", "Host"))
+        host.studio.open()
         val alex = PeerProfile("alex", "Alex")
         host.admit("old", alex)
         val credential = host.snapshot("old").resumeCredential
@@ -68,6 +71,7 @@ class NearbyHostedActivityTest {
     @Test
     fun `the activity admits at most eight people including the host`() {
         val host = NearbyHostedActivity(PeerProfile("host", "Host"))
+        host.studio.open()
         repeat(7) { host.admit("endpoint-$it", PeerProfile("person-$it", "Person $it")) }
         assertEquals(8, host.asRoomState().participants.size)
         assertFailsWith<IllegalArgumentException> { host.admit("overflow", PeerProfile("overflow", "Overflow")) }

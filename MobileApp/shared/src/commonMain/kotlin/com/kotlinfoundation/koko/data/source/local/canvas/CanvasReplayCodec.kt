@@ -6,8 +6,6 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplay
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplayStep
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 
 /** Versioned local replay format, separate from native messages and current document checkpoints. */
 object CanvasReplayCodec {

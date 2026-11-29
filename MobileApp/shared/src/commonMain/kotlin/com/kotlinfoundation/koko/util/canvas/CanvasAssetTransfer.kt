@@ -18,14 +18,14 @@ data class CanvasAssetManifestResponse(
     @SerialName("sha256") val sha256: String,
     @SerialName("byte_count") val byteCount: Int,
     @SerialName("kind") val kind: String,
-    @SerialName("chunk_bytes") val chunkBytes: Int = 16 * 1024,
+    @SerialName("chunk_bytes") val chunkBytes: Int = MAX_CHUNK_BYTES,
 ) {
     init {
         val parsed = CanvasAssetKind.valueOf(kind)
         CanvasAsset(id, name, mimeType, width, height, sha256, listOf(0), parsed)
         val maximumBytes = if (parsed == CanvasAssetKind.PHOTO) CanvasAssetLimits.MAX_PHOTO_BYTES else CanvasAssetLimits.MAX_FILE_BYTES
         require(byteCount in 1..maximumBytes)
-        require(chunkBytes in 1024..16 * 1024)
+        require(chunkBytes in MIN_CHUNK_BYTES..MAX_CHUNK_BYTES)
     }
 
     val chunkCount: Int get() = (byteCount + chunkBytes - 1) / chunkBytes
@@ -66,13 +66,17 @@ class CanvasAssetTransfers(
         manifest: CanvasAssetManifestResponse,
     ) {
         expire()
-        require(endpointId.isNotBlank() && endpointId.length <= 128 && endpointId.none { it < ' ' })
+        require(endpointId.isNotBlank() && endpointId.length <= MAX_ENDPOINT_LENGTH && endpointId.none { it < ' ' })
         val key = endpointId to manifest.id
         pending[key]?.let {
             require(it.manifest == manifest) { "Conflicting asset manifest." }
             return
         }
-        require(pending.size < 4 && pending.keys.count { it.first == endpointId } < 2) { "Too many incomplete asset transfers." }
+        require(
+            pending.size < MAX_TRANSFERS && pending.keys.count {
+                it.first == endpointId
+            } < MAX_TRANSFERS_PER_PEER,
+        ) { "Too many incomplete asset transfers." }
         pending[key] = Incoming(manifest, nowMillis())
     }
 
@@ -132,7 +136,7 @@ class CanvasAssetTransfers(
 
     private fun expire() {
         val now = nowMillis()
-        pending.entries.removeAll { now - it.value.started >= 30_000 }
+        pending.entries.removeAll { now - it.value.started >= TRANSFER_TTL_MILLIS }
     }
 
     private class Incoming(
@@ -149,7 +153,9 @@ internal fun validateCanvasAsset(asset: CanvasAsset) {
     if (asset.kind == CanvasAssetKind.PHOTO) {
         require(canvasJpegDimensions(bytes) == (asset.width to asset.height)) { "The asset dimensions do not match its JPEG." }
     } else if (asset.mimeType == "application/pdf") {
-        require(bytes.size >= 5 && bytes.copyOfRange(0, 5).decodeToString() == "%PDF-") { "The asset is not a PDF." }
+        require(bytes.size >= PDF_SIGNATURE_LENGTH && bytes.copyOfRange(0, PDF_SIGNATURE_LENGTH).decodeToString() == "%PDF-") {
+            "The asset is not a PDF."
+        }
     }
 }
 
@@ -157,3 +163,11 @@ private fun assetTransferClock(): () -> Long {
     val origin = TimeSource.Monotonic.markNow()
     return { origin.elapsedNow().inWholeMilliseconds }
 }
+
+private const val MIN_CHUNK_BYTES = 1024
+private const val MAX_CHUNK_BYTES = 16 * MIN_CHUNK_BYTES
+private const val MAX_ENDPOINT_LENGTH = 128
+private const val MAX_TRANSFERS = 4
+private const val MAX_TRANSFERS_PER_PEER = 2
+private const val TRANSFER_TTL_MILLIS = 30_000
+private const val PDF_SIGNATURE_LENGTH = 5

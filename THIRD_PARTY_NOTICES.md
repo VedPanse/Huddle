@@ -1,6 +1,6 @@
 # Huddle third-party notices
 
-Reviewed November 28, 2026. Huddle originated in the Kotlin Foundation contest starter kit. The original [MIT license and copyright notices](LICENSE) are preserved. This inventory records bundled assets, directly reviewed runtime components and the pinned Swift native dependency sources; it is not a claim that every possible destination-OS dependency has been audited.
+Reviewed November 28, 2026. Current Huddle distributions target Android, iOS and JVM desktop. Huddle originated in the Kotlin Foundation contest starter kit. The original [MIT license and copyright notices](LICENSE) are preserved. This inventory records bundled assets, directly reviewed runtime components and the pinned Swift native dependency sources; it is not a claim that every possible destination-OS dependency has been audited.
 
 ## Fonts and icons
 
@@ -42,6 +42,24 @@ These files are ordinary Compose file resources so application distributions can
 
 ## Artwork provenance and final review
 
-The launcher master and export pipeline are described in [the Orbital icon provenance record](MobileApp/branding/icons/README.md), which records image generation and its material reference. Toolbar geometry authored in Kotlin is project source. Freeform/Procreate are layout references; their screenshots and product artwork are not bundled as UI resources.
+The launcher master and export pipeline are described in [the icon provenance record](MobileApp/branding/icons/README.md). Toolbar geometry authored in Kotlin is project source. Freeform/Procreate are layout references; their screenshots and product artwork are not bundled as UI resources.
 
-The record does not independently establish the origin/rights of every earlier Orbital texture or user-supplied reference. Confirm that provenance with the entrant before making a blanket original-artwork or redistribution-rights claim. No license, attribution or original asset has been removed to conceal that remaining review.
+On November 28, 2026, the entrant confirmed in the contest-readiness chat that the earlier in-app Orbital planet texture/reference images also came from ChatGPT. This is an entrant-supplied source statement; the original generation prompt, model, date and any image inputs were not supplied. It is separate from the new launcher's preserved generation record.
+
+The bundled texture used by `HuddleConnectionArt.kt` is `MobileApp/shared/src/commonMain/composeResources/drawable/orbital_emerald.png`, SHA-256 `af76aa0dd73a241a04eb5ae6657915937920faa45c97f24e663bbe679ac31dfe`. Palette variants and animation use that resource in shared Kotlin. The hash identifies the reviewed bytes; it does not independently prove authorship or licensing.
+
+The remaining entrant review is whether any original reference inputs impose third-party restrictions and whether the entrant can make the required redistribution declaration. The ChatGPT source confirmation alone is not recorded as a blanket rights clearance. No license, attribution or original asset was removed.
+
+
+## Weave socket implementation groundwork
+
+`MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/data/source/nearby/gatt/WeavePacket.kt`
+is a Kotlin adaptation of Google Nearby's `GNSWeavePacket.h`/`.m` at the pinned revision above.
+It retains Google's 2020 copyright and Apache 2.0 notice; the full bundled Apache license remains
+in `shared/src/commonMain/composeResources/files/licenses/native/Apache-2.0.txt`. Its source KDoc
+identifies the upstream path/revision. The new bounded assembler is project code. This socket
+implementation does not replace Nearby's secure connection core.
+
+The isolated `MobileApp/nearby-gatt/` development helper pins Bleak 3.1.0 and documents its upstream
+MIT license and OS dependencies. Bleak is not added to application dependencies or distributions;
+package/license review remains part of eventual native integration.

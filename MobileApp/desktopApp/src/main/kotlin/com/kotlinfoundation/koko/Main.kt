@@ -2,7 +2,7 @@ package com.kotlinfoundation.koko
 
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.res.loadImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
@@ -11,6 +11,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.kotlinfoundation.koko.root.App
 import com.kotlinfoundation.koko.root.AppInitializer
 import io.github.vinceglb.filekit.FileKit
+import org.jetbrains.skia.Image
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 
@@ -28,7 +29,7 @@ fun main() {
                     checkNotNull(Thread.currentThread().contextClassLoader.getResourceAsStream("huddle-window-icon.png")) {
                         "The bundled Huddle window icon is missing."
                     }
-                source.use { BitmapPainter(loadImageBitmap(it)) }
+                source.use { BitmapPainter(Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap()) }
             }
         Window(
             onCloseRequest = ::exitApplication,

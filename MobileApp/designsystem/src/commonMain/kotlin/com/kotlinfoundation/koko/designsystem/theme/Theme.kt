@@ -11,9 +11,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 val LocalThemeIsDark = compositionLocalOf { true }
 val LocalAppColors = staticCompositionLocalOf { lightModeAppColors }
-val LocalAppTypography =
-    staticCompositionLocalOf<AppTypography> { error("Typography not provided") }
-val LocalAppSpacing = staticCompositionLocalOf { AppSpacing() }
 
 @Composable
 fun AppTheme(
@@ -23,13 +20,11 @@ fun AppTheme(
     CompositionLocalProvider(
         LocalThemeIsDark provides isDarkMode,
         LocalAppColors provides if (isDarkMode) darkModeAppColors else lightModeAppColors,
-        LocalAppTypography provides appTypography,
-        LocalAppSpacing provides appSpacing,
     ) {
         SystemAppearance(isDarkMode)
         MaterialTheme(
             colorScheme = LocalAppColors.current.asMaterialColorScheme(isDarkMode),
-            typography = MaterialThemAppTypography,
+            typography = materialAppTypography,
             content = {
                 Surface(
                     content = content,
@@ -44,14 +39,6 @@ object AppTheme {
     val colors: AppColors
         @Composable @ReadOnlyComposable
         get() = LocalAppColors.current
-
-    val typography: AppTypography
-        @Composable @ReadOnlyComposable
-        get() = LocalAppTypography.current
-
-    val spacing: AppSpacing
-        @Composable @ReadOnlyComposable
-        get() = LocalAppSpacing.current
 }
 
 @Composable

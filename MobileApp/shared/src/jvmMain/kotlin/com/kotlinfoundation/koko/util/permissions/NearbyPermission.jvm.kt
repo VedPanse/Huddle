@@ -16,6 +16,8 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
 
             override fun request() = Unit
 
+            // Desktop providers may throw arbitrary platform exceptions; report without crashing the UI.
+            @Suppress("TooGenericExceptionCaught")
             override fun openSettings() {
                 if (!System.getProperty("os.name").contains("mac", ignoreCase = true)) return
                 try {

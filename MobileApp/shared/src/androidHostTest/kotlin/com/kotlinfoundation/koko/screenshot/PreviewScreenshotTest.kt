@@ -104,11 +104,9 @@ class PreviewScreenshotTest(
                 System.getProperty("roborazzi.test.record") == "true" ||
                     System.getProperty("roborazzi.test.verify") == "true" ||
                     System.getProperty("roborazzi.test.compare") == "true"
-            if (!isRoborazziTask) return emptyList()
-
             // When the storefront generator runs (`./scripts/generate_store_screenshots.sh`),
             // skip the regression set so only @StoreScreenshot-tagged previews render.
-            if (System.getProperty(GENERATE_STOREFRONT_FLAG) == "true") return emptyList()
+            if (!isRoborazziTask || System.getProperty(GENERATE_STOREFRONT_FLAG) == "true") return emptyList()
 
             return AndroidComposablePreviewScanner()
                 .scanPackageTrees(PACKAGE_ROOT)

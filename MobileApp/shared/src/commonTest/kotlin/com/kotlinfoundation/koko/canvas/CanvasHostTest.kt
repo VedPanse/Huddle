@@ -157,29 +157,7 @@ class CanvasHostTest {
             ).widget as CanvasWidget.Vote
         )
         assertEquals(mapOf("guest" to 1), vote.votes)
-        val existing = host.document.elements.single()
-        assertFailsWith<IllegalArgumentException> {
-            host.apply(
-                operation(
-                    "forge-vote",
-                    CanvasCommand.Update(
-                        "vote",
-                        existing.version,
-                        existing.copy(
-                            content =
-                                CanvasContent.Widget(
-                                    vote.copy(
-                                        votes =
-                                            mapOf("host" to 0),
-                                    ),
-                                ),
-                        ),
-                    ),
-                ),
-                "host",
-                5_000,
-            )
-        }
+        assertForgedVoteRejected(host, vote)
         host.apply(
             operation("add-timer", CanvasCommand.Add(element("timer").copy(content = CanvasContent.Widget(CanvasWidget.Timer(30))))),
             "host",
@@ -228,6 +206,35 @@ class CanvasHostTest {
                 .single()
                 .id,
         )
+    }
+
+    private fun assertForgedVoteRejected(
+        host: CanvasHost,
+        vote: CanvasWidget.Vote,
+    ) {
+        val existing = host.document.elements.single()
+        assertFailsWith<IllegalArgumentException> {
+            host.apply(
+                operation(
+                    "forge-vote",
+                    CanvasCommand.Update(
+                        "vote",
+                        existing.version,
+                        existing.copy(
+                            content =
+                                CanvasContent.Widget(
+                                    vote.copy(
+                                        votes =
+                                            mapOf("host" to 0),
+                                    ),
+                                ),
+                        ),
+                    ),
+                ),
+                "host",
+                5_000,
+            )
+        }
     }
 
     private fun operation(

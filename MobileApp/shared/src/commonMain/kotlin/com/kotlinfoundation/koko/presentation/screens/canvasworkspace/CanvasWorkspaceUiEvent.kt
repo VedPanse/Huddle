@@ -1,16 +1,8 @@
 package com.kotlinfoundation.koko.presentation.screens.canvasworkspace
 
-import com.kotlinfoundation.koko.domain.model.OrbColor
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplay
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasShapeKind
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidgetAction
-import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessRoundGallery
-import kotlin.math.max
 
 /** User input; it carries no transport, persistence or file-picker work. */
 sealed interface CanvasWorkspaceUiEvent {

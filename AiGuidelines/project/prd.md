@@ -1,6 +1,26 @@
-> **Completed contest implementation (November 28, 2026):** Bounded transient file-action stages, cancellation and safe retry are implemented. Real JS/Wasm application tests verify server-stopped offline reload, Room/profile/photo durability and identical PNG export; separate worker tests verify safe updates and cache repair. Physical iPhone/Mac media and archive reopening were exercised. `CONTEST_TODO.md` lists only remaining work, including browser accessibility/repaint acceptance and unsupported native adapters. Existing consent, transport and schema boundaries remain authoritative.
+# Huddle product requirements
 
-> **Current parity work (November 28, 2026):** `CONTEST_TODO.md` is the current audited backlog. The selected game, rich canvas, replay and native nearby adapters are implemented. iOS and browser photo/profile/PNG codecs now have actual platform tests; iOS populated-file export staging and the combined quality gates also pass. The observed physical picker and browser persistence/offline results are documented separately from compilation/codec tests; Android/three-device/range and browser accessibility/visual acceptance remain open. Earlier feature/deadline/platform statements below are historical scope notes.
+## Current authoritative scope
+
+Huddle is an accountless, offline creative space with living Orbital identities, explicit nearby activity admission and an expansive shared canvas. Native collaboration needs no internet or common Wi-Fi. The implemented canvas includes typed objects, drawing/selection tools, photos and explicit-download file cards, widgets/templates, Draw & Guess, private drafts, read-only accepted archives, replay and deliberate PNG export.
+
+Current application targets are **Android, iOS and JVM desktop**. The user retired the web application and JS/Wasm targets on November 28, 2026. This supersedes the original web vision, browser-only future proposals and instructions to preserve every original target. Dated browser test observations below remain historical evidence, not current build, launch or acceptance requirements.
+
+`../../MobileApp/CANVAS.md` defines current behavior, architecture and resource budgets. `../../README.md` defines launch instructions and platform capabilities. `../../PROGRESS_FEATURES.md` records implementation evidence; `../../CONTEST_TODO.md` is the active acceptance backlog. `../../MobileApp/IOS_NEARBY.md` distinguishes observed physical iPhone/Mac results from unverified hardware acceptance. Consult those records rather than inferring current status from the historical notes below.
+
+Preserve independent cameras, host authority derived from admitted endpoints, private game clues, conditional per-person undo, bounded previews/transfers and flush-before-leave. Profile exchange and pending/declined invitations grant no document access. Archives open read-only and fork for editing. Database version 4 is unchanged; the immediate-invitation/waiting-room feature uses application protocol HDL4.
+
+Android, macOS and physical iPhone have native nearby adapters; iOS simulator and other JVM desktops report unsupported nearby capability. Local editing/media capabilities remain separate from sharing. Do not substitute LAN discovery. No cloud/authentication/AI generation/billing/ads/analytics/notifications belong to the current app.
+
+Profile setup and editing use a dedicated black page. Tapping a nearby person immediately sends an invitation. Accepted guests wait in Shared Studio while the inviter continues selecting people and opens **Huddles together**. History matches the inviter and every selected invitee, including pending invitations; larger former groups qualify when they contain the whole current group. **New huddle** or a past-board card opens the canvas for all accepted participants immediately, with late acceptance joining the current board. The original archive is preserved, former extra people are not invited automatically, and guests gain no canvas access before the host opens it. **Change people** returns to inviting without cancelling the studio; an explicit Cancel huddle ends it.
+
+## Historical planning record (not implementation instructions)
+
+The following material records earlier product exploration, superseded milestones and dated validation. Statements such as “future scope,” “current milestone,” “choose a game,” HDL2/v3, or unchecked historical acceptance boxes describe their original stage, not today's implementation. Historical test counts are not current test results. Do not restore features or remove implemented tools based on these passages. The live sources above take precedence.
+
+> **Historical contest implementation (November 28, 2026, before web retirement):** Bounded transient file-action stages, cancellation and safe retry were implemented. Real JS/Wasm application tests verified server-stopped offline reload, Room/profile/photo durability and identical PNG export; separate worker tests verified safe updates and cache repair. Physical iPhone/Mac media and archive reopening were exercised. At that stage, the backlog still included browser accessibility/repaint acceptance and unsupported native adapters. Retired browser acceptance is no longer required. Existing native consent, transport and schema boundaries remain authoritative.
+
+> **Historical parity work (November 28, 2026, before web retirement):** The selected game, rich canvas, replay and native nearby adapters were implemented. iOS and browser photo/profile/PNG codecs had actual platform tests; iOS populated-file export staging and the combined quality gates also passed. The observed physical picker and browser persistence/offline results were documented separately from compilation/codec tests; Android/three-device/range and browser accessibility/visual acceptance were still open at that stage. The current backlog above supersedes those historical browser requirements.
 
 > **Current milestone update:** The rich collaborative canvas is implemented on Android/macOS, including typed objects, local drafts/archives, photo/file handling, PNG export, widgets, templates, saved-change replay and Draw & Guess. See `MobileApp/CANVAS.md` for current behavior/limits and `PROGRESS_FEATURES.md` for validation. Earlier “current milestone” passages below are historical scope notes; future ideas are not promises of implemented capability. Cloud/auth/ads/billing starter features are removed.
 >
@@ -10,7 +30,7 @@
 
 # Huddle — Product Vision and Requirements
 
-> **Status:** Nearby profiles/accepted drawing, six Orbital colors, local canvas history, and corrected visible internal-fluid motion are implemented. Fresh validation passed: zero configured lint issues, 163 JVM tests, and 153 Android host executions including 69 previews, with zero test failures/errors/skips; Android assembly, shared JS/Wasm compilation, desktop packaging, and deep signature verification passed. Production-renderer motion captures and the refreshed packaged-Mac hero were inspected. The latest Android build was not reinstalled/launched in this correction pass. Physical Mac↔Android radio and packaged Bluetooth permission behavior remain unverified; the wider vision still preserves future ideas.
+> **Historical status:** Nearby profiles/accepted drawing, six Orbital colors, local canvas history, and corrected visible internal-fluid motion were implemented. That validation passed: zero configured lint issues, 163 JVM tests, and 153 Android host executions including 69 previews, with zero test failures/errors/skips; Android assembly, shared JS/Wasm compilation, desktop packaging, and deep signature verification passed. Production-renderer motion captures and the refreshed packaged-Mac hero were inspected. The Android build was not reinstalled/launched in that correction pass. Physical Mac↔Android radio and packaged Bluetooth permission behavior were still unverified at that stage; the wider vision preserves future ideas.
 >
 > **Product:** Huddle, built with Kotlin Multiplatform for the Kotlin Multiplatform Contest.
 >
@@ -29,7 +49,7 @@ The experience begins with nearby sharing, but continues after the transfer: a p
 | Item | Status |
 | --- | --- |
 | The app is called Huddle. | Established in the discussion. |
-| The full product targets desktop, iOS, Android, and web. | Part of the original vision. |
+| The original product vision included desktop, iOS, Android, and web. | Historical vision; the authorized current targets are Android, iOS and JVM desktop. |
 | Nearby sharing, a live canvas, games, and photo editing belong in the vision. | Part of the original vision. |
 | The core experience works without external internet. | Part of the original vision. |
 | Discovery and drawing require neither internet nor a shared Wi-Fi network/hotspot. | Confirmed requirement; supersedes the earlier LAN milestone. |
@@ -78,7 +98,7 @@ Scroll below nearby people to past huddles with local dates, participant names, 
 
 Android uses Google Play services Nearby Connections with cluster/low-power options. macOS uses a bundled signed Swift helper and the official Google Nearby Connections Swift SDK pinned to `a2ba4a485152f4ea648e56ab09d4a1a27311487b`, explicitly selecting BLE. Both the main Mac app and helper contain `NSBluetoothAlwaysUsageDescription`; the generated main-app key was inspected. Test actual permission attribution with `./gradlew :desktopApp:runDistributable` or `desktopApp/build/compose/binaries/main/app/Huddle.app`, rather than the raw Java entry point. The helper rebuilt, was signed/bundled, and passed a radio-free dry run. Before the internal-fluid correction, motion/color/history source gates, desktop package/signature checks, and the helper dry run passed. Packaged-Mac profile/color/history smoke checks and Android install/launch also succeeded for that earlier build. Physical Mac↔Android sessions and the real macOS permission flow remain unverified.
 
-Foreground visibility stops on backgrounding and resumes when appropriate on return. Existing activity channels/lifecycle are handled separately; unrestricted background broadcasting is not promised. Windows, Linux, iOS, and web use an explicit unsupported nearby adapter in this milestone. Keep those source targets without silently substituting LAN.
+Foreground visibility stops on backgrounding and resumes when appropriate on return. Existing activity channels/lifecycle are handled separately; unrestricted background broadcasting is not promised. At this historical milestone, Windows, Linux, iOS and the now-retired web app used unsupported nearby adapters. Current native adapter support is defined above; unsupported native hosts must not silently substitute LAN.
 
 No live code/address entry or routine “Connected locally,” “LOCAL / READY,” same-Wi-Fi, or no-internet badges belong in production. Keep meaningful empty states, invitations, permission recovery, and activity errors. The earlier Ktor/WebSocket LAN implementation is retained for internal compatibility/tests only.
 
@@ -180,7 +200,7 @@ After the current nearby/drawing milestone is verified, a proposed contest exten
 | Replay | Stretch feature if the operation log is already reliable. | Full replay browsing and sharing. |
 | Accounts and monetization | No account or payment required for the proposed release. | Revisit only if the product direction calls for it. |
 
-The first native transport milestone is macOS Desktop and Android. Windows/Linux desktop, iOS participation, and browser guests need their own supported nearby adapters or an explicitly designed future capability. Existing targets must not be silently removed; submission materials should claim only behavior actually verified on each target.
+The first native transport milestone was macOS Desktop and Android. Windows/Linux desktop and iOS participation needed their own supported nearby adapters at that stage. The physical-iPhone extension and current target list above supersede this milestone. Submission materials should claim only behavior actually verified on each current target.
 
 ### Proposed Signature Game: Lost Together
 
@@ -273,7 +293,7 @@ Local operation does not verify another person's identity. Native public-profile
 - Do not upload files, drawings, room contents, or game actions to a cloud service as part of the core flow.
 - Do not require analytics, advertising, push notifications, or account initialization to participate.
 - Require explicit activity invitation acceptance before exposing a board or accepting edits. Automatic native public-profile approval must not bypass it.
-- Describe the native SDK transport accurately without claiming verified identity or application-level security proven by compilation. Future browser transport/security needs its own design and validation.
+- Describe the native SDK transport accurately without claiming verified identity or application-level security proven by compilation.
 - Explicitly disclose prototype transport limitations; sensitive sharing must not be a supported claim without appropriate protection.
 - Let users choose what they share. Downloading a file requires recipient consent; joining a room does not authorize arbitrary writes to device storage.
 - Sanitize transferred filenames, validate asset types and sizes, prevent path traversal, and never automatically execute received content.
@@ -303,18 +323,7 @@ The existing desktop Ktor server, invitation URLs, and WebSocket tests are retai
 
 This bounded design does not require a general conflict-free replicated data type, a peer-to-peer mesh, or server hosting on every platform. Those are additional engineering projects, not prerequisites for the first experience.
 
-The core does not require Firebase. Any future Firebase data or cloud-sync proposal must follow the repository's explicit Wasm/backend decision process rather than inserting an incompatible client SDK into shared code.
-
-### Future Browser Participation — Unsupported in This Milestone
-
-The browser currently has no nearby adapter. Future browser participation would need an explicit capability design; it must not silently redefine nearby as LAN-only. Two possible offline browser capabilities to assess separately are:
-
-1. An app loaded beforehand can continue functioning without internet where its dependencies and browser capabilities permit.
-2. A new guest can load the app directly from a local host while the external internet is unavailable.
-
-The second is more demanding and must be tested independently. All essential fonts, images, scripts, and Wasm assets must be available locally.
-
-The starter kit's web Room persistence relies on OPFS, which requires a secure context. A remote LAN address served over plain HTTP is not treated like localhost. A browser guest may need an in-memory session path that avoids initializing Room, or a workable trusted-HTTPS arrangement. These constraints must be resolved before promising universal offline browser joining.
+The core does not require Firebase. A future cloud-sync proposal would need explicit product authorization and a separate dependency/security design; do not insert cloud startup or a client SDK into shared code as incidental scaffolding.
 
 ### Local Data and Lifecycle
 
@@ -370,7 +379,7 @@ These are intended differentiators to validate, not claims of market uniqueness 
 
 The acceptance demo must use a physical Mac and Android phone with Bluetooth available, internet unavailable, and no shared Wi-Fi/hotspot. Show real names/photos/colors, decline with no access/history, explicit acceptance, live drawing, then leave and reopen the saved canvas locally without rejoining. Exercise 20-item paging, restart persistence, migration, internal motion/reduced motion, permission denial, range loss, lifecycle visibility, recovery, and helper shutdown. A third physical device is useful where verified.
 
-**Current corrected-fluid validation:** The corrected internal-fluid renderer passed fresh automated gates, captured-motion inspection, and a packaged-Mac runtime check. The final run passed in 40 seconds with the configuration cache stored: zero configured Spotless/ktlint issues, 163 JVM tests, and 153 Android host executions including 69 previews, with zero test failures, errors, or skips. Android assembly, shared JS/Wasm compilation, desktop packaging, and deep bundle-signature verification passed. Six motion tests now include live production-renderer capture.
+**Historical corrected-fluid validation:** The corrected internal-fluid renderer passed automated gates, captured-motion inspection, and a packaged-Mac runtime check at that milestone. The final run passed in 40 seconds with the configuration cache stored: zero configured Spotless/ktlint issues, 163 JVM tests, and 153 Android host executions including 69 previews, with zero test failures, errors, or skips. Android assembly, shared JS/Wasm compilation, desktop packaging, and deep bundle-signature verification passed. Six motion tests included live production-renderer capture.
 
 The polished palette and actual frames at 0, 1, and 3 seconds were inspected, including soft gel blending. A live-clock capture recorded 300 actual 352 × 352 frames at 40 ms intervals, covering the nominal 12-second period of the 176dp hero at 2× density. After one second, 81.49% of measured interior pixels exceeded an RGB-sum delta of 15; a separate actual-176px test exceeded its 10% changed-pixel requirement. These measurements establish visible image change, not a measured device frame rate or pixel-perfect loop closure. The updated packaged Mac was reopened and its hero was observed changing, with the full Nearby UI visible. The latest Android build was assembled but was not reinstalled or launched during this correction pass. Physical Mac↔Android radio behavior and packaged Bluetooth permission attribution remain unverified.
 
@@ -409,7 +418,7 @@ The contest evaluates creativity, KMP use/shared Kotlin, and coding conventions.
 2. Corrected-fluid gates, captured-motion inspection, and packaged-Mac observation passed. Preserve prior history/profile evidence, update/install the new Android build when testing it, and complete physical-radio/packaged-permission acceptance before extending capability claims.
 3. Choose the one game, its minimum player count, and the host's role; test its basic mechanic before building a game catalog.
 4. Measure configured group/profile limits and actual BLE latency/range; determine any future photo/file limits and platform adapters separately.
-5. Validate separate activity consent, recovery, and identity/security boundaries. Future browser capability needs its own transport design before universal-joining claims.
+5. Validate separate activity consent, recovery, and identity/security boundaries on the current native targets.
 6. Preserve approved Orbital design and the production absence of room-code entry/connectivity badges while future surfaces are designed.
 
 The nearby/profile/drawing requirement is already confirmed; these remaining decisions do not reopen it. Keep current implementation, measured verification, and proposed future scope distinguishable.
@@ -418,6 +427,4 @@ The nearby/profile/drawing requirement is already confirmed; these remaining dec
 
 - [Kotlin Multiplatform Contest](https://kotlinconf.com/contest/)
 - [Official contest rules](https://kotlinconf.com/contest-rules/)
-- [MDN: Secure contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts)
-- [MDN: Origin private file system](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system)
 - Repository architecture and workflow instructions: `../../AGENTS.md` and `../../skills/README.md`.

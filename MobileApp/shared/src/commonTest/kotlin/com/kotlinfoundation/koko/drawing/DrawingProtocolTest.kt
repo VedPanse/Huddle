@@ -81,12 +81,7 @@ class DrawingProtocolTest {
             )
 
         updates.forEach { update ->
-            assertEquals(
-                update,
-                DrawingProtocol.json.decodeFromString<ServerMessageResponse>(
-                    DrawingProtocol.json.encodeToString(update),
-                ),
-            )
+            assertEquals(update, DrawingProtocol.json.decodeFromString<ServerMessageResponse>(DrawingProtocol.json.encodeToString(update)))
         }
     }
 

@@ -30,54 +30,10 @@ class HuddleHistoryDatabaseTest {
         runTest {
             val directory = Files.createTempDirectory("huddle-history-migration")
             val path = directory.resolve("history.db")
-            val board =
-                DrawingBoard(
-                    revision = 1,
-                    strokes =
-                        listOf(
-                            DrawingStroke(
-                                "accepted",
-                                "local-person",
-                                0xffa9f4c5,
-                                0.006f,
-                                listOf(DrawingPoint(0.1f, 0.2f), DrawingPoint(0.5f, 0.6f), DrawingPoint(0.9f, 0.7f)),
-                            ),
-                        ),
-                )
+            val board = acceptedBoard()
             val participants = listOf(Participant("local-person", "Alex"), Participant("sam", "Sam"))
             try {
-                val schema =
-                    Json
-                        .parseToJsonElement(
-                            Path.of("schemas/com.kotlinfoundation.koko.data.source.local.AppDatabase/2.json").readText(),
-                        ).jsonObject
-                        .getValue("database")
-                        .jsonObject
-                BundledSQLiteDriver().open(path.toString()).use { connection ->
-                    schema.getValue("entities").jsonArray.forEach { entity ->
-                        val table = entity.jsonObject
-                        val tableName = table.getValue("tableName").jsonPrimitive.content
-                        connection.execSQL(
-                            table
-                                .getValue("createSql")
-                                .jsonPrimitive.content
-                                .replace("${'$'}{TABLE_NAME}", tableName),
-                        )
-                        table["indices"]?.jsonArray.orEmpty().forEach { index ->
-                            connection.execSQL(
-                                index.jsonObject
-                                    .getValue("createSql")
-                                    .jsonPrimitive.content
-                                    .replace("${'$'}{TABLE_NAME}", tableName),
-                            )
-                        }
-                    }
-                    connection.execSQL(
-                        "INSERT INTO peer_profile (slot, id, display_name, photo_bytes) VALUES (0, 'local-person', 'Alex', X'')",
-                    )
-                    connection.execSQL("INSERT INTO example (id, title) VALUES ('keep', 'keep this older work')")
-                    connection.execSQL("PRAGMA user_version = 2")
-                }
+                seedVersionTwoDatabase(path)
                 val database = open(path)
                 try {
                     assertEquals("Alex", database.peerProfileDao().getOwn()?.displayName)
@@ -120,6 +76,56 @@ class HuddleHistoryDatabaseTest {
                 directory.toFile().deleteRecursively()
             }
         }
+
+    private fun acceptedBoard(): DrawingBoard =
+        DrawingBoard(
+            revision = 1,
+            strokes =
+                listOf(
+                    DrawingStroke(
+                        "accepted",
+                        "local-person",
+                        0xffa9f4c5,
+                        0.006f,
+                        listOf(DrawingPoint(0.1f, 0.2f), DrawingPoint(0.5f, 0.6f), DrawingPoint(0.9f, 0.7f)),
+                    ),
+                ),
+        )
+
+    private fun seedVersionTwoDatabase(path: Path) {
+        val schema =
+            Json
+                .parseToJsonElement(
+                    Path.of("schemas/com.kotlinfoundation.koko.data.source.local.AppDatabase/2.json").readText(),
+                ).jsonObject
+                .getValue("database")
+                .jsonObject
+        BundledSQLiteDriver().open(path.toString()).use { connection ->
+            schema.getValue("entities").jsonArray.forEach { entity ->
+                val table = entity.jsonObject
+                val tableName = table.getValue("tableName").jsonPrimitive.content
+                connection.execSQL(
+                    table
+                        .getValue("createSql")
+                        .jsonPrimitive.content
+                        .replace("${'$'}{TABLE_NAME}", tableName),
+                )
+                table["indices"]?.jsonArray.orEmpty().forEach { index ->
+                    connection.execSQL(
+                        index.jsonObject
+                            .getValue("createSql")
+                            .jsonPrimitive.content
+                            .replace("${'$'}{TABLE_NAME}", tableName),
+                    )
+                }
+            }
+            connection.execSQL(
+                "INSERT INTO peer_profile (slot, id, display_name, photo_bytes) VALUES (0, 'local-person', 'Alex', X'')",
+            )
+            connection.execSQL("INSERT INTO example (id, title) VALUES ('keep', 'keep this older work')")
+            connection.execSQL("PRAGMA user_version = 2")
+        }
+    }
 
     private fun legacyExampleTitle(path: Path): String? =
         BundledSQLiteDriver().open(path.toString()).use { connection ->

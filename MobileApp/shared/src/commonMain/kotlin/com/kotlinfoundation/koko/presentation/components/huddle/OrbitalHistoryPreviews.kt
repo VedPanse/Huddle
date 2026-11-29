@@ -66,14 +66,17 @@ private fun HistoryFeedPreview() {
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=420")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun OrbitalHistoryPhonePreview() = HistoryFeedPreview()
 
 @Preview(device = "spec:width=1200dp,height=840dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun OrbitalHistoryDesktopPreview() = HistoryFeedPreview()
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=420")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun OrbitalSavedCanvasPreview() {
     val state = historyPreviewState()
     val summary = state.history.first()
@@ -91,6 +94,7 @@ private fun OrbitalSavedCanvasPreview() {
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=420")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun OrbitalLavaProfilePreview() {
     AppTheme { HuddleScreen(historyPreviewState().copy(isEditingProfile = true, displayName = "Ved", profileOrbColor = OrbColor.LAVA), {}) }
 }

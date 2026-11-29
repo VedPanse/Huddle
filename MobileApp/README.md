@@ -1,163 +1,41 @@
-# KMPStarterKit — Kotlin + Compose Multiplatform Starter Kit (android, ios, web, desktop)
+# Huddle mobile and multiplatform workspace
 
-Compose Multiplatform mobile application targeting Android, iOS, Web (WASM), and JVM Desktop.
+Huddle is an accountless, offline creative canvas for nearby people. The authoritative
+[repository README](../README.md) contains platform status, prerequisites, launch commands,
+feature walkthroughs and capability limits. No Firebase/provider credentials are required.
 
-## Module Structure
+## Modules
 
-```
-├── shared/            # Shared KMP library (commonMain, androidMain, iosMain, webMain, jvmMain)
-├── androidApp/        # Android Application entry point
-├── desktopApp/        # JVM Desktop entry point
-├── webApp/            # Wasm/JS browser entry point
-├── designsystem/      # Reusable UI components library
-├── libs/
-│   └── subscription/  # Subscriptions (API + RevenueCat/Adapty implementations)
-├── build-logic/       # Convention plugins for KMP library modules
-├── iosApp/            # Xcode project wrapper
-├── distribution/      # Release assets (keystore, what's new)
-├── scripts/           # Build/release helper scripts
-└── fastlane/          # iOS release automation
-```
+- `shared`: Kotlin domain rules, repositories, Room 3 storage, native protocol, editor and Compose UI.
+- `androidApp`, `desktopApp`, `iosApp`: Android, JVM desktop and iOS entry points and wrappers.
+- `nearby-macos`: pinned Google Nearby Swift BLE helper; physical iPhone uses the matching in-process adapter.
+- `designsystem`: retained theme and shared icons.
+- `build-logic`, `scripts`: pinned conventions and local scaffolding/validation helpers.
 
-## Prerequisites
+The current product targets Android, iOS and JVM desktop; the web application is retired.
+Android/macOS/physical iPhone have native nearby adapters. Other JVM desktops and the iOS simulator
+report nearby sharing unsupported; local editing remains available. No LAN fallback is provided.
+See [CANVAS.md](CANVAS.md) and [IOS_NEARBY.md](IOS_NEARBY.md).
 
-- JDK 17 or higher (required by AGP 9)
-- Android Studio, latest stable release (AGP 9 needs a recent one; Google publishes no per-AGP Studio minimum)
-- Android SDK path configured in `local.properties` (`sdk.dir=/path/to/sdk`)
-- For iOS: Xcode installed
-- Optional: Check your system with [KDoctor](https://github.com/Kotlin/kdoctor)
+## Development
 
-## Before Running
+Read [AGENTS.md](../AGENTS.md) and [Kotlin conventions](CODING_CONVENTIONS.md). Run commands from this directory,
+one Gradle invocation at a time:
 
-Add `local.properties` file to this directory with:
-```properties
-sdk.dir=/path/to/android/sdk
-GOOGLE_WEB_CLIENT_ID=test
-```
-
-**Firebase config.** The committed [androidApp/google-services.json](androidApp/google-services.json) and
-[iosApp/iosApp/GoogleService-Info.plist](iosApp/iosApp/GoogleService-Info.plist) are placeholder templates —
-the app builds with them, but Firebase features (auth, push, analytics) need real values. Download both
-files for your own Firebase project from the [Firebase console](https://console.firebase.google.com/)
-(Project settings → Your apps) and replace the placeholders. Never commit real Firebase config to a public
-fork — keep secrets in `local.properties` (already gitignored), which CI also uses.
-
-## Android
-
-To run the application on android device/emulator:
-- Open this directory in Android Studio and run the imported `androidApp` run configuration
-
-To build the application bundle:
-- Run `./gradlew :androidApp:assembleDebug`
-- Find `.apk` file in `androidApp/build/outputs/apk/debug/androidApp-debug.apk`
-
-Useful commands:
-```bash
-# Debug APK
-./gradlew :androidApp:assembleDebug
-
-# Unit tests (shared module)
-./gradlew :shared:jvmTest
-./gradlew :shared:testAndroidHostTest
-
-# Android UI tests (device required)
-./gradlew :androidApp:connectedDebugAndroidTest
-
-# SHA1 for Firebase
-./gradlew :androidApp:signingReport
-```
-
-## iOS
-
-To run the application on iPhone device/simulator:
-- Open `iosApp/iosApp.xcproject` in Xcode and run standard configuration
-- Or use [Kotlin Multiplatform Mobile plugin](https://plugins.jetbrains.com/plugin/14936-kotlin-multiplatform-mobile) for Android Studio
-
-```bash
-# iOS simulator unit tests
-./gradlew :shared:iosSimulatorArm64Test
-```
-
-## JVM Desktop
-
-Run the full Compose Desktop app:
-```bash
-./gradlew :desktopApp:run
-```
-
-To preview design system components, run `designsystem/src/jvmMain/kotlin/Main.kt` from IDE.
-
-## Web (Wasm/JS)
-
-Dev server (live reload):
-```bash
-./gradlew :webApp:wasmJsBrowserDevelopmentRun
-```
-
-Production bundle:
-```bash
-./gradlew :webApp:wasmJsBrowserDistribution
-# Output: webApp/build/dist/wasmJs/productionExecutable/
-```
-
-## Screen Generation
-
-Generate boilerplate for a new screen and wire it into navigation + DI in one step (run from `MobileApp/`):
-```bash
-./scripts/generate_screen.sh YourScreenName
-```
-The script creates `*Screen.kt`, `*UiState.kt`, `*ViewModel.kt`, registers the route, inserts the `entry<>` block in `AppNavigation.kt`, and adds `viewModelOf(::YourScreenNameViewModel)` to `root/Di.kt`.
-
-## Refactor Package / App ID
-
-Rename the app's package / `applicationId` / iOS bundle ID + display name across the whole project (run from `MobileApp/`):
-```bash
-./scripts/refactor_package.sh --app-id com.example.newapp --app-name NewApp                    # full refactor
-./scripts/refactor_package.sh --app-id com.example.newapp --app-name NewApp --skip-package-rename   # IDs + name only
-```
-`--app-id` / `--app-name` are required. `--skip-package-rename` (default off) keeps Kotlin packages. Edits files in place (commit/back up first; it prompts unless `-y`). See [Scripts docs](https://kotlinfoundation.org/kmp-contest-starter-kit-documentation/features/scripts) for all options.
-
-## Quality Gates
-
-PRs are gated by `.github/workflows/pr_checks.yml` (at the repo root, **not** under `MobileApp/`). Run the same checks locally before pushing:
-
-```bash
-# Format / lint (auto-fix locally)
+```sh
+./scripts/check_env.sh --phase getting-started
 ./gradlew spotlessApply
-./gradlew spotlessCheck
-
-# Unit + Compose UI tests (commonTest + jvmTest + androidHostTest)
-./gradlew :shared:jvmTest :shared:testAndroidHostTest
+./gradlew spotlessCheck :shared:jvmTest :shared:testAndroidHostTest :androidApp:assembleDebug
+./gradlew :desktopApp:createDistributable
 ```
 
-Optional (local only, not part of PR checks): Roborazzi screenshot comparison. Record baselines with `./gradlew :shared:recordRoborazziAndroidHostTest`, compare later runs with `./gradlew :shared:verifyRoborazziAndroidHostTest`. Goldens are not committed.
+UI changes also require headless preview recording and actual PNG inspection. Code compiles for Java 17;
+tests and the packaged FileKit runtime use JDK 21. Keep pinned versions and all remaining native source targets.
+iOS-specific dependency changes require the narrow metadata compile or applicable native behavior check;
+routine iOS builds/tests are not required.
 
-`@Preview`s under `com.kotlinfoundation.koko.*` are scanned automatically. Use `androidx.compose.ui.tooling.preview.Preview` (multiplatform-aware as of CMP 1.10) — the deprecated `org.jetbrains.compose.ui.tooling.preview.Preview` is **not** discovered.
-
-## Store Screenshot Generation
-
-Render every `@Preview @StoreScreenshot` composable at App Store / Play Store pixel sizes — the screen as it renders, no marketing chrome added (no Fastlane / ImageMagick):
-
-```bash
-./scripts/generate_store_screenshots.sh
-```
-
-Output lands at `distribution/store_screenshots/<locale>/<device>/*.png` — pure screen captures at storefront pixel dimensions, upload-ready. Add a new screenshot by writing a `@Preview @StoreScreenshot @Composable` function next to the screen it previews (typically inside `HomeScreen.kt`, `GalleryScreen.kt`, etc.):
-
-```kotlin
-import androidx.compose.ui.tooling.preview.Preview
-import com.kotlinfoundation.koko.designsystem.theme.AppTheme
-import com.kotlinfoundation.koko.util.StoreDevice
-import com.kotlinfoundation.koko.util.StoreScreenshot
-
-@Preview
-@StoreScreenshot(device = StoreDevice.IPHONE_6_5, locale = "en", tag = "01-home")
-@Composable
-private fun HomeStoreScreenshot_iPhone_en() {
-    AppTheme {
-        HomeScreen(uiState = HomeUiState(creditBalance = 12), onUiEvent = {})
-    }
-}
-```
-
-Storefront previews are excluded from regression screenshot tests and only run when the script (or `-PgenerateStoreScreenshots=true`) is set.
+Use `scripts/generate_screen.sh FeatureName` for a new screen and integrate it into Huddle's existing
+stage/event ownership. Use `scripts/make_local.sh ModelName` sequentially for a new stored model, with an
+explicit migration. Preserve insertion markers, existing schema/data and third-party attributions.
+Starter workflows describing cloud, authentication, subscriptions or removed Navigation 3 code are not
+instructions to restore those features.

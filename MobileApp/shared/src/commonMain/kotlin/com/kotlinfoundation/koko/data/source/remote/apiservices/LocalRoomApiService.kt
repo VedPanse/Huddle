@@ -15,8 +15,7 @@ import io.ktor.websocket.readText
 import io.ktor.websocket.send
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Raw local WebSocket I/O; no Firebase interceptor, remote base URL, or credential logging. */
 class LocalRoomApiService(
@@ -28,9 +27,11 @@ class LocalRoomApiService(
         resumeToken: String,
     ): DefaultClientWebSocketSession {
         val session =
-            withTimeoutOrNull(10_000) {
+            withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS.milliseconds) {
                 client.webSocketSession { url("ws://${invite.host}:${invite.port}/room") }
             } ?: error("The desktop did not respond. Check the Wi-Fi and firewall, then try again.")
+        // The newly opened socket must close for any failure, including cancellation and Errors, before rethrowing.
+        @Suppress("TooGenericExceptionCaught")
         try {
             send(session, JoinRoomRequest(invite.token, participant.id, participant.name, resumeToken = resumeToken))
             return session
@@ -47,7 +48,7 @@ class LocalRoomApiService(
         val text = DrawingProtocol.json.encodeToString<ClientMessageRequest>(request)
         require(text.encodeToByteArray().size <= DrawingProtocol.MAX_FRAME_BYTES) { "The drawing update is too large." }
         val sent =
-            withTimeoutOrNull(5_000) {
+            withTimeoutOrNull(SEND_TIMEOUT_MILLIS.milliseconds) {
                 session.send(text)
                 true
             } ?: false
@@ -68,3 +69,6 @@ class LocalRoomApiService(
 
     fun close() = client.close()
 }
+
+private const val CONNECT_TIMEOUT_MILLIS = 10_000L
+private const val SEND_TIMEOUT_MILLIS = 5_000L

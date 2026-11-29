@@ -4,6 +4,7 @@ import com.kotlinfoundation.koko.data.source.remote.request.drawing.DrawingStrok
 import com.kotlinfoundation.koko.data.source.remote.response.drawing.ServerMessageResponse
 import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.domain.model.PeerProfile
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -41,6 +42,7 @@ data class ActivityInviteRequest(
 data class ActivityAnswerRequest(
     @SerialName("id") val id: String,
     @SerialName("accepted") val accepted: Boolean,
+    @SerialName("reason") val reason: String? = null,
 ) : NearbyMessage
 
 @Serializable
@@ -63,6 +65,7 @@ data class ActivityHostResponse(
     @SerialName("activity_id") val activityId: String,
     @SerialName("message") val message: ServerMessageResponse,
     @SerialName("resume_credential") val resumeCredential: String = "",
+    @SerialName("phase") val phase: String? = null,
 ) : NearbyMessage {
     override fun toString(): String = "ActivityHostResponse(activityId=$activityId, message=$message, resumeCredential=<redacted>)"
 }
@@ -87,3 +90,24 @@ data class ActivityLeaveRequest(
 data class ActivityEndedResponse(
     @SerialName("activity_id") val activityId: String,
 ) : NearbyMessage
+
+/** A phase change is accepted only from the activity's credentialed host endpoint. */
+@Serializable
+@SerialName("activity_phase")
+data class ActivityPhaseResponse(
+    @SerialName("activity_id") val activityId: String,
+    @SerialName("phase") val phase: String,
+) : NearbyMessage
+
+internal fun NearbyActivityPhase.asWireValue(): String =
+    when (this) {
+        NearbyActivityPhase.WAITING -> "waiting"
+        NearbyActivityPhase.CANVAS -> "canvas"
+    }
+
+internal fun String.asActivityPhase(): NearbyActivityPhase =
+    when (this) {
+        "waiting" -> NearbyActivityPhase.WAITING
+        "canvas" -> NearbyActivityPhase.CANVAS
+        else -> error("Unsupported activity phase.")
+    }

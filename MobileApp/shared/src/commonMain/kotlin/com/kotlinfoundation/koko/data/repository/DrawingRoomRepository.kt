@@ -34,11 +34,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Owns one local session. The host is authoritative; reconnect always replaces accepted state
  * from a snapshot. Screen drafts and form values are deliberately absent from this repository.
+ *
+ * The stable DrawingSession and local host/join entry points retain one socket lifecycle and operation lock.
  */
+@Suppress("TooManyFunctions")
 class DrawingRoomRepository(
     private val host: RoomHost,
     private val api: LocalRoomApiService,
@@ -70,6 +74,8 @@ class DrawingRoomRepository(
                         inviteLinks = hosted.invites.map(RoomInvite::asConnectionText),
                         participantId = identity.id,
                     )
+                // Session rollback must release resources for any failed native/network operation, then rethrow the original exception.
+                @Suppress("TooGenericExceptionCaught")
                 try {
                     open(hosted.localInvite, identity)
                 } catch (error: Exception) {
@@ -172,10 +178,12 @@ class DrawingRoomRepository(
         participant = identity
         mutableState.update { it.copy(status = RoomConnectionStatus.CONNECTING, error = null) }
         var opened: DefaultClientWebSocketSession? = null
+        // Session rollback must release resources for any failed native/network operation, then rethrow the original exception.
+        @Suppress("TooGenericExceptionCaught")
         try {
             val connected = api.connect(endpoint, identity, resumeToken)
             opened = connected
-            val snapshot = withTimeoutOrNull(10_000) { api.receive(connected) }
+            val snapshot = withTimeoutOrNull(SNAPSHOT_TIMEOUT_MILLIS.milliseconds) { api.receive(connected) }
             require(snapshot is RoomSnapshotResponse) { "Room unavailable. Check the address, Wi-Fi and desktop host." }
             require(snapshot.participants.any { it.id == identity.id }) { "The room did not admit this participant." }
             session = connected
@@ -247,7 +255,7 @@ class DrawingRoomRepository(
                 }
 
                 is RoomErrorResponse -> {
-                    current.copy(error = message.message.take(200))
+                    current.copy(error = message.message.take(MAX_ERROR_LENGTH))
                 }
             }
         }
@@ -263,3 +271,7 @@ class DrawingRoomRepository(
 
     private fun newParticipant(name: String): Participant = Participant(uuid4().toString(), name.trim())
 }
+
+private const val MAX_ERROR_LENGTH = 200
+
+private const val SNAPSHOT_TIMEOUT_MILLIS = 10_000L

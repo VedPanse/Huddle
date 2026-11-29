@@ -11,8 +11,6 @@ import com.kotlinfoundation.koko.data.source.remote.response.drawing.asResponse
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWork
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkKind
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkSummary
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 
 @Entity(tableName = "canvas_saved_work")
 data class CanvasSavedWorkEntity(
@@ -44,7 +42,7 @@ data class CanvasSavedWorkSummaryEntity(
 )
 
 fun CanvasSavedWorkEntity.toModel(): CanvasSavedWork {
-    require(participantsJson.length <= 24 * 1024 && assetIdsJson.length <= 32 * 1024)
+    require(participantsJson.length <= MAX_PARTICIPANTS_JSON_LENGTH && assetIdsJson.length <= MAX_ASSET_IDS_JSON_LENGTH)
     return CanvasSavedWork(
         id,
         title,
@@ -80,7 +78,7 @@ fun CanvasSavedWork.toEntity(
     )
 
 fun CanvasSavedWorkSummaryEntity.toModel(): CanvasSavedWorkSummary {
-    require(participantsJson.length <= 24 * 1024 && elementCount >= 0)
+    require(participantsJson.length <= MAX_PARTICIPANTS_JSON_LENGTH && elementCount >= 0)
     return CanvasSavedWorkSummary(
         id,
         title,
@@ -93,3 +91,6 @@ fun CanvasSavedWorkSummaryEntity.toModel(): CanvasSavedWorkSummary {
         previewJson.takeIf { it.isNotEmpty() }?.let(CanvasPreviewCodec::decode),
     )
 }
+
+private const val MAX_PARTICIPANTS_JSON_LENGTH = 24 * 1024
+private const val MAX_ASSET_IDS_JSON_LENGTH = 32 * 1024

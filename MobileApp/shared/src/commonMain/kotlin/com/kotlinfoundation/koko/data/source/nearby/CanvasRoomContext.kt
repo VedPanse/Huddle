@@ -22,6 +22,8 @@ internal data class CanvasRoomTransfer(
     val activityId: String,
     val kind: String,
     val metadata: String,
+    // Session-tagged queue records retain buffer identity equality and generated copy/hash behavior across copies.
+    @Suppress("ArrayInDataClass")
     val bytes: ByteArray,
     val epoch: Long = 0,
 )

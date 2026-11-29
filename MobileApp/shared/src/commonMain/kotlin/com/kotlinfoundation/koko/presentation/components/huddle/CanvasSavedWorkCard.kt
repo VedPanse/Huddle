@@ -44,11 +44,20 @@ internal fun CanvasSavedWorkCard(
         modifier = modifier.fillMaxWidth().huddlePointer(enabled).semantics { contentDescription = description },
     ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            work.preview?.let { CanvasDocumentThumbnail(it, Modifier.fillMaxWidth().aspectRatio(4f / 3f)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(work.participants.size.coerceAtMost(4)) { OrbitalOrb(Modifier.size(24.dp), animated = false) }
+            work.preview?.let { preview ->
+                CanvasDocumentThumbnail(preview, Modifier.fillMaxWidth().aspectRatio(HISTORY_CANVAS_ASPECT_RATIO))
             }
-            Text(work.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(work.participants.size.coerceAtMost(MAX_HISTORY_PARTICIPANTS)) {
+                    OrbitalOrb(Modifier.size(24.dp), animated = false)
+                }
+            }
+            Text(
+                work.title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 stringResource(
                     if (work.kind ==
@@ -58,12 +67,19 @@ internal fun CanvasSavedWorkCard(
                     } else {
                         Res.string.canvas_saved_huddle
                     },
-                    work.elementCount,
                 ),
                 style = MaterialTheme.typography.labelSmall,
                 color = HuddleStyle.colors.accent,
             )
-            Text(work.updatedAtEpochMillis.asFormattedDate(), style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.muted)
+            Text(
+                work.updatedAtEpochMillis.asFormattedDate(),
+                style = MaterialTheme.typography.labelSmall,
+                color = HuddleStyle.colors.muted,
+            )
         }
     }
 }
+
+private const val MAX_HISTORY_PARTICIPANTS = 4
+
+private const val HISTORY_CANVAS_ASPECT_RATIO = 4f / 3f

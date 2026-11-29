@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -26,7 +26,7 @@ private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NE
 
 @Composable
 actual fun rememberLocalNetworkPermissionState(onResult: (Boolean) -> Unit): AppPermissionState {
-    if (Build.VERSION.SDK_INT < 37) return GrantedLocalNetworkPermission
+    if (Build.VERSION.SDK_INT < LOCAL_NETWORK_PERMISSION_API) return GrantedLocalNetworkPermission
     val context = LocalContext.current
     val activity = context.findActivity()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -61,7 +61,7 @@ actual fun rememberLocalNetworkPermissionState(onResult: (Boolean) -> Unit): App
 
             override fun openSettings() {
                 context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             }
@@ -77,3 +77,5 @@ private fun Context.findActivity(): Activity? {
     }
     return null
 }
+
+private const val LOCAL_NETWORK_PERMISSION_API = 37

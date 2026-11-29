@@ -64,372 +64,523 @@ class CanvasEditorController(
         change { it.copy(fileAction = action) }
     }
 
+    private val events = EditorEvents(this)
+
     fun onUiEvent(event: CanvasWorkspaceUiEvent) {
-        when (event) {
-            // Consumed by HuddleCanvasRuntime before ordinary editor input is delegated here.
-            is CanvasWorkspaceUiEvent.CancelFileAction,
-            is CanvasWorkspaceUiEvent.RetryFileAction,
-            is CanvasWorkspaceUiEvent.DismissFileAction,
-            -> {}
+        events.dispatch(event)
+    }
 
-            is CanvasWorkspaceUiEvent.RendererReady -> {
-                renderer = event.renderer
+    /** Cohesive input groups share the controller's private owner; no second mutable state is exposed. */
+    private class EditorEvents(
+        private val owner: CanvasEditorController,
+    ) {
+        fun dispatch(event: CanvasWorkspaceUiEvent) {
+            when (event) {
+                is CanvasWorkspaceUiEvent.CancelFileAction, is CanvasWorkspaceUiEvent.RetryFileAction,
+                is CanvasWorkspaceUiEvent.DismissFileAction, is CanvasWorkspaceUiEvent.RendererReady,
+                is CanvasWorkspaceUiEvent.SelectElement, is CanvasWorkspaceUiEvent.SidebarVisibilityChanged,
+                -> lifecycleAndSelection(event)
+
+                is CanvasWorkspaceUiEvent.ToolSelected, is CanvasWorkspaceUiEvent.PanelSelected,
+                is CanvasWorkspaceUiEvent.SizeChanged,
+                -> toolMode(event)
+
+                is CanvasWorkspaceUiEvent.Navigate, is CanvasWorkspaceUiEvent.PointerDown,
+                is CanvasWorkspaceUiEvent.PointerMoved, CanvasWorkspaceUiEvent.PointerUp,
+                CanvasWorkspaceUiEvent.CancelGesture, is CanvasWorkspaceUiEvent.Hover,
+                is CanvasWorkspaceUiEvent.ColorSelected, is CanvasWorkspaceUiEvent.WidthSelected,
+                -> pointer(event)
+
+                is CanvasWorkspaceUiEvent.Add, is CanvasWorkspaceUiEvent.AddTemplate,
+                is CanvasWorkspaceUiEvent.EditorTextChanged, CanvasWorkspaceUiEvent.SaveEditor,
+                CanvasWorkspaceUiEvent.DismissEditor, CanvasWorkspaceUiEvent.EditSelectedText,
+                is CanvasWorkspaceUiEvent.EditSelection, is CanvasWorkspaceUiEvent.FontSizeChanged,
+                -> textEditing(event)
+
+                is CanvasWorkspaceUiEvent.TransformSelection, is CanvasWorkspaceUiEvent.ShapeSelected,
+                is CanvasWorkspaceUiEvent.WidgetAction, is CanvasWorkspaceUiEvent.DownloadAsset,
+                -> objectEditing(event)
+
+                CanvasWorkspaceUiEvent.RequestClear, CanvasWorkspaceUiEvent.ConfirmClear,
+                CanvasWorkspaceUiEvent.DismissClear, CanvasWorkspaceUiEvent.SelectAll,
+                CanvasWorkspaceUiEvent.Escape, is CanvasWorkspaceUiEvent.SpacePressed,
+                -> history(event)
+
+                is CanvasWorkspaceUiEvent.JumpToPerson, is CanvasWorkspaceUiEvent.FollowPerson,
+                is CanvasWorkspaceUiEvent.ShowGameGallery, is CanvasWorkspaceUiEvent.ReplayPositionChanged,
+                -> presenceAndReplay(event)
+
+                is CanvasWorkspaceUiEvent.FocusGame, is CanvasWorkspaceUiEvent.GameAction,
+                is CanvasWorkspaceUiEvent.GuessChanged, CanvasWorkspaceUiEvent.SubmitGuess,
+                -> games(event)
+
+                is CanvasWorkspaceUiEvent.Export, CanvasWorkspaceUiEvent.SavePrivateDraft,
+                CanvasWorkspaceUiEvent.OpenHistory, CanvasWorkspaceUiEvent.Leave,
+                CanvasWorkspaceUiEvent.FitContent, CanvasWorkspaceUiEvent.DismissError,
+                CanvasWorkspaceUiEvent.Undo, CanvasWorkspaceUiEvent.Redo,
+                -> fileNavigation(event)
             }
+        }
 
-            is CanvasWorkspaceUiEvent.SelectElement -> {
-                gestures.cancelGesture()
-                if (mutableState.value.elements.any { it.id == event.id }) {
-                    change {
-                        it.copy(
-                            tool = CanvasTool.SELECT,
-                            selection = setOf(event.id),
-                            panel = CanvasPanel.NONE,
-                            followPersonId = null,
-                        )
+        private fun lifecycleAndSelection(event: CanvasWorkspaceUiEvent): Boolean =
+            with(owner) {
+                when (event) {
+                    // Consumed by HuddleCanvasRuntime before ordinary editor input is delegated here.
+                    is CanvasWorkspaceUiEvent.CancelFileAction,
+                    is CanvasWorkspaceUiEvent.RetryFileAction,
+                    is CanvasWorkspaceUiEvent.DismissFileAction,
+                    -> {
+                    }
+
+                    is CanvasWorkspaceUiEvent.RendererReady -> {
+                        renderer = event.renderer
+                    }
+
+                    is CanvasWorkspaceUiEvent.SelectElement -> {
+                        gestures.cancelGesture()
+                        if (mutableState.value.elements.any { it.id == event.id }) {
+                            change {
+                                it.copy(
+                                    tool = CanvasTool.SELECT,
+                                    selection = setOf(event.id),
+                                    panel = CanvasPanel.NONE,
+                                    followPersonId = null,
+                                )
+                            }
+                        }
+                    }
+
+                    is CanvasWorkspaceUiEvent.SidebarVisibilityChanged -> {
+                        change { it.copy(sidebarVisible = event.visible) }
+                    }
+
+                    else -> {
+                        return@with false
                     }
                 }
+                true
             }
 
-            is CanvasWorkspaceUiEvent.SidebarVisibilityChanged -> {
-                change { it.copy(sidebarVisible = event.visible) }
+        private fun toolMode(event: CanvasWorkspaceUiEvent): Boolean =
+            with(owner) {
+                when (event) {
+                    is CanvasWorkspaceUiEvent.ToolSelected -> {
+                        gestures.cancelGesture()
+                        if (event.tool != CanvasTool.SELECT) objects.releaseSelection()
+                        change {
+                            it.copy(
+                                tool = event.tool,
+                                selection = if (event.tool == CanvasTool.SELECT) it.selection else emptySet(),
+                                panel = CanvasPanel.NONE,
+                                followPersonId = null,
+                            )
+                        }
+                    }
+
+                    is CanvasWorkspaceUiEvent.PanelSelected -> {
+                        if (event.panel == CanvasPanel.REPLAY) {
+                            gestures.cancelGesture()
+                            change {
+                                it.copy(
+                                    panel = CanvasPanel.REPLAY,
+                                    activeGameId = null,
+                                    selection = emptySet(),
+                                    replayIndex =
+                                        it.shared.replay?.let { replay ->
+                                            replay.frameCount - 1
+                                        },
+                                )
+                            }
+                        } else {
+                            change { it.copy(panel = if (it.panel == event.panel) CanvasPanel.NONE else event.panel) }
+                        }
+                    }
+
+                    is CanvasWorkspaceUiEvent.SizeChanged -> {
+                        if (event.width > 0 && event.height > 0) {
+                            gestures.cancelGesture()
+                            change { it.copy(viewport = it.viewport.copy(width = event.width, height = event.height)) }
+                        }
+                    }
+
+                    else -> {
+                        return@with false
+                    }
+                }
+                true
             }
 
-            is CanvasWorkspaceUiEvent.ToolSelected -> {
+        private fun pointer(event: CanvasWorkspaceUiEvent): Boolean =
+            with(owner) {
+                when (event) {
+                    is CanvasWorkspaceUiEvent.Navigate -> {
+                        navigate(event)
+                    }
+
+                    is CanvasWorkspaceUiEvent.PointerDown -> {
+                        gestures.pointerDown(event)
+                    }
+
+                    is CanvasWorkspaceUiEvent.PointerMoved -> {
+                        gestures.pointerMoved(event.point)
+                    }
+
+                    CanvasWorkspaceUiEvent.PointerUp -> {
+                        gestures.finishGesture()
+                    }
+
+                    CanvasWorkspaceUiEvent.CancelGesture -> {
+                        gestures.cancelGesture()
+                    }
+
+                    is CanvasWorkspaceUiEvent.Hover -> {
+                        presence(event.point)
+                    }
+
+                    is CanvasWorkspaceUiEvent.ColorSelected -> {
+                        change { it.copy(colorArgb = event.argb) }
+                        objects.editColor(event.argb)
+                    }
+
+                    is CanvasWorkspaceUiEvent.WidthSelected -> {
+                        change { it.copy(strokeWidth = event.width.coerceIn(1.0, MAX_TOOL_STROKE_WIDTH)) }
+                    }
+
+                    else -> {
+                        return@with false
+                    }
+                }
+                true
+            }
+
+        private fun textEditing(event: CanvasWorkspaceUiEvent): Boolean =
+            with(owner) {
+                when (event) {
+                    is CanvasWorkspaceUiEvent.Add -> {
+                        objects.add(event.kind)
+                    }
+
+                    is CanvasWorkspaceUiEvent.AddTemplate -> {
+                        objects.addTemplate(event)
+                    }
+
+                    is CanvasWorkspaceUiEvent.EditorTextChanged -> {
+                        change { it.copy(editor = it.editor?.copy(text = event.text.take(CanvasLimits.MAX_TEXT_LENGTH))) }
+                    }
+
+                    CanvasWorkspaceUiEvent.SaveEditor -> {
+                        objects.saveEditor()
+                    }
+
+                    CanvasWorkspaceUiEvent.DismissEditor -> {
+                        objects.releaseSelection()
+                        change { it.copy(editor = null) }
+                    }
+
+                    CanvasWorkspaceUiEvent.EditSelectedText -> {
+                        objects.editText()
+                    }
+
+                    is CanvasWorkspaceUiEvent.EditSelection -> {
+                        objects.editSelection(event.action)
+                    }
+
+                    is CanvasWorkspaceUiEvent.FontSizeChanged -> {
+                        objects.mutateSelected { element ->
+                            element.copy(
+                                content =
+                                    (element.content as? CanvasContent.Text)?.copy(
+                                        fontSize =
+                                            event.size.coerceIn(
+                                                MIN_TEXT_FONT_SIZE,
+                                                MAX_TEXT_FONT_SIZE,
+                                            ),
+                                    ) ?: element.content,
+                            )
+                        }
+                    }
+
+                    else -> {
+                        return@with false
+                    }
+                }
+                true
+            }
+
+        private fun objectEditing(event: CanvasWorkspaceUiEvent): Boolean =
+            with(owner) {
+                when (event) {
+                    is CanvasWorkspaceUiEvent.TransformSelection -> {
+                        objects.transformSelection(
+                            CanvasTransform(
+                                event.translationX,
+                                event.translationY,
+                                event.scale.coerceIn(
+                                    MIN_SELECTION_SCALE,
+                                    MAX_SELECTION_SCALE,
+                                ),
+                                event.rotationDegrees,
+                                selectionBounds()?.center ?: CanvasPoint(
+                                    x = 0.0,
+                                    y = 0.0,
+                                ),
+                            ),
+                        )
+                    }
+
+                    is CanvasWorkspaceUiEvent.ShapeSelected -> {
+                        objects.mutateSelected {
+                            it.copy(content = (it.content as? CanvasContent.Shape)?.copy(kind = event.kind) ?: it.content)
+                        }
+                    }
+
+                    is CanvasWorkspaceUiEvent.WidgetAction -> {
+                        mutableState.value.elements.firstOrNull { it.id == event.elementId }?.let {
+                            commit(
+                                CanvasCommand.WidgetAction(
+                                    it.id,
+                                    it.version,
+                                    event.action,
+                                ),
+                            )
+                        }
+                    }
+
+                    is CanvasWorkspaceUiEvent.DownloadAsset -> {
+                        onEffect(CanvasWorkspaceEffect.DownloadAsset(event.assetId, event.name))
+                    }
+
+                    else -> {
+                        return@with false
+                    }
+                }
+                true
+            }
+
+        private fun history(event: CanvasWorkspaceUiEvent): Boolean =
+            with(owner) {
+                when (event) {
+                    CanvasWorkspaceUiEvent.RequestClear -> {
+                        if (canClear()) change { it.copy(clearRequested = true, panel = CanvasPanel.NONE) }
+                    }
+
+                    CanvasWorkspaceUiEvent.ConfirmClear -> {
+                        if (mutableState.value.clearRequested && canClear()) {
+                            gestures.cancelGesture()
+                            commit(CanvasCommand.Clear)
+                        }
+                        change { it.copy(clearRequested = false, selection = emptySet(), optimistic = emptyMap()) }
+                    }
+
+                    CanvasWorkspaceUiEvent.DismissClear -> {
+                        change { it.copy(clearRequested = false) }
+                    }
+
+                    CanvasWorkspaceUiEvent.SelectAll -> {
+                        change {
+                            it.copy(
+                                tool = CanvasTool.SELECT,
+                                selection =
+                                    it.elements
+                                        .map { element ->
+                                            element.id
+                                        }.toSet(),
+                            )
+                        }
+                    }
+
+                    CanvasWorkspaceUiEvent.Escape -> {
+                        gestures.cancelGesture()
+                        objects.releaseSelection()
+                        change { it.copy(panel = CanvasPanel.NONE, editor = null, selection = emptySet(), followPersonId = null) }
+                    }
+
+                    is CanvasWorkspaceUiEvent.SpacePressed -> {
+                        change { it.copy(spacePressed = event.pressed) }
+                    }
+
+                    else -> {
+                        return@with false
+                    }
+                }
+                true
+            }
+
+        private fun presenceAndReplay(event: CanvasWorkspaceUiEvent): Boolean =
+            with(owner) {
+                when (event) {
+                    is CanvasWorkspaceUiEvent.JumpToPerson -> {
+                        jump(event.personId, false)
+                    }
+
+                    is CanvasWorkspaceUiEvent.FollowPerson -> {
+                        if (event.personId == null) {
+                            change { it.copy(followPersonId = null) }
+                        } else {
+                            jump(
+                                event.personId,
+                                true,
+                            )
+                        }
+                    }
+
+                    is CanvasWorkspaceUiEvent.ShowGameGallery -> {
+                        change { it.copy(galleryRoundIndex = event.roundIndex) }
+                    }
+
+                    is CanvasWorkspaceUiEvent.ReplayPositionChanged -> {
+                        gestures.cancelGesture()
+                        change {
+                            it.copy(
+                                replayIndex =
+                                    event.index?.coerceIn(
+                                        0,
+                                        (it.shared.replay?.frameCount ?: 1) - 1,
+                                    ),
+                                panel = if (event.index == null) CanvasPanel.NONE else CanvasPanel.REPLAY,
+                                selection = emptySet(),
+                                optimistic = emptyMap(),
+                            )
+                        }
+                    }
+
+                    else -> {
+                        return@with false
+                    }
+                }
+                true
+            }
+
+        private fun games(event: CanvasWorkspaceUiEvent): Boolean =
+            with(owner) {
+                when (event) {
+                    is CanvasWorkspaceUiEvent.FocusGame -> {
+                        gestures.cancelGesture()
+                        change {
+                            it.copy(
+                                activeGameId = event.gameId,
+                                replayIndex = null,
+                                galleryRoundIndex = null,
+                                selection = emptySet(),
+                                optimistic = emptyMap(),
+                                panel = CanvasPanel.NONE,
+                                guess = "",
+                                viewport =
+                                    CanvasViewport(
+                                        width = it.viewport.width,
+                                        height = it.viewport.height,
+                                    ),
+                            )
+                        }
+                    }
+
+                    is CanvasWorkspaceUiEvent.GameAction -> {
+                        onEffect(CanvasWorkspaceEffect.Game(event.action))
+                    }
+
+                    is CanvasWorkspaceUiEvent.GuessChanged -> {
+                        change { it.copy(guess = event.guess.take(MAX_GUESS_LENGTH)) }
+                    }
+
+                    CanvasWorkspaceUiEvent.SubmitGuess -> {
+                        mutableState.value.let { state ->
+                            if (state.guess.isNotBlank() && state.activeGameId != null) {
+                                onEffect(CanvasWorkspaceEffect.Game(CanvasGameAction.Guess(state.activeGameId, state.guess.trim())))
+                                change { it.copy(guess = "") }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        return@with false
+                    }
+                }
+                true
+            }
+
+        private fun fileNavigation(event: CanvasWorkspaceUiEvent): Boolean =
+            with(owner) {
+                when (event) {
+                    is CanvasWorkspaceUiEvent.Export -> {
+                        onEffect(
+                            CanvasWorkspaceEffect.Export(
+                                event.scope,
+                                mutableState.value.selection,
+                                mutableState.value.viewport.bounds,
+                                renderer,
+                                mutableState.value.document,
+                            ),
+                        )
+                        change { it.copy(panel = CanvasPanel.NONE) }
+                    }
+
+                    CanvasWorkspaceUiEvent.SavePrivateDraft -> {
+                        val state = mutableState.value
+                        onEffect(CanvasWorkspaceEffect.SavePrivateDraft(state.document.copy(elements = state.elements)))
+                        change { it.copy(panel = CanvasPanel.NONE) }
+                    }
+
+                    CanvasWorkspaceUiEvent.OpenHistory -> {
+                        onEffect(CanvasWorkspaceEffect.OpenHistory)
+                    }
+
+                    CanvasWorkspaceUiEvent.Leave -> {
+                        gestures.cancelGesture()
+                        onEffect(CanvasWorkspaceEffect.Leave)
+                    }
+
+                    CanvasWorkspaceUiEvent.FitContent -> {
+                        fitContent()
+                    }
+
+                    CanvasWorkspaceUiEvent.DismissError -> {
+                        change { it.copy(error = null) }
+                    }
+
+                    CanvasWorkspaceUiEvent.Undo -> {
+                        if (mutableState.value.canUndo) commit(CanvasCommand.Undo)
+                    }
+
+                    CanvasWorkspaceUiEvent.Redo -> {
+                        if (mutableState.value.canRedo) commit(CanvasCommand.Redo)
+                    }
+
+                    else -> {
+                        return@with false
+                    }
+                }
+                true
+            }
+
+        private fun navigate(event: CanvasWorkspaceUiEvent.Navigate) =
+            with(owner) {
                 gestures.cancelGesture()
-                if (event.tool != CanvasTool.SELECT) objects.releaseSelection()
+                val state = mutableState.value
+                val old = state.viewport
+                val anchor = event.anchor ?: CanvasPoint(x = old.width / 2, y = old.height / 2)
+                val before = old.worldAt(anchor)
+                val zoom = (old.zoom * event.zoomFactor.coerceIn(MIN_ZOOM_STEP_FACTOR, MAX_ZOOM_STEP_FACTOR)).coerceIn(MIN_ZOOM, MAX_ZOOM)
+                val centered =
+                    old.copy(
+                        zoom = zoom,
+                        center = point(old.center.x - event.panX / old.zoom, old.center.y - event.panY / old.zoom),
+                    )
+                val after = centered.worldAt(anchor)
                 change {
                     it.copy(
-                        tool = event.tool,
-                        selection = if (event.tool == CanvasTool.SELECT) it.selection else emptySet(),
-                        panel = CanvasPanel.NONE,
+                        viewport =
+                            centered.copy(
+                                center =
+                                    point(
+                                        centered.center.x + before.x - after.x - event.panX / old.zoom,
+                                        centered.center.y + before.y - after.y - event.panY / old.zoom,
+                                    ),
+                            ),
                         followPersonId = null,
                     )
                 }
+                presence(null)
             }
-
-            is CanvasWorkspaceUiEvent.PanelSelected -> {
-                if (event.panel == CanvasPanel.REPLAY) {
-                    gestures.cancelGesture()
-                    change {
-                        it.copy(
-                            panel = CanvasPanel.REPLAY,
-                            activeGameId = null,
-                            selection = emptySet(),
-                            replayIndex =
-                                it.shared.replay?.let { replay ->
-                                    replay.frameCount - 1
-                                },
-                        )
-                    }
-                } else {
-                    change { it.copy(panel = if (it.panel == event.panel) CanvasPanel.NONE else event.panel) }
-                }
-            }
-
-            is CanvasWorkspaceUiEvent.SizeChanged -> {
-                if (event.width > 0 && event.height > 0) {
-                    gestures.cancelGesture()
-                    change { it.copy(viewport = it.viewport.copy(width = event.width, height = event.height)) }
-                }
-            }
-
-            is CanvasWorkspaceUiEvent.Navigate -> {
-                navigate(event)
-            }
-
-            is CanvasWorkspaceUiEvent.PointerDown -> {
-                gestures.pointerDown(event)
-            }
-
-            is CanvasWorkspaceUiEvent.PointerMoved -> {
-                gestures.pointerMoved(event.point)
-            }
-
-            CanvasWorkspaceUiEvent.PointerUp -> {
-                gestures.finishGesture()
-            }
-
-            CanvasWorkspaceUiEvent.CancelGesture -> {
-                gestures.cancelGesture()
-            }
-
-            is CanvasWorkspaceUiEvent.Hover -> {
-                presence(event.point)
-            }
-
-            is CanvasWorkspaceUiEvent.ColorSelected -> {
-                change { it.copy(colorArgb = event.argb) }
-                objects.editColor(event.argb)
-            }
-
-            is CanvasWorkspaceUiEvent.WidthSelected -> {
-                change { it.copy(strokeWidth = event.width.coerceIn(1.0, 32.0)) }
-            }
-
-            is CanvasWorkspaceUiEvent.Add -> {
-                objects.add(event.kind)
-            }
-
-            is CanvasWorkspaceUiEvent.AddTemplate -> {
-                objects.addTemplate(event)
-            }
-
-            is CanvasWorkspaceUiEvent.EditorTextChanged -> {
-                change { it.copy(editor = it.editor?.copy(text = event.text.take(CanvasLimits.MAX_TEXT_LENGTH))) }
-            }
-
-            CanvasWorkspaceUiEvent.SaveEditor -> {
-                objects.saveEditor()
-            }
-
-            CanvasWorkspaceUiEvent.DismissEditor -> {
-                objects.releaseSelection()
-                change { it.copy(editor = null) }
-            }
-
-            CanvasWorkspaceUiEvent.EditSelectedText -> {
-                objects.editText()
-            }
-
-            is CanvasWorkspaceUiEvent.EditSelection -> {
-                objects.editSelection(event.action)
-            }
-
-            is CanvasWorkspaceUiEvent.FontSizeChanged -> {
-                objects.mutateSelected { element ->
-                    element.copy(
-                        content =
-                            (element.content as? CanvasContent.Text)?.copy(
-                                fontSize =
-                                    event.size.coerceIn(
-                                        4.0,
-                                        512.0,
-                                    ),
-                            ) ?: element.content,
-                    )
-                }
-            }
-
-            is CanvasWorkspaceUiEvent.TransformSelection -> {
-                objects.transformSelection(
-                    CanvasTransform(
-                        event.translationX,
-                        event.translationY,
-                        event.scale.coerceIn(
-                            0.05,
-                            20.0,
-                        ),
-                        event.rotationDegrees,
-                        selectionBounds()?.center ?: CanvasPoint(
-                            0.0,
-                            0.0,
-                        ),
-                    ),
-                )
-            }
-
-            is CanvasWorkspaceUiEvent.ShapeSelected -> {
-                objects.mutateSelected {
-                    it.copy(content = (it.content as? CanvasContent.Shape)?.copy(kind = event.kind) ?: it.content)
-                }
-            }
-
-            is CanvasWorkspaceUiEvent.WidgetAction -> {
-                mutableState.value.elements.firstOrNull { it.id == event.elementId }?.let {
-                    commit(
-                        CanvasCommand.WidgetAction(
-                            it.id,
-                            it.version,
-                            event.action,
-                        ),
-                    )
-                }
-            }
-
-            is CanvasWorkspaceUiEvent.DownloadAsset -> {
-                onEffect(CanvasWorkspaceEffect.DownloadAsset(event.assetId, event.name))
-            }
-
-            CanvasWorkspaceUiEvent.RequestClear -> {
-                if (canClear()) change { it.copy(clearRequested = true, panel = CanvasPanel.NONE) }
-            }
-
-            CanvasWorkspaceUiEvent.ConfirmClear -> {
-                if (mutableState.value.clearRequested && canClear()) {
-                    gestures.cancelGesture()
-                    commit(CanvasCommand.Clear)
-                }
-                change { it.copy(clearRequested = false, selection = emptySet(), optimistic = emptyMap()) }
-            }
-
-            CanvasWorkspaceUiEvent.DismissClear -> {
-                change { it.copy(clearRequested = false) }
-            }
-
-            CanvasWorkspaceUiEvent.Undo -> {
-                if (mutableState.value.canUndo) commit(CanvasCommand.Undo)
-            }
-
-            CanvasWorkspaceUiEvent.Redo -> {
-                if (mutableState.value.canRedo) commit(CanvasCommand.Redo)
-            }
-
-            CanvasWorkspaceUiEvent.SelectAll -> {
-                change {
-                    it.copy(
-                        tool = CanvasTool.SELECT,
-                        selection =
-                            it.elements
-                                .map { element ->
-                                    element.id
-                                }.toSet(),
-                    )
-                }
-            }
-
-            CanvasWorkspaceUiEvent.Escape -> {
-                gestures.cancelGesture()
-                objects.releaseSelection()
-                change { it.copy(panel = CanvasPanel.NONE, editor = null, selection = emptySet(), followPersonId = null) }
-            }
-
-            is CanvasWorkspaceUiEvent.SpacePressed -> {
-                change { it.copy(spacePressed = event.pressed) }
-            }
-
-            is CanvasWorkspaceUiEvent.JumpToPerson -> {
-                jump(event.personId, false)
-            }
-
-            is CanvasWorkspaceUiEvent.FollowPerson -> {
-                if (event.personId == null) {
-                    change { it.copy(followPersonId = null) }
-                } else {
-                    jump(
-                        event.personId,
-                        true,
-                    )
-                }
-            }
-
-            is CanvasWorkspaceUiEvent.ShowGameGallery -> {
-                change { it.copy(galleryRoundIndex = event.roundIndex) }
-            }
-
-            is CanvasWorkspaceUiEvent.ReplayPositionChanged -> {
-                gestures.cancelGesture()
-                change {
-                    it.copy(
-                        replayIndex =
-                            event.index?.coerceIn(
-                                0,
-                                (it.shared.replay?.frameCount ?: 1) - 1,
-                            ),
-                        panel = if (event.index == null) CanvasPanel.NONE else CanvasPanel.REPLAY,
-                        selection = emptySet(),
-                        optimistic = emptyMap(),
-                    )
-                }
-            }
-
-            is CanvasWorkspaceUiEvent.FocusGame -> {
-                gestures.cancelGesture()
-                change {
-                    it.copy(
-                        activeGameId = event.gameId,
-                        replayIndex = null,
-                        galleryRoundIndex = null,
-                        selection = emptySet(),
-                        optimistic = emptyMap(),
-                        panel = CanvasPanel.NONE,
-                        guess = "",
-                        viewport =
-                            CanvasViewport(
-                                width = it.viewport.width,
-                                height = it.viewport.height,
-                            ),
-                    )
-                }
-            }
-
-            is CanvasWorkspaceUiEvent.GameAction -> {
-                onEffect(CanvasWorkspaceEffect.Game(event.action))
-            }
-
-            is CanvasWorkspaceUiEvent.GuessChanged -> {
-                change { it.copy(guess = event.guess.take(80)) }
-            }
-
-            CanvasWorkspaceUiEvent.SubmitGuess -> {
-                mutableState.value.let { state ->
-                    if (state.guess.isNotBlank() && state.activeGameId != null) {
-                        onEffect(CanvasWorkspaceEffect.Game(CanvasGameAction.Guess(state.activeGameId, state.guess.trim())))
-                        change { it.copy(guess = "") }
-                    }
-                }
-            }
-
-            is CanvasWorkspaceUiEvent.Export -> {
-                onEffect(
-                    CanvasWorkspaceEffect.Export(
-                        event.scope,
-                        mutableState.value.selection,
-                        mutableState.value.viewport.bounds,
-                        renderer,
-                        mutableState.value.document,
-                    ),
-                )
-                change { it.copy(panel = CanvasPanel.NONE) }
-            }
-
-            CanvasWorkspaceUiEvent.SavePrivateDraft -> {
-                val state = mutableState.value
-                onEffect(CanvasWorkspaceEffect.SavePrivateDraft(state.document.copy(elements = state.elements)))
-                change { it.copy(panel = CanvasPanel.NONE) }
-            }
-
-            CanvasWorkspaceUiEvent.OpenHistory -> {
-                onEffect(CanvasWorkspaceEffect.OpenHistory)
-            }
-
-            CanvasWorkspaceUiEvent.Leave -> {
-                gestures.cancelGesture()
-                onEffect(CanvasWorkspaceEffect.Leave)
-            }
-
-            CanvasWorkspaceUiEvent.FitContent -> {
-                fitContent()
-            }
-
-            CanvasWorkspaceUiEvent.DismissError -> {
-                change { it.copy(error = null) }
-            }
-        }
-    }
-
-    private fun navigate(event: CanvasWorkspaceUiEvent.Navigate) {
-        gestures.cancelGesture()
-        val state = mutableState.value
-        val old = state.viewport
-        val anchor = event.anchor ?: CanvasPoint(old.width / 2, old.height / 2)
-        val before = old.worldAt(anchor)
-        val zoom = (old.zoom * event.zoomFactor.coerceIn(0.1, 10.0)).coerceIn(MIN_ZOOM, MAX_ZOOM)
-        val centered = old.copy(zoom = zoom, center = point(old.center.x - event.panX / old.zoom, old.center.y - event.panY / old.zoom))
-        val after = centered.worldAt(anchor)
-        change {
-            it.copy(
-                viewport =
-                    centered.copy(
-                        center =
-                            point(
-                                centered.center.x + before.x - after.x - event.panX / old.zoom,
-                                centered.center.y + before.y - after.y - event.panY / old.zoom,
-                            ),
-                    ),
-                followPersonId = null,
-            )
-        }
-        presence(null)
     }
 
     private fun commit(command: CanvasCommand) {
@@ -471,7 +622,7 @@ class CanvasEditorController(
     private fun fitContent() {
         val state = mutableState.value
         val elements = if (state.selection.isEmpty()) state.elements else state.selectedElements
-        val bounds = unionBounds(elements.map { it.bounds }) ?: CanvasBounds(0.0, 0.0, 1024.0, 768.0)
+        val bounds = unionBounds(elements.map { it.bounds }) ?: CanvasBounds(x = 0.0, y = 0.0, width = 1024.0, height = 768.0)
         change {
             it.copy(
                 viewport =
@@ -479,8 +630,8 @@ class CanvasEditorController(
                         center = bounds.center,
                         zoom =
                             min(
-                                (it.viewport.width - 96).coerceAtLeast(96.0) / bounds.width,
-                                (it.viewport.height - 200).coerceAtLeast(96.0) / bounds.height,
+                                (it.viewport.width - FIT_HORIZONTAL_INSET).coerceAtLeast(MIN_FIT_VIEWPORT_EXTENT) / bounds.width,
+                                (it.viewport.height - FIT_VERTICAL_INSET).coerceAtLeast(MIN_FIT_VIEWPORT_EXTENT) / bounds.height,
                             ).coerceIn(
                                 MIN_ZOOM,
                                 MAX_ZOOM,
@@ -505,7 +656,27 @@ class CanvasEditorController(
     }
 
     companion object {
-        const val MIN_ZOOM = 0.1
+        const val MIN_ZOOM = MIN_ZOOM_STEP_FACTOR
         const val MAX_ZOOM = 8.0
     }
 }
+
+private const val MAX_TOOL_STROKE_WIDTH = 32.0
+
+private const val MIN_TEXT_FONT_SIZE = 4.0
+
+private const val MAX_TEXT_FONT_SIZE = 512.0
+
+private const val MIN_SELECTION_SCALE = 0.05
+
+private const val MAX_SELECTION_SCALE = 20.0
+
+private const val MAX_GUESS_LENGTH = 80
+
+private const val MIN_ZOOM_STEP_FACTOR = 0.1
+
+private const val MAX_ZOOM_STEP_FACTOR = 10.0
+
+private const val MIN_FIT_VIEWPORT_EXTENT = 96.0
+private const val FIT_VERTICAL_INSET = 200
+private const val FIT_HORIZONTAL_INSET = 96

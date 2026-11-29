@@ -1,5 +1,3 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
-
 package com.kotlinfoundation.koko.util.canvas
 
 import com.kotlinfoundation.koko.util.isDebug
@@ -24,6 +22,7 @@ import platform.UIKit.UIWindowScene
 import platform.UIKit.presentationController
 import platform.darwin.NSObject
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.milliseconds
 
 private val iosCanvasExportDialog = Mutex()
 
@@ -41,15 +40,25 @@ internal fun classifyIosCanvasExportDestination(
     selectedUrls: List<*>,
 ): IosCanvasExportDestination {
     if (selectedUrls.isEmpty()) return IosCanvasExportDestination.MISSING
-    if (selectedUrls.size != 1) return IosCanvasExportDestination.INVALID
-    val selected = selectedUrls.single() as? NSURL ?: return IosCanvasExportDestination.INVALID
-    val sourcePath = normalizedExportPath(source) ?: return IosCanvasExportDestination.INVALID
-    val selectedPath = normalizedExportPath(selected) ?: return IosCanvasExportDestination.INVALID
-    val stagingPath = sourcePath.substringBeforeLast('/')
-    return when {
-        selectedPath == sourcePath -> IosCanvasExportDestination.SOURCE
-        selectedPath == stagingPath || selectedPath.startsWith("$stagingPath/") -> IosCanvasExportDestination.STAGING
-        else -> IosCanvasExportDestination.DESTINATION
+    return validExportPaths(source, selectedUrls)?.let { (sourcePath, selectedPath) ->
+        val stagingPath = sourcePath.substringBeforeLast('/')
+        when {
+            selectedPath == sourcePath -> IosCanvasExportDestination.SOURCE
+            selectedPath == stagingPath || selectedPath.startsWith("$stagingPath/") -> IosCanvasExportDestination.STAGING
+            else -> IosCanvasExportDestination.DESTINATION
+        }
+    } ?: IosCanvasExportDestination.INVALID
+}
+
+private fun validExportPaths(
+    source: NSURL,
+    selectedUrls: List<*>,
+): Pair<String, String>? {
+    if (selectedUrls.size != 1) return null
+    return (selectedUrls.single() as? NSURL)?.let { selected ->
+        normalizedExportPath(source)?.let { sourcePath ->
+            normalizedExportPath(selected)?.let { selectedPath -> sourcePath to selectedPath }
+        }
     }
 }
 
@@ -145,7 +154,7 @@ private class IosCanvasExportSession(
         if (picker.presentingViewController == null) return
         // UIKit can already be finishing an interactive/system dismissal. Bound the completion
         // wait so an absent callback cannot retain private staging files indefinitely.
-        withTimeoutOrNull(2_000) {
+        withTimeoutOrNull(EXPORT_DISMISS_TIMEOUT_MILLIS.milliseconds) {
             suspendCancellableCoroutine { pending ->
                 picker.dismissViewControllerAnimated(false) {
                     if (pending.isActive) pending.resume(Unit)
@@ -205,3 +214,5 @@ private class IosCanvasExportDelegate(
         onResult = null
     }
 }
+
+private const val EXPORT_DISMISS_TIMEOUT_MILLIS = 2_000L

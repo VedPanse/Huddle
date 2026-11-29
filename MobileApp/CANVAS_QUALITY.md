@@ -86,3 +86,30 @@ Ten Node cache tests pass. Four isolated Chromium runs finish with exit 0 and `p
 Actual JS offline, Wasm history/offline, and Wasm post-export viewport PNGs were inspected. The latter sometimes omits static layers in headless capture, while offline reopening and the explicit PNG export are correct. Main-canvas semantic nodes were also absent after profile-dialog dismissal in these runs. Browser screen-reader/keyboard and interactive Wasm visual acceptance remain open; functional report success is not complete UI-parity evidence.
 
 A separate local source snapshot was committed and freshly cloned under a temporary directory without existing build outputs/project caches. Only `sdk.dir` was supplied locally. `/tmp/huddle-contest-fresh-checkout.log` passes in 2m39s: strict lint, Android assembly, both production browser distributions, iOS source metadata and Mac packaging. Global dependency caches were available; this was not a cold-cache benchmark. The fresh Mac package passes deep strict signature verification, launches, preserves the profile and reopens the accepted archive. The later iOS-only destination/logging correction was validated separately as described above. No Windows/Linux host runtime or physical Android/three-device acceptance is implied.
+
+## Convention cleanup and regression evidence
+
+The November 28, 2026 research-backed pass is recorded in `../PROGRESS_FEATURES.md` under
+“Research-backed conventions pass”; sources and the review checklist are in `CODING_CONVENTIONS.md`.
+Strict lint, 274 JVM tests, 156 normal Android host tests, Android assembly, JS/Wasm compilation and
+Mac packaging pass (`/tmp/huddle-conventions-gates-final.log`). A separate run passes 160 tests per
+browser backend and records 46 previews (`/tmp/huddle-conventions-previews-browser.log`). Actual
+phone/desktop canvas and group renders were inspected; existing canvas PNGs retain their baseline hashes.
+
+The behavior-preserving extraction keeps legacy stroke queue ownership separate from navigation and
+rich-canvas effects. Stale tests were aligned with the existing group-start, reset and game-error
+contracts, with stronger no-invitation-before-Start/reset/state-preservation assertions. No production
+admission, protocol, schema or game behavior was changed. Existing deprecation warnings and separate
+physical/native/browser whole-application acceptance limits remain. These results do not assign or
+guarantee a contest score.
+
+
+## Web platform retirement — November 28, 2026
+
+The entrant explicitly removed web from product scope. Dated JS/Wasm/browser evidence above describes the retired implementation. Current validation targets Android, iOS source compilation and JVM desktop; browser acceptance is cancelled. Native-only build and group-history checks are in progress.
+
+## Native-only and exact-group integration
+
+`/tmp/huddle-native-only-verified.log` passes strict Spotless/ktlint, 288 JVM tests and 165 normal Android host executions, with zero test failures/errors/skips. Android assembly, narrow iOS device/simulator Kotlin source compilation and Mac packaging pass. Separate preview recording completed and actual phone/desktop Huddles together PNGs were inspected. New tests exercise exact stable-ID membership and paging through actual bundled SQLite, deferred invitations, atomic invitation failure/cancellation, consent-gated seeded snapshots, game/media restoration and preservation of the original archive. No new hardware or picker observations are claimed.
+
+The separate detekt scan reports 1,529 findings and remains a failed analysis gate; passing formatting/tests do not imply a clean detekt result. No baseline or rule weakening was applied. Qodana separately completed with 1,021 findings (`/tmp/huddle-native-only-qodana.log`) and remains a failed analysis gate. Its local report is under ignored `build/reports/qodana/`; no cloud upload, baseline or automatic fixes were used.

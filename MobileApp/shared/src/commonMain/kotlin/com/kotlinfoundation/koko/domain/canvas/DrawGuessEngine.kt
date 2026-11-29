@@ -1,6 +1,7 @@
 package com.kotlinfoundation.koko.domain.canvas
 
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessGuess
+import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessLimits
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessPhase
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessPlayer
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessProjection
@@ -25,7 +26,7 @@ object DrawGuessEngine {
     ): DrawGuessState {
         require(state.phase == DrawGuessPhase.LOBBY) { "This round has already started. Watch until the next game." }
         if (state.players.any { it.id == player.id }) return state
-        require(state.players.size < 8) { "This game already has eight players." }
+        require(state.players.size < DrawGuessLimits.MAX_PLAYERS) { "This game already has eight players." }
         return state.copy(players = state.players + player, scores = state.scores + (player.id to 0))
     }
 
@@ -62,19 +63,30 @@ object DrawGuessEngine {
         nowMillis: Long,
     ): DrawGuessState {
         require(state.players.any { it.id == actorId }) { "Only admitted players can guess." }
-        require(text.isNotBlank() && text.length <= 80 && text.none { it < ' ' }) { "Write a short guess." }
+        require(text.isNotBlank() && text.length <= DrawGuessLimits.MAX_GUESS_LENGTH && text.none { it < ' ' }) { "Write a short guess." }
         val current = tick(state, nowMillis)
-        if (current.phase != DrawGuessPhase.DRAWING || current.turnIndex != state.turnIndex) return current
-        require(actorId != current.artistId) { "The artist draws while the other players guess." }
-        if (actorId in current.guessedPlayerIds) return current
-        val correct = normalize(text) == normalize(current.word)
-        val guesses = (current.guesses + DrawGuessGuess(actorId, text.trim(), correct)).takeLast(100)
-        if (!correct) return current.copy(guesses = guesses)
-        val scores =
-            current.scores + (actorId to current.scores.getValue(actorId) + CORRECT_POINTS) +
-                (current.artistId to current.scores.getValue(current.artistId) + ARTIST_POINTS)
-        val updated = current.copy(scores = scores, guessedPlayerIds = current.guessedPlayerIds + actorId, guesses = guesses)
-        return if (updated.guessedPlayerIds.size == updated.players.size - 1) advance(updated, nowMillis) else updated
+        return if (current.phase != DrawGuessPhase.DRAWING || current.turnIndex != state.turnIndex) {
+            current
+        } else {
+            require(actorId != current.artistId) { "The artist draws while the other players guess." }
+            if (actorId in current.guessedPlayerIds) {
+                current
+            } else {
+                val correct = normalize(text) == normalize(current.word)
+                val guesses =
+                    (current.guesses + DrawGuessGuess(actorId, text.trim(), correct))
+                        .takeLast(DrawGuessLimits.MAX_GUESSES)
+                if (!correct) {
+                    current.copy(guesses = guesses)
+                } else {
+                    val scores =
+                        current.scores + (actorId to current.scores.getValue(actorId) + CORRECT_POINTS) +
+                            (current.artistId to current.scores.getValue(current.artistId) + ARTIST_POINTS)
+                    val updated = current.copy(scores = scores, guessedPlayerIds = current.guessedPlayerIds + actorId, guesses = guesses)
+                    if (updated.guessedPlayerIds.size == updated.players.size - 1) advance(updated, nowMillis) else updated
+                }
+            }
+        }
     }
 
     fun tick(

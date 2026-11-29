@@ -8,15 +8,21 @@ import com.kotlinfoundation.koko.domain.model.drawing.DrawingPoint
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingStroke
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
+import com.kotlinfoundation.koko.presentation.screens.huddlegroup.HuddleGroupUiEvent
+import com.kotlinfoundation.koko.presentation.screens.huddlegroup.HuddleGroupUiState
 import io.github.vinceglb.filekit.PlatformFile
 
 /** Everything needed to render the prototype, without a socket or platform dependency. */
 data class HuddleUiState(
     val stage: HuddleStage = HuddleStage.ENTRY,
     val nearby: NearbyPeopleState? = null,
+    val selectedNearbyProfileIds: Set<String> = emptySet(),
+    val invitingProfileIds: Set<String> = emptySet(),
+    val group: HuddleGroupUiState = HuddleGroupUiState(),
     val isEditingProfile: Boolean = false,
     val profilePhoto: List<Byte> = emptyList(),
     val profileOrbColor: OrbColor = OrbColor.EMERALD,
@@ -41,11 +47,22 @@ data class HuddleUiState(
 ) {
     val isConnected: Boolean get() = room.status == RoomConnectionStatus.CONNECTED
     val hasRoom: Boolean get() = isConnected || room.participants.any { it.id == room.participantId }
-    val canDraw: Boolean get() = stage == HuddleStage.CANVAS && isConnected && !isWorking
+    val isWaitingStudio: Boolean get() = nearby?.activity?.phase == NearbyActivityPhase.WAITING
+    val isStudioHost: Boolean get() = nearby?.activity?.let { it.hostProfileId == nearby.profile?.id } == true
+    val canOpenCanvas: Boolean get() = hasRoom && (nearby == null || nearby.activity?.phase == NearbyActivityPhase.CANVAS)
+    val canDraw: Boolean get() = stage == HuddleStage.CANVAS && isConnected && !isWorking && !isWaitingStudio
     val canJoin: Boolean get() = nearby == null && canStartRoom && displayName.isNotBlank() && connectionText.isNotBlank() && !isWorking
     val canCreate: Boolean get() = nearby == null && canStartRoom && canHost && displayName.isNotBlank() && !isWorking
-    val canCreateHuddle: Boolean get() = nearby != null && (hasRoom || nearby.outgoingInvitations.isNotEmpty())
-    val canGoBack: Boolean get() = stage != HuddleStage.ENTRY && (stage != HuddleStage.NEARBY || hasRoom)
+    val canCreateHuddle: Boolean
+        get() {
+            val directory = nearby ?: return false
+            return canOpenCanvas || (isWaitingStudio && isStudioHost) || selectedNearbyProfileIds.isNotEmpty() ||
+                invitingProfileIds.isNotEmpty() || directory.outgoingInvitations.isNotEmpty()
+        }
+    val canGoBack: Boolean
+        get() =
+            stage != HuddleStage.ENTRY &&
+                (stage != HuddleStage.NEARBY || (hasRoom && !isWaitingStudio))
 
     private val canStartRoom: Boolean
         get() = room.status == RoomConnectionStatus.IDLE || (room.status == RoomConnectionStatus.DISCONNECTED && !hasRoom)
@@ -59,7 +76,7 @@ data class HuddleUiState(
 }
 
 /** Presentation destinations within one room session; changing views never creates a socket. */
-enum class HuddleStage { ENTRY, JOIN, NEARBY, ROOM, CANVAS, TOOLS, HISTORY }
+enum class HuddleStage { ENTRY, JOIN, NEARBY, GROUP, ROOM, CANVAS, TOOLS, HISTORY }
 
 /** A retained admission snapshot still represents a room when an intermediate status is conflated. */
 internal fun HuddleUiState.withRoomState(room: DrawingRoomState): HuddleUiState {
@@ -68,18 +85,44 @@ internal fun HuddleUiState.withRoomState(room: DrawingRoomState): HuddleUiState 
     return next.copy(
         stage =
             when {
-                next.hasRoom && entryStage -> HuddleStage.ROOM
+                next.hasRoom && entryStage -> {
+                    HuddleStage.ROOM
+                }
 
                 room.status == RoomConnectionStatus.IDLE && !isPrivateCanvas && !entryStage && stage != HuddleStage.NEARBY &&
-                    stage != HuddleStage.HISTORY -> if (nearby != null) HuddleStage.NEARBY else HuddleStage.ENTRY
+                    stage != HuddleStage.HISTORY && stage != HuddleStage.GROUP -> {
+                    if (nearby !=
+                        null
+                    ) {
+                        HuddleStage.NEARBY
+                    } else {
+                        HuddleStage.ENTRY
+                    }
+                }
 
-                else -> stage
+                else -> {
+                    stage
+                }
             },
     )
 }
 
 /** User intent only; the ViewModel owns stroke identity, scheduling, and room actions. */
 sealed interface HuddleUiEvent {
+    data object CancelWaitingHuddle : HuddleUiEvent
+
+    data class RetryPeerInvitation(
+        val profileId: String,
+    ) : HuddleUiEvent
+
+    data class RemoveWaitingInvitee(
+        val profileId: String,
+    ) : HuddleUiEvent
+
+    data class Group(
+        val event: HuddleGroupUiEvent,
+    ) : HuddleUiEvent
+
     data class NameChanged(
         val value: String,
     ) : HuddleUiEvent

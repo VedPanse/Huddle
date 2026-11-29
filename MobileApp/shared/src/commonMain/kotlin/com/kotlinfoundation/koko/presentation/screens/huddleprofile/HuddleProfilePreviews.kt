@@ -11,6 +11,7 @@ import com.kotlinfoundation.koko.presentation.components.huddle.HuddleTheme
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun HuddleProfilePhonePreview() {
     AppTheme {
         HuddleTheme { HuddleProfileScreen(HuddleProfileUiState(displayName = "Ved"), {}) }
@@ -19,6 +20,7 @@ private fun HuddleProfilePhonePreview() {
 
 @Preview(device = "spec:width=1280dp,height=900dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun HuddleProfileDesktopPreview() {
     AppTheme {
         HuddleTheme {
@@ -29,6 +31,7 @@ private fun HuddleProfileDesktopPreview() {
 
 @Preview(device = "spec:width=390dp,height=560dp,dpi=160", fontScale = 1.4f)
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun HuddleProfileShortLargeTextPreview() {
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.4f)) {

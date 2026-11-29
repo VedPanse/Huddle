@@ -17,7 +17,10 @@ import platform.Foundation.temporaryDirectory
 /**
  * Supplies populated bytes before opening the native export picker. Only this call's unique staging
  * directory is removed on success, cancel or failure; the destination URL is never accepted here.
+ * This export boundary must catch every original failure, including cancellation and native errors,
+ * and preserve it if best-effort staging cleanup also fails. A cleanup-only failure must still surface.
  */
+@Suppress("TooGenericExceptionCaught", "ThrowingExceptionFromFinally")
 internal suspend fun <T> withIosCanvasExportFile(
     bytes: ByteArray,
     suggestedName: String,

@@ -14,6 +14,8 @@ data class CanvasAssetEntity(
     @ColumnInfo("width") val width: Int,
     @ColumnInfo("height") val height: Int,
     @ColumnInfo("sha256") val sha256: String,
+    // Keep stored buffer identity equality and generated copy/hash behavior; Room maps bytes at the data boundary.
+    @Suppress("ArrayInDataClass")
     @ColumnInfo("bytes") val bytes: ByteArray,
     @ColumnInfo("kind") val kind: String,
 )

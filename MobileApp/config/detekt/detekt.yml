@@ -1,0 +1,10 @@
+# Layered over the pinned detekt defaults; no finding baseline or reduced severities.
+# Source: https://detekt.dev/docs/introduction/compose/#functionnaming-for-compose
+naming:
+  FunctionNaming:
+    ignoreAnnotated: [ 'Composable' ]
+
+# Match the existing .editorconfig limit. All other detekt rules keep their defaults.
+style:
+  MaxLineLength:
+    maxLineLength: 140

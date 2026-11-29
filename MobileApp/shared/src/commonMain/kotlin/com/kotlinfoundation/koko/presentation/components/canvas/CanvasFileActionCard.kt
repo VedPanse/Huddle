@@ -35,6 +35,7 @@ import com.kotlinfoundation.koko.generated.resources.canvas_file_action_preparin
 import com.kotlinfoundation.koko.generated.resources.canvas_file_action_retry
 import com.kotlinfoundation.koko.generated.resources.canvas_file_action_saving
 import com.kotlinfoundation.koko.generated.resources.canvas_file_action_waiting
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionKind
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionStage
@@ -58,14 +59,14 @@ internal fun CanvasFileActionCard(
                 }
                 Text(
                     fileActionMessage(state),
-                    color = if (state.stage == CanvasFileActionStage.FAILED) Color(0xFFFFB9BC) else HuddleStyle.colors.muted,
+                    color = if (state.stage == CanvasFileActionStage.FAILED) Color(FILE_ACTION_FAILURE_ARGB) else HuddleStyle.colors.muted,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("canvas-file-action-message"),
                 )
                 if (state.isActive) {
                     LinearProgressIndicator(
                         Modifier.fillMaxWidth(),
-                        color = Color(0xFFA9F4C5),
+                        color = HuddlePalette.orbital.accent,
                         trackColor = Color.White.copy(alpha = 0.08f),
                     )
                 }
@@ -145,3 +146,5 @@ private fun fileActionMessage(state: CanvasFileActionUiState): String =
             },
         )
     }
+
+private const val FILE_ACTION_FAILURE_ARGB = 0xFFFFB9BC

@@ -31,13 +31,13 @@ internal class CanvasFileActions(
 
     val isBusy: Boolean get() = current?.job != null
 
+    // Platform picker/preparation failures become file-action state; cancellation is rethrown unchanged.
+    @Suppress("TooGenericExceptionCaught")
     fun start(
         effect: CanvasWorkspaceEffect,
         context: CanvasFileContext,
     ): Boolean {
-        if (closed) return false
-        if (current?.job != null) return false
-        if (context != currentContext()) return false
+        if (closed || current?.job != null || context != currentContext()) return false
         val kind = effect.fileKind()
         val stage =
             when (kind) {
@@ -129,31 +129,7 @@ internal class CanvasFileActions(
         }
         val cancelled = cause is CancellationException || entry.cancelRequested
         val confirmedCancellation = !cancelled && entry.failure == null && entry.outcome == CanvasFileOutcome.CANCELLED
-        val failedAfterHandoff = cancelled && entry.irreversible
-        val failure =
-            when {
-                cancelled && !entry.irreversible -> {
-                    null
-                }
-
-                entry.failure != null -> {
-                    entry.failure
-                }
-
-                cause != null && cause !is CancellationException -> {
-                    cause
-                }
-
-                failedAfterHandoff -> {
-                    IllegalStateException(
-                        "The system may have received this file action. Check the destination before trying again.",
-                    )
-                }
-
-                else -> {
-                    null
-                }
-            }
+        val failure = completionFailure(entry, cause, cancelled)
         val stage =
             when {
                 failure != null -> CanvasFileActionStage.FAILED
@@ -163,13 +139,42 @@ internal class CanvasFileActions(
         entry.ui =
             entry.ui.copy(
                 stage = stage,
-                error = failure?.message?.take(240),
+                error = failure?.message?.take(MAX_FILE_ACTION_ERROR_LENGTH),
                 canCancel = false,
                 canRetry = stage != CanvasFileActionStage.SUCCEEDED && (!entry.irreversible || confirmedCancellation),
             )
         onState(entry.ui)
         entry.failure = null
     }
+
+    private fun completionFailure(
+        entry: Entry,
+        cause: Throwable?,
+        cancelled: Boolean,
+    ): Throwable? =
+        when {
+            cancelled && !entry.irreversible -> {
+                null
+            }
+
+            entry.failure != null -> {
+                entry.failure
+            }
+
+            cause != null && cause !is CancellationException -> {
+                cause
+            }
+
+            cancelled && entry.irreversible -> {
+                IllegalStateException(
+                    "The system may have received this file action. Check the destination before trying again.",
+                )
+            }
+
+            else -> {
+                null
+            }
+        }
 
     /** All mutating worker effects call [ensureCurrent] immediately before using their result. */
     inner class Action internal constructor(
@@ -194,7 +199,7 @@ internal class CanvasFileActions(
             entry.ui =
                 entry.ui.copy(
                     stage = stage,
-                    fileName = fileName?.take(160) ?: entry.ui.fileName,
+                    fileName = fileName?.take(MAX_FILE_ACTION_NAME_LENGTH) ?: entry.ui.fileName,
                     canCancel = stage != CanvasFileActionStage.CHOOSING,
                 )
             onState(entry.ui)
@@ -212,7 +217,10 @@ internal class CanvasFileActions(
         private suspend fun requireCurrent(): Entry {
             currentCoroutineContext().ensureActive()
             val entry = current
-            if (closed || entry == null || entry.id != id || entry.cancelRequested || entry.context != currentContext()) {
+            if (closed || entry == null) {
+                throw CancellationException("The canvas changed before the file action finished.")
+            }
+            if (entry.id != id || entry.cancelRequested || entry.context != currentContext()) {
                 throw CancellationException("The canvas changed before the file action finished.")
             }
             return entry
@@ -259,3 +267,6 @@ internal fun CanvasWorkspaceEffect.fileKind(): CanvasFileActionKind =
 internal fun CanvasWorkspaceEffect.isFileAction(): Boolean =
     this is CanvasWorkspaceEffect.ImportPhoto || this is CanvasWorkspaceEffect.ImportFile ||
         this is CanvasWorkspaceEffect.DownloadAsset || this is CanvasWorkspaceEffect.Export
+
+private const val MAX_FILE_ACTION_ERROR_LENGTH = 240
+private const val MAX_FILE_ACTION_NAME_LENGTH = 160

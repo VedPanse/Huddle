@@ -8,11 +8,16 @@ import com.kotlinfoundation.koko.domain.model.PeerProfile
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyLimits
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPerson
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Tracks public discovery and framed channels without granting activity admission.
  * The owning repository serializes access with its operation lock.
+ *
+ * Discovery and framing share the connected-endpoint identity directory.
+ * One owner keeps discovery and channel state consistent.
  */
+@Suppress("TooManyFunctions")
 internal class NearbyPeerDirectory(
     private val transport: NearbyTransport,
 ) {
@@ -37,11 +42,13 @@ internal class NearbyPeerDirectory(
     ) {
         val profileId = NearbyProtocol.announcedProfileId(info)
         if (profileId == ownProfile.id) return
-        require(endpointId.length in 1..128 && endpointId.none { it < ' ' }) { "Invalid nearby endpoint." }
+        require(endpointId.length in 1..MAX_ENDPOINT_LENGTH && endpointId.none { it < ' ' }) { "Invalid nearby endpoint." }
         if (endpointId !in announcements && announcements.size >= NearbyLimits.MAX_PEOPLE) return
         announcements[endpointId] = profileId
         visible += endpointId
         if (endpointId !in connected && endpointId !in connecting && ownProfile.id < profileId) {
+            // Connection rollback must remove pending state for any transport failure, including cancellation, before rethrowing.
+            @Suppress("TooGenericExceptionCaught")
             try {
                 connect(endpointId, ownProfile)
             } catch (error: Exception) {
@@ -66,15 +73,11 @@ internal class NearbyPeerDirectory(
         ownProfile: PeerProfile?,
     ) {
         val announced = runCatching { NearbyProtocol.announcedProfileId(info) }.getOrNull()
-        if (
-            (!discovering && endpointId !in connected) ||
-            ownProfile == null ||
-            announced == null ||
-            announced == ownProfile.id ||
-            endpointId.length !in 1..128 ||
-            endpointId.any { it < ' ' } ||
-            (announcements.size >= NearbyLimits.MAX_PEOPLE && endpointId !in announcements)
-        ) {
+        val invalidSession = (!discovering && endpointId !in connected) || ownProfile == null
+        val invalidIdentity = announced == null || announced == ownProfile?.id
+        val newPeerAtCapacity = announcements.size >= NearbyLimits.MAX_PEOPLE && endpointId !in announcements
+        val invalidEndpoint = endpointId.length !in 1..MAX_ENDPOINT_LENGTH || endpointId.any { it < ' ' } || newPeerAtCapacity
+        if (invalidSession || invalidIdentity || invalidEndpoint) {
             transport.reject(endpointId)
             return
         }
@@ -138,7 +141,7 @@ internal class NearbyPeerDirectory(
             transport.disconnect(endpointId)
             disconnected(endpointId)
         }
-        announcements.keys.retainAll(activityPeers)
+        announcements.keys.retainAll(activityPeers.toSet())
     }
 
     /** Bounds a complete framed send by native delivery completion, rather than SDK enqueue. */
@@ -149,10 +152,14 @@ internal class NearbyPeerDirectory(
         require(endpointId in connected) { "This person is no longer connected." }
         val frames = framer.split(NearbyProtocol.encode(message))
         val delivered =
-            withTimeoutOrNull(15_000) {
+            withTimeoutOrNull(FRAMED_SEND_TIMEOUT_MILLIS.milliseconds) {
                 frames.forEach { transport.send(endpointId, it) }
                 true
             } ?: false
         check(delivered) { "The nearby connection stopped responding. Reconnect to refresh the activity." }
     }
 }
+
+private const val MAX_ENDPOINT_LENGTH = 128
+
+private const val FRAMED_SEND_TIMEOUT_MILLIS = 15_000L

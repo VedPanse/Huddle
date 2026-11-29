@@ -5,13 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -40,12 +35,14 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidget
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidgetAction
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 import com.kotlinfoundation.koko.util.extensions.nowEpochMillis
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 internal val CanvasWorkspaceBackground = Color.Black
 
@@ -66,9 +63,9 @@ internal fun CanvasButton(
                 .clip(RoundedCornerShape(12.dp))
                 .background(
                     if (strong) {
-                        Color(0xFFF2F1EB)
+                        Color(CANVAS_TEXT_ARGB)
                     } else if (selected) {
-                        Color(0xFF1D3229)
+                        Color(CANVAS_SELECTED_FILL_ARGB)
                     } else {
                         Color.Transparent
                     },
@@ -78,11 +75,11 @@ internal fun CanvasButton(
                 .padding(horizontal = 13.dp, vertical = 12.dp),
         color =
             if (strong) {
-                Color(0xFF07110D)
+                Color(CANVAS_SELECTED_TEXT_ARGB)
             } else if (!enabled) {
-                Color(0xFF515D5C)
+                Color(CANVAS_BORDER_ARGB)
             } else if (selected) {
-                Color(0xFFA9F4C5)
+                HuddlePalette.orbital.accent
             } else {
                 HuddleStyle.colors.ink
             },
@@ -99,8 +96,8 @@ internal fun CanvasCard(
     Column(
         modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xF2111718))
-            .border(1.dp, Color(0xFF293234), RoundedCornerShape(18.dp))
+            .background(Color(CANVAS_CARD_ARGB))
+            .border(1.dp, Color(CANVAS_CARD_BORDER_ARGB), RoundedCornerShape(18.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) { content() }
@@ -110,7 +107,6 @@ internal fun CanvasCard(
 internal fun CanvasFileCard(
     content: CanvasContent.FileCard,
     modifier: Modifier,
-    state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
 ) {
     CanvasCard(modifier) {
@@ -122,7 +118,7 @@ internal fun CanvasFileCard(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            "${(content.sizeBytes / 1024).coerceAtLeast(1)} KB",
+            "${(content.sizeBytes / BYTES_PER_KIBIBYTE).coerceAtLeast(1)} KB",
             color = HuddleStyle.colors.muted,
             style = MaterialTheme.typography.labelSmall,
         )
@@ -151,71 +147,23 @@ internal fun CanvasWidgetContent(
     val enabled = state.canEdit && state.shared.isConnected
     when (widget) {
         is CanvasWidget.Vote -> {
-            Text(
-                widget.question,
-                color = HuddleStyle.colors.ink,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            widget.options.forEachIndexed { index, option ->
-                CanvasButton(
-                    "$option  ·  ${widget.votes.values.count { it == index }}",
-                    {
-                        onEvent(CanvasWorkspaceUiEvent.WidgetAction(element.id, CanvasWidgetAction.Vote(index)))
-                    },
-                    Modifier.fillMaxWidth(),
-                    enabled = enabled,
-                    selected =
-                        widget.votes[state.shared.userId] == index,
-                )
-            }
-            Text(
-                canvasText(CanvasCopy.Votes, widget.votes.size),
-                color = HuddleStyle.colors.muted,
-                style = MaterialTheme.typography.labelSmall,
-            )
+            CanvasVoteContent(element, widget, state, onEvent, enabled)
         }
 
         is CanvasWidget.Timer -> {
-            val now = rememberCanvasTime(widget.startedAtMillis != null)
-            val remaining =
-                widget.startedAtMillis?.let { (widget.durationSeconds - (now - it) / 1000).coerceAtLeast(0) }
-                    ?: widget.durationSeconds.toLong()
-            Text("${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}", color = Color(0xFFA9F4C5), fontSize = 34.sp)
-            CanvasButton(
-                canvasText(
-                    if (widget.startedAtMillis ==
-                        null
-                    ) {
-                        CanvasCopy.StartTimer
-                    } else {
-                        CanvasCopy.ResetTimer
-                    },
-                ),
-                {
-                    onEvent(
-                        CanvasWorkspaceUiEvent.WidgetAction(
-                            element.id,
-                            if (widget.startedAtMillis ==
-                                null
-                            ) {
-                                CanvasWidgetAction.StartTimer
-                            } else {
-                                CanvasWidgetAction.ResetTimer
-                            },
-                        ),
-                    )
-                },
-                enabled = enabled,
-            )
+            CanvasTimerContent(element, widget, onEvent, enabled)
         }
 
         is CanvasWidget.Dice -> {
-            Text(widget.value.toString(), color = Color(0xFFA9F4C5), fontSize = 48.sp)
-            CanvasButton(canvasText(CanvasCopy.Roll), {
-                onEvent(CanvasWorkspaceUiEvent.WidgetAction(element.id, CanvasWidgetAction.RollDice))
-            }, Modifier.testTag("canvas-card-action-${element.id}"), enabled = enabled)
+            Text(widget.value.toString(), color = HuddlePalette.orbital.accent, fontSize = 48.sp)
+            CanvasButton(
+                canvasText(CanvasCopy.Roll),
+                {
+                    onEvent(CanvasWorkspaceUiEvent.WidgetAction(element.id, CanvasWidgetAction.RollDice))
+                },
+                Modifier.testTag("canvas-card-action-${element.id}"),
+                enabled = enabled,
+            )
         }
 
         is CanvasWidget.Sticker -> {
@@ -259,10 +207,99 @@ internal fun rememberCanvasTime(enabled: Boolean): Long {
             owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     now = nowEpochMillis()
-                    delay(1000)
+                    delay(TIMER_REFRESH_MILLIS.milliseconds)
                 }
             }
         }
     }
     return now
 }
+
+private const val CANVAS_TEXT_ARGB = 0xFFF2F1EB
+private const val CANVAS_SELECTED_FILL_ARGB = 0xFF1D3229
+private const val CANVAS_SELECTED_TEXT_ARGB = 0xFF07110D
+private const val CANVAS_BORDER_ARGB = 0xFF515D5C
+private const val CANVAS_CARD_ARGB = 0xF2111718
+private const val CANVAS_CARD_BORDER_ARGB = 0xFF293234
+private const val TIMER_REFRESH_MILLIS = 1000L
+
+@Composable
+private fun CanvasVoteContent(
+    element: CanvasElement,
+    widget: CanvasWidget.Vote,
+    state: CanvasWorkspaceUiState,
+    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    enabled: Boolean,
+) {
+    Text(
+        widget.question,
+        color = HuddleStyle.colors.ink,
+        style = MaterialTheme.typography.titleSmall,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+    )
+    widget.options.forEachIndexed { index, option ->
+        CanvasButton(
+            "$option  ·  ${widget.votes.values.count { it == index }}",
+            {
+                onEvent(CanvasWorkspaceUiEvent.WidgetAction(element.id, CanvasWidgetAction.Vote(index)))
+            },
+            Modifier.fillMaxWidth(),
+            enabled = enabled,
+            selected =
+                widget.votes[state.shared.userId] == index,
+        )
+    }
+    Text(
+        canvasText(CanvasCopy.Votes, widget.votes.size),
+        color = HuddleStyle.colors.muted,
+        style = MaterialTheme.typography.labelSmall,
+    )
+}
+
+@Composable
+private fun CanvasTimerContent(
+    element: CanvasElement,
+    widget: CanvasWidget.Timer,
+    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    enabled: Boolean,
+) {
+    val now = rememberCanvasTime(widget.startedAtMillis != null)
+    val remaining =
+        widget.startedAtMillis?.let { (widget.durationSeconds - (now - it) / TIMER_REFRESH_MILLIS).coerceAtLeast(0) }
+            ?: widget.durationSeconds.toLong()
+    Text(
+        "${remaining / SECONDS_PER_MINUTE}:${(remaining % SECONDS_PER_MINUTE).toString().padStart(2, '0')}",
+        color = HuddlePalette.orbital.accent,
+        fontSize = 34.sp,
+    )
+    CanvasButton(
+        canvasText(
+            if (widget.startedAtMillis ==
+                null
+            ) {
+                CanvasCopy.StartTimer
+            } else {
+                CanvasCopy.ResetTimer
+            },
+        ),
+        {
+            onEvent(
+                CanvasWorkspaceUiEvent.WidgetAction(
+                    element.id,
+                    if (widget.startedAtMillis ==
+                        null
+                    ) {
+                        CanvasWidgetAction.StartTimer
+                    } else {
+                        CanvasWidgetAction.ResetTimer
+                    },
+                ),
+            )
+        },
+        enabled = enabled,
+    )
+}
+
+private const val BYTES_PER_KIBIBYTE = 1024
+private const val SECONDS_PER_MINUTE = 60

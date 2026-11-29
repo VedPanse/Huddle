@@ -2,27 +2,24 @@ package com.kotlinfoundation.koko.presentation.screens.canvasworkspace
 
 import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplay
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasShapeKind
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidgetAction
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessRoundGallery
 import kotlin.math.max
 
 /** Private camera measured in logical pixels. It never enters a shared operation. */
 data class CanvasViewport(
-    val center: CanvasPoint = CanvasPoint(512.0, 384.0),
+    val center: CanvasPoint = CanvasPoint(DEFAULT_CAMERA_CENTER_X, DEFAULT_CAMERA_CENTER_Y),
     val zoom: Double = 0.7,
     val width: Double = 1000.0,
     val height: Double = 700.0,
 ) {
     fun worldAt(point: CanvasPoint): CanvasPoint =
         CanvasPoint(
-            (center.x + (point.x - width / 2) / zoom).coerceIn(-900_000.0, 900_000.0),
-            (center.y + (point.y - height / 2) / zoom).coerceIn(-900_000.0, 900_000.0),
+            (center.x + (point.x - width / 2) / zoom).coerceIn(-CAMERA_WORLD_LIMIT, CAMERA_WORLD_LIMIT),
+            (center.y + (point.y - height / 2) / zoom).coerceIn(-CAMERA_WORLD_LIMIT, CAMERA_WORLD_LIMIT),
         )
 
     fun screenAt(point: CanvasPoint): CanvasPoint =
@@ -31,16 +28,17 @@ data class CanvasViewport(
             (point.y - center.y) * zoom + height / 2,
         )
 
-    val bounds: CanvasBounds get() =
-        CanvasBounds(
-            center.x - width / zoom / 2,
-            center.y - height / zoom / 2,
-            max(1.0, width / zoom),
-            max(
-                1.0,
-                height / zoom,
-            ),
-        )
+    val bounds: CanvasBounds
+        get() =
+            CanvasBounds(
+                center.x - width / zoom / 2,
+                center.y - height / zoom / 2,
+                max(1.0, width / zoom),
+                max(
+                    1.0,
+                    height / zoom,
+                ),
+            )
 }
 
 data class CanvasPersonUiState(
@@ -160,31 +158,35 @@ data class CanvasWorkspaceUiState(
     val fileAction: CanvasFileActionUiState? = null,
 ) {
     val activeGame: CanvasGameUiState? get() = shared.games.firstOrNull { it.id == activeGameId }
-    val document: CanvasDocument get() =
-        replayIndex?.let { index -> shared.replay?.let { it.frame(index.coerceIn(0, it.frameCount - 1)) } }
-            ?: activeGame?.document
-            ?: shared.document
-    val elements: List<CanvasElement> get() =
-        if (replayIndex !=
-            null
-        ) {
-            document.elements.sortedBy { it.zIndex }
-        } else {
-            (
-                document.elements.filterNot { optimistic.containsKey(it.id) } +
-                    optimistic.values.filterNotNull()
-            ).sortedBy { it.zIndex }
-        }
+    val document: CanvasDocument
+        get() =
+            replayIndex?.let { index -> shared.replay?.let { it.frame(index.coerceIn(0, it.frameCount - 1)) } }
+                ?: activeGame?.document
+                ?: shared.document
+    val elements: List<CanvasElement>
+        get() =
+            if (replayIndex !=
+                null
+            ) {
+                document.elements.sortedBy { it.zIndex }
+            } else {
+                val visibleElements =
+                    document.elements.filterNot { optimistic.containsKey(it.id) } + optimistic.values.filterNotNull()
+                visibleElements.sortedBy { it.zIndex }
+            }
     val selectedElements: List<CanvasElement> get() = elements.filter { it.id in selection }
     val canUndo: Boolean get() = activeGame?.canUndo ?: shared.canUndo
     val canRedo: Boolean get() = activeGame?.canRedo ?: shared.canRedo
     val canEdit: Boolean
-        get() =
-            !shared.readOnly && replayIndex == null &&
-                (
-                    activeGame == null ||
-                        (activeGame?.artistId == shared.userId && activeGame?.isStarted == true && activeGame?.isFinished == false)
-                )
+        get() {
+            if (shared.readOnly || replayIndex != null) return false
+            val game = activeGame
+            return game == null || (game.artistId == shared.userId && game.isStarted && !game.isFinished)
+        }
 }
 
 typealias CanvasPngRenderer = suspend (CanvasDocument, Map<String, ByteArray>, CanvasBounds, Int) -> ByteArray
+
+private const val DEFAULT_CAMERA_CENTER_X = 512.0
+private const val DEFAULT_CAMERA_CENTER_Y = 384.0
+private const val CAMERA_WORLD_LIMIT = 900_000.0

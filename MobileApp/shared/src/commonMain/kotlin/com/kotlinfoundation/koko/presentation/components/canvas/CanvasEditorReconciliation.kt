@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceSharedState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
@@ -36,21 +37,7 @@ internal fun reconcileCanvasShared(
             shared.games.firstOrNull { it.id == game.id }?.document
         } ?: shared.document
     val accepted = acceptedDocument.elements.associateBy { it.id }
-    val remaining =
-        if (changedDocument) {
-            emptyMap()
-        } else {
-            current.optimistic.filter { (id, local) ->
-                if (local == null) {
-                    accepted.containsKey(id)
-                } else {
-                    accepted[id]?.let {
-                        it.content != local.content || it.bounds != local.bounds ||
-                            it.rotationDegrees != local.rotationDegrees || it.groupId != local.groupId || it.zIndex != local.zIndex
-                    } ?: true
-                }
-            }
-        }
+    val remaining = remainingOptimisticElements(changedDocument, current, accepted)
     var next =
         current.copy(
             shared = shared,
@@ -80,3 +67,27 @@ internal fun reconcileCanvasShared(
     }
     return next
 }
+
+private fun matchesOptimisticElement(
+    accepted: CanvasElement,
+    local: CanvasElement,
+): Boolean =
+    accepted.content == local.content && accepted.bounds == local.bounds &&
+        accepted.rotationDegrees == local.rotationDegrees && accepted.groupId == local.groupId && accepted.zIndex == local.zIndex
+
+private fun remainingOptimisticElements(
+    changedDocument: Boolean,
+    current: CanvasWorkspaceUiState,
+    accepted: Map<String, CanvasElement>,
+): Map<String, CanvasElement?> =
+    if (changedDocument) {
+        emptyMap()
+    } else {
+        current.optimistic.filter { (id, local) ->
+            if (local == null) {
+                accepted.containsKey(id)
+            } else {
+                accepted[id]?.let { !matchesOptimisticElement(it, local) } ?: true
+            }
+        }
+    }

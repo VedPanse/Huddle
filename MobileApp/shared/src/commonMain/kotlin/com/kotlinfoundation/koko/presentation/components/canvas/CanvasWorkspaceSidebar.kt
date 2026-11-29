@@ -54,34 +54,14 @@ internal fun CanvasWorkspaceSidebar(
             modifier
                 .width(216.dp)
                 .fillMaxHeight()
-                .background(Color(0xFF151515))
+                .background(Color(SIDEBAR_BACKGROUND_ARGB))
                 .drawBehind {
                     val stroke = 1.dp.toPx()
                     val edge = size.width - stroke / 2f
-                    drawLine(Color(0xFF282828), Offset(edge, 0f), Offset(edge, size.height), strokeWidth = stroke)
+                    drawLine(Color(SIDEBAR_BORDER_ARGB), Offset(x = edge, y = 0f), Offset(x = edge, y = size.height), strokeWidth = stroke)
                 }.testTag("canvas-sidebar"),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            CanvasChromeIconButton(
-                CanvasChromeIcon.SIDEBAR,
-                canvasText(CanvasCopy.HideSidebar),
-                { onEvent(CanvasWorkspaceUiEvent.SidebarVisibilityChanged(false)) },
-                Modifier.testTag("canvas-hide-sidebar"),
-            )
-            Text(
-                canvasText(CanvasCopy.Huddles),
-                color = SidebarInk,
-                fontFamily = FontFamily.SansSerif,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        CanvasSidebarHeader(onEvent)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -157,7 +137,7 @@ private fun CanvasSidebarRow(
                 .fillMaxWidth()
                 .heightIn(min = 44.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (selected) Color(0xFF2B2B2D) else Color.Transparent)
+                .background(if (selected) Color(SIDEBAR_SELECTION_ARGB) else Color.Transparent)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .huddlePointer(enabled)
                 .semantics(mergeDescendants = true) { this.selected = selected }
@@ -173,6 +153,35 @@ private fun CanvasSidebarRow(
             fontFamily = FontFamily.SansSerif,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
             fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private const val SIDEBAR_BACKGROUND_ARGB = 0xFF151515
+private const val SIDEBAR_BORDER_ARGB = 0xFF282828
+private const val SIDEBAR_SELECTION_ARGB = 0xFF2B2B2D
+
+@Composable
+private fun CanvasSidebarHeader(onEvent: (CanvasWorkspaceUiEvent) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        CanvasChromeIconButton(
+            CanvasChromeIcon.SIDEBAR,
+            canvasText(CanvasCopy.HideSidebar),
+            { onEvent(CanvasWorkspaceUiEvent.SidebarVisibilityChanged(false)) },
+            Modifier.testTag("canvas-hide-sidebar"),
+        )
+        Text(
+            canvasText(CanvasCopy.Huddles),
+            color = SidebarInk,
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

@@ -1,0 +1,57 @@
+name: On-demand Kotlin quality audit
+
+# Full findings remain visible; these audits are intentionally not baselined.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: MobileApp
+
+jobs:
+  detekt:
+    name: detekt source audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+      - name: Analyze maintained Kotlin sources
+        run: ./scripts/run_detekt.sh
+      - name: Retain findings even when the audit fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: detekt-audit
+          path: MobileApp/build/reports/detekt/
+          if-no-files-found: warn
+          retention-days: 7
+
+  qodana:
+    name: JetBrains Android/Compose Community inspections
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Java and Gradle import
+        uses: ./.github/actions/setup-gradle
+        with:
+          gradle-cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
+      - name: Prepare local Android SDK path
+        run: python3 -c 'import os; from pathlib import Path; Path("local.properties").write_text("sdk.dir=" + os.environ["ANDROID_HOME"] + "\n")'
+      - name: Run local Community analysis
+        run: ./scripts/run_qodana.sh
+      - name: Retain local report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qodana-audit
+          path: MobileApp/build/reports/qodana/
+          if-no-files-found: warn
+          retention-days: 7

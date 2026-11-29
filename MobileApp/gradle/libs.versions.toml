@@ -1,37 +1,55 @@
+# Version upgrades require a separate compatibility/behavior review; see CODING_CONVENTIONS.md.
 [versions]
+#noinspection AndroidLintAndroidGradlePluginVersion
 agp = "9.3.1"
-android-compileSdk="37"
-android-minSdk="24"
+android-compileSdk = "37"
+android-minSdk = "24"
 androidx-activityCompose = "1.13.0"
 androidx-core-splashscreen = "1.2.0"
+#noinspection AndroidLintGradleDependency
 androidx-uiTest = "1.12.0"
+#noinspection AndroidLintGradleDependency
 androidxLifecycle = "2.11.0"
+#noinspection AndroidLintNewerVersionAvailable
 buildConfig = "6.0.10"
+#noinspection AndroidLintNewerVersionAvailable
 coil = "3.5.0"
+#noinspection AndroidLintNewerVersionAvailable
 composablePreviewScanner = "0.9.3"
+#noinspection AndroidLintNewerVersionAvailable
 compose = "1.11.1"
-composeLifecyleRuntime="2.11.0"
+composeLifecyleRuntime = "2.11.0"
 composeMaterial3 = "1.9.0"
 composeMaterialIcons = "1.7.3"
+#noinspection AndroidLintGradleDependency
 coreKtx = "1.19.0"
+#noinspection AndroidLintNewerVersionAvailable
 filekit = "0.15.0"
 junit = "4.13.2"
 koin = "4.2.2"
+#noinspection AndroidLintNewerVersionAvailable
 kotlin = "2.4.10"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
+#noinspection AndroidLintNewerVersionAvailable
 kotlinx-serialization = "1.11.0"
 ksp = "2.3.11"
 ktlint = "1.8.0"
+#noinspection AndroidLintNewerVersionAvailable
 ktor = "3.5.2"
 liquid = "1.1.1"
 napier = "2.7.1"
 nearby = "19.5.1"
+#noinspection AndroidLintNewerVersionAvailable
 robolectric = "4.16.1"
+#noinspection AndroidLintNewerVersionAvailable
 roborazzi = "1.72.0"
-room="3.0.1"
+#noinspection AndroidLintGradleDependency
+room = "3.0.1"
+#noinspection AndroidLintNewerVersionAvailable
 spotless = "8.10.0"
-sqlite="2.7.0"
+#noinspection AndroidLintGradleDependency
+sqlite = "2.7.0"
 uuid = "0.8.4"
 
 [libraries]
@@ -74,7 +92,6 @@ kotlinx-coroutinesSwing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-s
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
-ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
 ktor-client-websockets = { module = "io.ktor:ktor-client-websockets", version.ref = "ktor" }
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
@@ -92,7 +109,6 @@ roborazzi-junit-rule = { module = "io.github.takahirom.roborazzi:roborazzi-junit
 room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
 room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
-sqlite-web = { module = "androidx.sqlite:sqlite-web", version.ref = "sqlite" }
 uuid = { module = "com.benasher44:uuid", version.ref = "uuid" }
 
 [plugins]

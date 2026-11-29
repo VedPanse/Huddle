@@ -114,7 +114,7 @@ internal fun OrbitalFlowSurface(
                 val angle = position * (2 * PI).toFloat()
                 clipPath(boundary) {
                     drawIntoCanvas { it.drawVertices(mesh.vertices(position), BlendMode.Modulate, paint) }
-                    repeat(3) { index -> drawGelMass(palette, mesh.center, mesh.radius, angle, index) }
+                    repeat(GEL_MASS_COUNT) { index -> drawGelMass(palette, mesh.center, mesh.radius, angle, index) }
                     drawSphericalDepth(palette, mesh.center, mesh.radius, angle)
                 }
             }
@@ -130,7 +130,7 @@ private fun DrawScope.drawGelMass(
     index: Int,
 ) {
     val local = angle + index * 2.0944f
-    val origin = center + Offset(sin(local) * radius * .39f, cos(local * 2 + .4f) * radius * .31f)
+    val origin = center + Offset(x = sin(local) * radius * .39f, y = cos(local * 2 + .4f) * radius * .31f)
     val width = radius * (.54f + .08f * sin(local * 2))
     val height = radius * (.61f + .08f * cos(local))
     // Each lobe fades completely at its own elliptical boundary. Overlapping fields create
@@ -144,17 +144,22 @@ private fun DrawScope.drawGelMass(
         liquid = palette.liquid.copy(alpha = .20f),
     )
     drawSoftGelField(
-        origin = origin + Offset(cos(local) * width * .40f, sin(local * 2) * height * .26f),
+        origin = origin + Offset(x = cos(local) * width * .40f, y = sin(local * 2) * height * .26f),
         width = width * .63f,
         height = height * .69f,
         rotation = cos(local) * 31f,
         light = palette.light.copy(alpha = .065f),
         liquid = palette.liquid.copy(alpha = .10f),
     )
-    val highlight = origin + Offset(cos(local * 2) * width * .28f, -height * .24f)
+    val highlight = origin + Offset(x = cos(local * 2) * width * GEL_HIGHLIGHT_RADIUS_FRACTION, y = -height * .24f)
     drawCircle(
-        brush = Brush.radialGradient(listOf(palette.light.copy(alpha = .13f), Color.Transparent), highlight, radius * .28f),
-        radius = radius * .28f,
+        brush =
+            Brush.radialGradient(
+                listOf(palette.light.copy(alpha = .13f), Color.Transparent),
+                highlight,
+                radius * GEL_HIGHLIGHT_RADIUS_FRACTION,
+            ),
+        radius = radius * GEL_HIGHLIGHT_RADIUS_FRACTION,
         center = highlight,
         blendMode = BlendMode.Screen,
     )
@@ -168,17 +173,19 @@ private fun DrawScope.drawSoftGelField(
     light: Color,
     liquid: Color,
 ) {
-    withTransform({
-        translate(origin.x, origin.y)
-        rotate(rotation, pivot = Offset.Zero)
-        scale(width, height, pivot = Offset.Zero)
-    }) {
+    withTransform(
+        {
+            translate(origin.x, origin.y)
+            rotate(rotation, pivot = Offset.Zero)
+            scale(width, height, pivot = Offset.Zero)
+        },
+    ) {
         drawCircle(
             brush =
                 Brush.radialGradient(
                     0f to light,
-                    .30f to liquid,
-                    .62f to liquid.copy(alpha = liquid.alpha * .30f),
+                    GEL_LIQUID_STOP to liquid,
+                    GEL_FADE_STOP to liquid.copy(alpha = liquid.alpha * GEL_LIQUID_STOP),
                     1f to Color.Transparent,
                     center = Offset.Zero,
                     radius = 1f,
@@ -196,11 +203,22 @@ private fun DrawScope.drawSphericalDepth(
     radius: Float,
     angle: Float,
 ) {
-    val shadow = center + Offset(cos(angle) * radius * .30f, sin(angle * 2) * radius * .23f)
+    val shadow = center + Offset(x = cos(angle) * radius * GEL_LIQUID_STOP, y = sin(angle * 2) * radius * .23f)
     drawCircle(
-        brush = Brush.radialGradient(listOf(palette.shade.copy(alpha = .30f), Color.Transparent), shadow, radius * .68f),
-        radius = radius * .68f,
+        brush =
+            Brush.radialGradient(
+                listOf(palette.shade.copy(alpha = GEL_LIQUID_STOP), Color.Transparent),
+                shadow,
+                radius * GEL_SHADOW_RADIUS_FRACTION,
+            ),
+        radius = radius * GEL_SHADOW_RADIUS_FRACTION,
         center = shadow,
         blendMode = BlendMode.Multiply,
     )
 }
+
+private const val GEL_HIGHLIGHT_RADIUS_FRACTION = .28f
+private const val GEL_LIQUID_STOP = .30f
+private const val GEL_FADE_STOP = .62f
+private const val GEL_SHADOW_RADIUS_FRACTION = .68f
+private const val GEL_MASS_COUNT = 3

@@ -2,39 +2,37 @@ package com.kotlinfoundation.koko.util.canvas
 
 /** Portable SHA-256 for content-addressed assets; no provider/network or platform API is required. */
 internal fun canvasSha256(bytes: ByteArray): String {
-    require(bytes.size <= 20 * 1024 * 1024)
-    val padded = ByteArray(((bytes.size + 9 + 63) / 64) * 64)
+    require(bytes.size <= MAX_HASH_INPUT_BYTES)
+    val padded = ByteArray(((bytes.size + PADDING_OVERHEAD + LAST_BLOCK_BYTE) / BLOCK_BYTES) * BLOCK_BYTES)
     bytes.copyInto(padded)
-    padded[bytes.size] = 0x80.toByte()
-    val bits = bytes.size.toLong() * 8
-    repeat(8) { padded[padded.lastIndex - it] = (bits ushr (it * 8)).toByte() }
-    val state =
-        intArrayOf(0x6a09e667, 0xbb67ae85.toInt(), 0x3c6ef372, 0xa54ff53a.toInt(), 0x510e527f, 0x9b05688c.toInt(), 0x1f83d9ab, 0x5be0cd19)
-    val words = IntArray(64)
-    for (offset in padded.indices step 64) {
-        repeat(16) { i ->
-            words[i] = (0..3).fold(0) { value, j -> (value shl 8) or (padded[offset + i * 4 + j].toInt() and 255) }
-        }
-        for (i in 16..63) {
-            val x = words[i - 15]
-            val y = words[i - 2]
+    padded[bytes.size] = PADDING_START.toByte()
+    val bits = bytes.size.toLong() * BITS_PER_BYTE
+    repeat(LENGTH_BYTES) { padded[padded.lastIndex - it] = (bits ushr (it * BITS_PER_BYTE)).toByte() }
+    val state = SHA256_INITIAL.copyOf()
+    val words = IntArray(ROUND_COUNT)
+    for (offset in padded.indices step BLOCK_BYTES) {
+        repeat(INPUT_WORD_COUNT) { i ->
             words[i] =
-                words[i - 16] + (x.rotateRight(7) xor x.rotateRight(18) xor (x ushr 3)) + words[i - 7] +
-                (y.rotateRight(17) xor y.rotateRight(19) xor (y ushr 10))
+                (0 until WORD_BYTES).fold(0) { value, j ->
+                    (value shl BITS_PER_BYTE) or (padded[offset + i * WORD_BYTES + j].toInt() and BYTE_MASK)
+                }
+        }
+        for (i in INPUT_WORD_COUNT until ROUND_COUNT) {
+            val x = words[i - SCHEDULE_PREVIOUS_FIFTEENTH]
+            val y = words[i - 2]
+            words[i] = words[i - INPUT_WORD_COUNT] + smallSigmaZero(x) + words[i - SCHEDULE_PREVIOUS_SEVENTH] + smallSigmaOne(y)
         }
         var a = state[0]
         var b = state[1]
-        var c = state[2]
-        var d = state[3]
-        var e = state[4]
-        var f = state[5]
-        var g = state[6]
-        var h = state[7]
-        repeat(64) { i ->
-            val t1 =
-                h + (e.rotateRight(6) xor e.rotateRight(11) xor e.rotateRight(25)) + ((e and f) xor (e.inv() and g)) + SHA256_ROUND[i] +
-                    words[i]
-            val t2 = (a.rotateRight(2) xor a.rotateRight(13) xor a.rotateRight(22)) + ((a and b) xor (a and c) xor (b and c))
+        var c = state[STATE_C]
+        var d = state[STATE_D]
+        var e = state[STATE_E]
+        var f = state[STATE_F]
+        var g = state[STATE_G]
+        var h = state[STATE_H]
+        repeat(ROUND_COUNT) { i ->
+            val t1 = h + largeSigmaOne(e) + ((e and f) xor (e.inv() and g)) + SHA256_ROUND[i] + words[i]
+            val t2 = largeSigmaZero(a) + ((a and b) xor (a and c) xor (b and c))
             h = g
             g = f
             f = e
@@ -46,14 +44,14 @@ internal fun canvasSha256(bytes: ByteArray): String {
         }
         state[0] += a
         state[1] += b
-        state[2] += c
-        state[3] += d
-        state[4] += e
-        state[5] += f
-        state[6] += g
-        state[7] += h
+        state[STATE_C] += c
+        state[STATE_D] += d
+        state[STATE_E] += e
+        state[STATE_F] += f
+        state[STATE_G] += g
+        state[STATE_H] += h
     }
-    return state.joinToString("") { it.toUInt().toString(16).padStart(8, '0') }
+    return state.joinToString("") { it.toUInt().toString(HEX_RADIX).padStart(WORD_HEX_DIGITS, '0') }
 }
 
 private val SHA256_ROUND =
@@ -123,3 +121,52 @@ private val SHA256_ROUND =
         0xbef9a3f7,
         0xc67178f2,
     ).map(Long::toInt).toIntArray()
+
+// FIPS 180-4 SHA-256 block layout and the standard sigma rotation parameters.
+private const val MAX_HASH_INPUT_BYTES = 20 * 1024 * 1024
+private const val BLOCK_BYTES = 64
+private const val LAST_BLOCK_BYTE = BLOCK_BYTES - 1
+private const val LENGTH_BYTES = 8
+private const val PADDING_OVERHEAD = 1 + LENGTH_BYTES
+private const val PADDING_START = 0x80
+private const val BITS_PER_BYTE = 8
+private const val BYTE_MASK = 255
+private const val WORD_BYTES = 4
+private const val INPUT_WORD_COUNT = 16
+private const val ROUND_COUNT = 64
+private const val HEX_RADIX = 16
+private const val WORD_HEX_DIGITS = 8
+private const val STATE_C = 2
+private const val STATE_D = 3
+private const val STATE_E = 4
+private const val STATE_F = 5
+private const val STATE_G = 6
+private const val STATE_H = 7
+private const val SCHEDULE_PREVIOUS_FIFTEENTH = 15
+private const val SCHEDULE_PREVIOUS_SEVENTH = 7
+private const val SMALL_SIGMA_0_ROTATE_A = 7
+private const val SMALL_SIGMA_0_ROTATE_B = 18
+private const val SMALL_SIGMA_0_SHIFT = 3
+private const val SMALL_SIGMA_1_ROTATE_A = 17
+private const val SMALL_SIGMA_1_ROTATE_B = 19
+private const val SMALL_SIGMA_1_SHIFT = 10
+private const val LARGE_SIGMA_0_ROTATE_A = 2
+private const val LARGE_SIGMA_0_ROTATE_B = 13
+private const val LARGE_SIGMA_0_ROTATE_C = 22
+private const val LARGE_SIGMA_1_ROTATE_A = 6
+private const val LARGE_SIGMA_1_ROTATE_B = 11
+private const val LARGE_SIGMA_1_ROTATE_C = 25
+private val SHA256_INITIAL =
+    intArrayOf(0x6a09e667, 0xbb67ae85.toInt(), 0x3c6ef372, 0xa54ff53a.toInt(), 0x510e527f, 0x9b05688c.toInt(), 0x1f83d9ab, 0x5be0cd19)
+
+private fun smallSigmaZero(value: Int): Int =
+    value.rotateRight(SMALL_SIGMA_0_ROTATE_A) xor value.rotateRight(SMALL_SIGMA_0_ROTATE_B) xor (value ushr SMALL_SIGMA_0_SHIFT)
+
+private fun smallSigmaOne(value: Int): Int =
+    value.rotateRight(SMALL_SIGMA_1_ROTATE_A) xor value.rotateRight(SMALL_SIGMA_1_ROTATE_B) xor (value ushr SMALL_SIGMA_1_SHIFT)
+
+private fun largeSigmaZero(value: Int): Int =
+    value.rotateRight(LARGE_SIGMA_0_ROTATE_A) xor value.rotateRight(LARGE_SIGMA_0_ROTATE_B) xor value.rotateRight(LARGE_SIGMA_0_ROTATE_C)
+
+private fun largeSigmaOne(value: Int): Int =
+    value.rotateRight(LARGE_SIGMA_1_ROTATE_A) xor value.rotateRight(LARGE_SIGMA_1_ROTATE_B) xor value.rotateRight(LARGE_SIGMA_1_ROTATE_C)

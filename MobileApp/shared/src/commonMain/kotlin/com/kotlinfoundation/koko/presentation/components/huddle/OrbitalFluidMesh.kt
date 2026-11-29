@@ -22,7 +22,7 @@ internal class OrbitalFluidMesh(
 ) {
     private val segments = if (lowDetail || size.minDimension <= 128f) 16 else 32
     val radius = size.minDimension * .464f
-    val center = Offset(size.width / 2, size.height / 2 - size.minDimension * .008f)
+    val center = Offset(x = size.width / 2, y = size.height / 2 - size.minDimension * .008f)
     private val points = ArrayList<FluidPoint>((segments + 1) * (segments + 1))
     private val positions = ArrayList<Offset>((segments + 1) * (segments + 1))
     private val colors: List<Color>
@@ -34,19 +34,19 @@ internal class OrbitalFluidMesh(
 
     init {
         val imageSide = size.minDimension * 1.25f
-        val origin = Offset((size.width - imageSide) / 2, (size.height - imageSide) / 2)
+        val origin = Offset(x = (size.width - imageSide) / 2, y = (size.height - imageSide) / 2)
         for (row in 0..segments) {
             for (column in 0..segments) {
                 val x = column * 2f / segments - 1f
                 val y = row * 2f / segments - 1f
-                val position = center + Offset(x * radius, y * radius)
+                val position = center + Offset(x = x * radius, y = y * radius)
                 val inside = (1f - x * x - y * y).coerceAtLeast(0f)
                 positions.add(position)
                 points.add(
                     FluidPoint(
                         x = x,
                         y = y,
-                        texture = Offset((position.x - origin.x) * imageScaleX, (position.y - origin.y) * imageScaleY),
+                        texture = Offset(x = (position.x - origin.x) * imageScaleX, y = (position.y - origin.y) * imageScaleY),
                         window = inside * inside,
                         windowX = -4f * x * inside,
                         windowY = -4f * y * inside,
@@ -56,7 +56,7 @@ internal class OrbitalFluidMesh(
         }
         colors = List(positions.size) { Color.White }
         indices =
-            buildList(segments * segments * 6) {
+            buildList(segments * segments * VERTICES_PER_MESH_CELL) {
                 for (row in 0 until segments) {
                     for (column in 0 until segments) {
                         val first = row * (segments + 1) + column
@@ -90,7 +90,7 @@ internal class OrbitalFluidMesh(
                 val streamY = sinAX * cos(ay) + SECOND_STRENGTH * sinBX * cos(by)
                 val flowX = point.window * streamY + point.windowY * stream
                 val flowY = -(point.window * streamX + point.windowX * stream)
-                point.texture - Offset(flowX * radius * FLOW_AMPLITUDE * imageScaleX, flowY * radius * FLOW_AMPLITUDE * imageScaleY)
+                point.texture - Offset(x = flowX * radius * FLOW_AMPLITUDE * imageScaleX, y = flowY * radius * FLOW_AMPLITUDE * imageScaleY)
             }
         return Vertices(VertexMode.Triangles, positions, textureCoordinates, colors, indices).also {
             cachedPhase = phase
@@ -114,3 +114,5 @@ internal class OrbitalFluidMesh(
         const val FLOW_AMPLITUDE = .105f
     }
 }
+
+private const val VERTICES_PER_MESH_CELL = 6

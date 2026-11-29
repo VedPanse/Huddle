@@ -7,6 +7,7 @@ import com.kotlinfoundation.koko.data.source.local.entity.toModel
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
 import com.kotlinfoundation.koko.domain.model.CanvasAssetLimits
+import com.kotlinfoundation.koko.domain.model.drawing.requireValidDrawingId
 import com.kotlinfoundation.koko.util.canvas.canvasSafeFilename
 import com.kotlinfoundation.koko.util.canvas.canvasSha256
 import com.kotlinfoundation.koko.util.canvas.prepareCanvasImage
@@ -84,6 +85,29 @@ class CanvasAssetRepository(
             Result.success(dao.getById(id)?.toModel()?.also(::validateCanvasAsset))
         }
 
+    /** Resume preparation checks only durable PHOTO metadata; FILE bytes require an explicit save. */
+    suspend fun requirePhotosAvailable(ids: Set<String>): Result<Unit> =
+        backgroundExecutor.execute {
+            validateAvailabilityIds(ids)
+            if (ids.isNotEmpty()) {
+                val available = dao.availableIds(ids.sorted(), CanvasAssetKind.PHOTO.name).toSet()
+                require(available.containsAll(ids)) { "Some photos for this saved board are not stored on this device." }
+            }
+            Result.success(Unit)
+        }
+
+    /** FILE presence can be inspected without reading or transferring attachment bytes. */
+    suspend fun availableFileIds(ids: Set<String>): Result<Set<String>> =
+        backgroundExecutor.execute {
+            validateAvailabilityIds(ids)
+            Result.success(if (ids.isEmpty()) emptySet() else dao.availableIds(ids.sorted(), CanvasAssetKind.FILE.name).toSet())
+        }
+
+    private fun validateAvailabilityIds(ids: Set<String>) {
+        require(ids.size <= MAX_SAVED_ASSETS) { "This saved board has too many media assets." }
+        ids.forEach(::requireValidDrawingId)
+    }
+
     /**
      * Only a deliberate action opens the save picker. [beforeSave] runs on the background context
      * after the asset is available, immediately before handing it to the platform. Picker cancellation is false.
@@ -118,3 +142,5 @@ class CanvasAssetRepository(
             Result.success(saveCanvasBytes(bytes, canvasSafeFilename(name.substringBeforeLast('.', name) + ".png")))
         }
 }
+
+private const val MAX_SAVED_ASSETS = 256

@@ -13,7 +13,6 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
-import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessPhase
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -26,11 +25,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
-/** Admitted-only rich documents. Bulk pages yield between sends so ink/control traffic can run. */
+/**
+ * Admitted-only rich documents. Bulk pages yield between sends so ink/control traffic can run.
+ * Stable admitted-canvas entry points share one mutex and host authority;
+ * media/game/transient state already has focused private owners.
+ */
+@Suppress("TooManyFunctions")
 class CanvasRoomBridge(
     private val scope: CoroutineScope,
     private val send: suspend (String, CanvasWireMessage) -> Unit,
@@ -66,11 +69,34 @@ class CanvasRoomBridge(
             ensureTicker = ::ensureTicker,
         )
 
+    private val receiver =
+        CanvasRoomReceiver(
+            mutable,
+            ::context,
+            games,
+            media,
+            transients,
+            assembler,
+            ::apply,
+            ::snapshot,
+            ::acceptDelta,
+            ::requireHost,
+            ::validatePreviewActor,
+            send,
+            ::broadcast,
+            ::completeBlob,
+            nowMillis,
+        )
+
     private fun context(): CanvasRoomContext = CanvasRoomContext(activityId, selfId, owner, members, hostEndpoint, host != null)
 
     init {
         scope.launch {
+            // Keep descriptive field names for records beyond the three-entry destructuring convention.
+            @Suppress("DestructuringDeclaration")
             for (transfer in bulk) {
+                // Canonical relay boundary maps any rejected operation/transfer to existing error state; cancellation is rethrown.
+                @Suppress("TooGenericExceptionCaught")
                 try {
                     for (packet in CanvasBlobAssembler.split(transfer.activityId, transfer.kind, transfer.metadata, transfer.bytes)) {
                         val allowed =
@@ -79,7 +105,7 @@ class CanvasRoomBridge(
                             }
                         if (!allowed) break
                         send(transfer.endpoint, packet)
-                        delay(2)
+                        delay(BULK_PAGE_YIELD_MILLIS.milliseconds)
                     }
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
@@ -99,11 +125,8 @@ class CanvasRoomBridge(
         if (ticker?.isActive == true) return
         ticker =
             scope.launch {
-                while (
-                    activityId.isNotEmpty() &&
-                    (games.hasDrawingGames || (host != null && mutable.value.leases.isNotEmpty()) || transients.hasRemoteActivity)
-                ) {
-                    delay(1_000)
+                while (activityId.isNotEmpty() && needsTicks()) {
+                    delay(TICK_INTERVAL_MILLIS.milliseconds)
                     mutex.withLock {
                         val now = nowMillis()
                         transients.expire(now)
@@ -120,6 +143,11 @@ class CanvasRoomBridge(
             }
     }
 
+    private fun needsTicks(): Boolean {
+        val activeLeases = host != null && mutable.value.leases.isNotEmpty()
+        return games.hasDrawingGames || activeLeases || transients.hasRemoteActivity
+    }
+
     /** Starts/reconfigures a host session using only peers admitted by the invitation layer. */
     suspend fun configureHost(
         id: String,
@@ -130,9 +158,14 @@ class CanvasRoomBridge(
         if (activityId != id || host == null) {
             reset(id, owner.id)
             host =
-                CanvasHost(owner.id, initial.copy(id = id), admitted.values.map { it.id }.toSet() + owner.id, validateDocument = {
-                    CanvasDocumentCodec.encode(it)
-                })
+                CanvasHost(
+                    owner.id,
+                    initial.copy(id = id),
+                    admitted.values.map { it.id }.toSet() + owner.id,
+                    validateDocument = {
+                        CanvasDocumentCodec.encode(it)
+                    },
+                )
         }
         this.owner = owner
         members = admitted
@@ -182,11 +215,20 @@ class CanvasRoomBridge(
         mutex.withLock {
             val authority = requireNotNull(host) { "Only the host can open a document in this huddle." }
             require(authority.document.elements.isEmpty()) { "Start a new huddle before opening a saved copy." }
+            games.validateRestore(document)
+            val missingFiles = media.missingStoredFiles(document)
             host =
-                CanvasHost(selfId, document.copy(id = activityId), members.values.map { it.id }.toSet() + selfId, validateDocument = {
-                    CanvasDocumentCodec.encode(it)
-                })
+                CanvasHost(
+                    selfId,
+                    document.copy(id = activityId),
+                    members.values.map { it.id }.toSet() + selfId,
+                    validateDocument = {
+                        CanvasDocumentCodec.encode(it)
+                    },
+                )
             refreshHost()
+            media.restored(missingFiles)
+            games.restoreLobbies(document)
             media.ensurePhotos()
             members.keys.forEach { snapshot(it) }
         }
@@ -231,135 +273,7 @@ class CanvasRoomBridge(
         packet: CanvasWireMessage,
     ) = mutex.withLock {
         require(packet.activityId == activityId && isAllowed(endpoint)) { "Accept an invitation before accessing this canvas." }
-        when (packet) {
-            is CanvasOperationRequest -> {
-                require(host != null) { "Only a canvas host accepts edits." }
-                val operation = CanvasDocumentCodec.decodeOperation(packet.operation)
-                try {
-                    apply(operation, members.getValue(endpoint).id)
-                } catch (error: Exception) {
-                    if (error is CancellationException) throw error
-                    send(
-                        endpoint,
-                        CanvasErrorResponse(activityId, operation.id, error.message?.take(180) ?: "This edit could not be applied."),
-                    )
-                }
-            }
-
-            is CanvasSnapshotRequest -> {
-                require(host != null)
-                if (packet.gameId == null) {
-                    snapshot(endpoint)
-                    games.publish(endpoint)
-                } else {
-                    games.snapshot(endpoint, packet.gameId)
-                }
-            }
-
-            is CanvasGameDeltaResponse -> {
-                requireHost(endpoint)
-                games.acceptDelta(packet)
-            }
-
-            is CanvasDeltaResponse -> {
-                requireHost(endpoint)
-                acceptDelta(packet)
-            }
-
-            is CanvasLeaseResponse -> {
-                requireHost(endpoint)
-                require(packet.leases.size <= CanvasLimits.MAX_ELEMENTS)
-                mutable.value = mutable.value.copy(leases = packet.leases.toMap())
-            }
-
-            is CanvasErrorResponse -> {
-                requireHost(endpoint)
-                mutable.value = mutable.value.copy(error = packet.message.take(200))
-                if (packet.refreshRequired) send(endpoint, CanvasSnapshotRequest(activityId))
-            }
-
-            is CanvasPreviewRequest -> {
-                require(host != null)
-                val actor = members.getValue(endpoint).id
-                try {
-                    validatePreviewActor(actor, packet.gameId, clearing = packet.element == null)
-                    val last = transients.lastPreviewAt(actor, packet.gameId)
-                    if (packet.element != null && last != null && nowMillis() - last < PREVIEW_INTERVAL_MILLIS) return@withLock
-                    transients.acceptPreview(actor, packet.element, packet.gameId)
-                    val element = transients.previewElement(actor, packet.gameId)
-                    val encoded = element?.let { CanvasInkPreviewCodec.encode(it, packet.gameId ?: activityId) ?: return@withLock }
-                    broadcast(CanvasPreviewResponse(activityId, actor, encoded, packet.gameId), except = endpoint)
-                } catch (error: IllegalArgumentException) {
-                    send(
-                        endpoint,
-                        CanvasErrorResponse(
-                            activityId,
-                            "",
-                            error.message?.take(180) ?: "This preview was rejected.",
-                            refreshRequired = false,
-                        ),
-                    )
-                }
-            }
-
-            is CanvasPreviewResponse -> {
-                requireHost(endpoint)
-                val currentGame = packet.gameId?.let { mutable.value.games[it] }
-                // In-flight transient ink can arrive after the host has advanced the round.
-                val currentArtist =
-                    packet.gameId == null || currentGame?.let {
-                        it.phase == DrawGuessPhase.DRAWING && it.artistId == packet.personId
-                    } == true
-                if (packet.personId != selfId && currentArtist) transients.acceptPreview(packet.personId, packet.element, packet.gameId)
-            }
-
-            is CanvasPresenceRequest -> {
-                require(host != null)
-                val actor = members.getValue(endpoint).id
-                val last = transients.lastPresenceAt(actor)
-                if (last != null && nowMillis() - last < CanvasRoomTransients.PRESENCE_INTERVAL_MILLIS) return@withLock
-                transients.acceptPresence(actor, packet)
-                broadcast(CanvasPresenceResponse(activityId, actor, packet), except = endpoint)
-            }
-
-            is CanvasPresenceResponse -> {
-                requireHost(endpoint)
-                if (packet.personId != selfId) transients.acceptPresence(packet.personId, packet.presence)
-            }
-
-            is CanvasAssetRequest -> {
-                media.receiveRequest(endpoint, packet.assetId)
-            }
-
-            is CanvasBlobResponse -> {
-                // Reject guest checkpoints before they can reserve any reassembly memory.
-                if (packet.kind != "asset") requireHost(endpoint)
-                assembler.accept(endpoint, packet)?.let { completeBlob(endpoint, it) }
-            }
-
-            is CanvasGameRequest -> {
-                require(host != null)
-                try {
-                    games.action(members.getValue(endpoint).id, packet)
-                } catch (error: Exception) {
-                    if (error is CancellationException) throw error
-                    send(
-                        endpoint,
-                        CanvasErrorResponse(
-                            activityId,
-                            "",
-                            error.message?.take(180) ?: "This game action was rejected.",
-                            refreshRequired = false,
-                        ),
-                    )
-                }
-            }
-
-            is CanvasGameResponse -> {
-                requireHost(endpoint)
-                games.acceptProjection(CanvasDocumentCodec.decodeProjection(packet.projection))
-            }
-        }
+        receiver.receive(endpoint, packet)
     }
 
     suspend fun game(
@@ -369,11 +283,13 @@ class CanvasRoomBridge(
     ) = mutex.withLock {
         val request = CanvasGameRequest(activityId, id, action, value)
         if (host != null) {
+            // Canonical relay boundary maps any rejected operation/transfer to existing error state; cancellation is rethrown.
+            @Suppress("TooGenericExceptionCaught")
             try {
                 games.action(selfId, request)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                mutable.value = mutable.value.copy(error = error.message?.take(180) ?: "This game action was rejected.")
+                mutable.value = mutable.value.copy(error = error.message?.take(MAX_REJECTION_LENGTH) ?: "This game action was rejected.")
             }
         } else {
             send(requireNotNull(hostEndpoint), request)
@@ -390,6 +306,13 @@ class CanvasRoomBridge(
         }
 
     suspend fun end() = mutex.withLock { clearSession(retainDocument = true) }
+
+    /** Removes a failed preparation that never admitted a peer or published an accepted checkpoint. */
+    internal suspend fun discardUnopened() =
+        mutex.withLock {
+            check(members.isEmpty()) { "An admitted huddle must leave normally instead of discarding its canvas." }
+            clearSession()
+        }
 
     private fun clearSession(retainDocument: Boolean = false) {
         val accepted = mutable.value
@@ -427,10 +350,6 @@ class CanvasRoomBridge(
             } else {
                 CanvasLiveState()
             }
-    }
-
-    fun clearError() {
-        mutable.value = mutable.value.copy(error = null)
     }
 
     private fun reset(
@@ -474,7 +393,7 @@ class CanvasRoomBridge(
             val changed = next.elements.filter { it != previousById[it.id] }
             val deleted = previous.elements.map { it.id }.filter { id -> next.elements.none { it.id == id } }
             val encoded = CanvasDocumentCodec.encode(next.copy(elements = changed))
-            if (encoded.encodeToByteArray().size > 80 * 1024) {
+            if (encoded.encodeToByteArray().size > MAX_INLINE_DELTA_BYTES) {
                 members.keys.forEach { snapshot(it) }
             } else {
                 broadcast(
@@ -503,17 +422,26 @@ class CanvasRoomBridge(
         ) { "Invalid deleted objects." }
         val previous = mutable.value.document
         if (!mutable.value.ready) {
-            require(pendingDeltas.size < 128) { "Refresh the canvas snapshot." }
+            require(pendingDeltas.size < MAX_PENDING_DELTAS) { "Refresh the canvas snapshot." }
             pendingDeltas += packet
             return
         }
-        if (delta.revision <= previous.revision) return
-        if (delta.revision != previous.revision + 1) {
-            mutable.value = mutable.value.copy(ready = false)
-            send(requireNotNull(hostEndpoint), CanvasSnapshotRequest(activityId))
-            pendingDeltas += packet
-            return
+        if (delta.revision > previous.revision) {
+            if (delta.revision != previous.revision + 1) {
+                mutable.value = mutable.value.copy(ready = false)
+                send(requireNotNull(hostEndpoint), CanvasSnapshotRequest(activityId))
+                pendingDeltas += packet
+            } else {
+                mergeDelta(packet, delta, previous)
+            }
         }
+    }
+
+    private suspend fun mergeDelta(
+        packet: CanvasDeltaResponse,
+        delta: CanvasDocument,
+        previous: CanvasDocument,
+    ) {
         val changed = delta.elements.associateBy { it.id }
         val existingIds = previous.elements.map { it.id }.toSet()
         val merged =
@@ -582,12 +510,14 @@ class CanvasRoomBridge(
 
             "game_projection" -> {
                 requireHost(endpoint)
-                games.acceptProjection(CanvasDocumentCodec.decodeProjection(blob.bytes.decodeToString(throwOnInvalidSequence = true)))
+                games.recovery.acceptProjection(
+                    CanvasDocumentCodec.decodeProjection(blob.bytes.decodeToString(throwOnInvalidSequence = true)),
+                )
             }
 
             "game_document" -> {
                 requireHost(endpoint)
-                games.acceptDocument(blob)
+                games.recovery.acceptDocument(blob)
             }
         }
     }
@@ -618,3 +548,10 @@ class CanvasRoomBridge(
         private const val MAX_QUEUED_BULK_BYTES = 64L * 1024 * 1024
     }
 }
+
+private const val TICK_INTERVAL_MILLIS = 1_000L
+private const val MAX_REJECTION_LENGTH = 180
+private const val MAX_INLINE_DELTA_BYTES = 80 * 1024
+private const val MAX_PENDING_DELTAS = 128
+
+private const val BULK_PAGE_YIELD_MILLIS = 2L

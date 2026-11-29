@@ -40,22 +40,7 @@ class CanvasMouseDrawingTest {
             mainClock.autoAdvance = false
             val effects = mutableListOf<CanvasWorkspaceEffect>()
             val editor = CanvasEditorController(effects::add)
-            val photo =
-                CanvasElement(
-                    id = "photo",
-                    authorId = "host",
-                    bounds = CanvasBounds(112.0, 84.0, 800.0, 600.0),
-                    content = CanvasContent.Photo("photo-asset"),
-                    version = 1,
-                )
-            editor.updateShared(
-                CanvasWorkspaceSharedState(
-                    document = CanvasDocument(revision = 1, elements = listOf(photo)),
-                    userId = "host",
-                    assets = mapOf("photo-asset" to photoBytes()),
-                    isConnected = true,
-                ),
-            )
+            val photo = preparePhotoEditor(editor)
             setContent {
                 val state by editor.uiState.collectAsState()
                 HuddleTheme { CanvasWorkspaceSurface(state, editor::onUiEvent) }
@@ -106,6 +91,26 @@ class CanvasMouseDrawingTest {
                 assertNull(effects.filterIsInstance<CanvasWorkspaceEffect.InkPreview>().last().element)
             }
         }
+
+    private fun preparePhotoEditor(editor: CanvasEditorController): CanvasElement {
+        val photo =
+            CanvasElement(
+                id = "photo",
+                authorId = "host",
+                bounds = CanvasBounds(112.0, 84.0, 800.0, 600.0),
+                content = CanvasContent.Photo("photo-asset"),
+                version = 1,
+            )
+        editor.updateShared(
+            CanvasWorkspaceSharedState(
+                document = CanvasDocument(revision = 1, elements = listOf(photo)),
+                userId = "host",
+                assets = mapOf("photo-asset" to photoBytes()),
+                isConnected = true,
+            ),
+        )
+        return photo
+    }
 
     private fun assertInkPath(
         expected: List<CanvasPoint>,

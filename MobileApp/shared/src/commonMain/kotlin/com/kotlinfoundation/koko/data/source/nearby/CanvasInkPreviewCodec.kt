@@ -17,8 +17,15 @@ internal object CanvasInkPreviewCodec {
         element: CanvasElement,
         documentId: String,
     ): String? {
-        val ink = element.content as? CanvasContent.Ink ?: return null
-        if (ink.points.isEmpty()) return null
+        val ink = element.content as? CanvasContent.Ink
+        return if (ink == null || ink.points.isEmpty()) null else encodeInk(element, documentId, ink)
+    }
+
+    private fun encodeInk(
+        element: CanvasElement,
+        documentId: String,
+        ink: CanvasContent.Ink,
+    ): String? {
         val count = minOf(ink.points.size, MAX_POINTS)
         val points =
             List(count) { index ->

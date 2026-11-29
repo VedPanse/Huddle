@@ -1,18 +1,21 @@
 ---
 name: enable-credits
 description: >-
-  Configure KMPStarterKit's local credit system — the earn/spend DSL (one-time bonuses, recurring
-  daily/weekly/monthly rewards, credit-source ordering) in root/Di.kt, and wire credit-pack IAPs
-  (consumables) to credit grants. Use when the user wants credits, tokens, a credit balance,
-  credit packs, or a consumable in-app purchase that adds credits. Part of the `monetization` phase.
+  Dormant starter reference for a local credit system and credit-pack purchases. Huddle removed
+  this feature; use only after the user explicitly chooses a new product scope with credits or
+  purchases. Do not restore starter classes, billing dependencies or configuration incidentally.
 ---
 
 # Enable credits
 
-KMPStarterKit has a fully local, configurable credit system: users **earn, buy, and spend** credits,
-balances + transactions are stored on-device (mix of `UserPreferences` + Room), and behavior is
-defined with a small DSL. A `CreditBalanceScreen` and a Home-toolbar balance badge already exist.
-This skill is about configuring the rules and wiring credit-pack purchases. Everything is manual.
+**Dormant starter reference.** Huddle is accountless and offline; credits, billing and subscription
+features were removed. This document does not authorize their return. Use it only after the user
+explicitly chooses that new product scope. Preserve the raw retired Room tables and migrations;
+they do not imply live credit APIs or screens.
+
+The removed starter stored balances and transactions on-device using `UserPreferences` and Room,
+with an earn/buy/spend DSL. Names and paths below describe that starter, not current Huddle classes.
+Inspect the current code and design the approved feature before using these configuration examples.
 
 ## 1. Configure the credit DSL
 
@@ -99,9 +102,9 @@ Credits are **local-only** by default (on-device). That's fine for most early-st
 backend/server-verified credit sync (e.g. Firestore) if you see abuse, need cross-device sync, or need
 server-verified purchases — it adds real cost and complexity.
 
-When that time comes, use the **`sync-data-firebase`** skill; it has a worked credit-balance example.
-Don't design the sync ad hoc: no Firebase client SDK supports the `wasmJs` target, so the approach is a
-trade-off against the web build that the developer has to decide first.
+Cloud-backed balances or purchase verification require an explicit new product decision as well.
+The **`sync-data-firebase`** skill is a dormant design reference for identity, idempotency and offline
+reconciliation. It does not authorize adding accounts or cloud services to Huddle.
 
 ## Validation
 

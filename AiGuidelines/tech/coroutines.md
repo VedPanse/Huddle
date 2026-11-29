@@ -1,32 +1,15 @@
-# Coroutines & Concurrency Guidelines
+# Coroutines and concurrency
 
-Purpose: Ensure coroutine usage is testable, predictable, and aligned with platform lifecycles.
+Keep work structured and owned. ViewModel work uses `viewModelScope`; repository-owned scopes are closed with their owner. Inject the coroutine context/dispatcher and clocks where scheduling or timing needs deterministic tests. Do not add `GlobalScope` or a detached application scope merely to avoid cancellation.
 
-- Scopes
-  - backgroundScope: Use a dedicated CoroutineScope with SupervisorJob() and Dispatchers.IO for repository/data work.
-    - Inject the IO dispatcher (CoroutineDispatcher) for testability. In tests, use a TestDispatcher.
-    - Example construction (DI): backgroundScope = CoroutineScope(SupervisorJob() + ioDispatcher)
-  - ApplicationScope: For jobs that must outlive screens/features (e.g., warm caches, analytics upload, periodic sync), launch in an Application-level scope.
-    - Provide this scope via DI. Tie its Job to app process lifetime.
+Use the existing `BackgroundExecutor` for repository/platform IO. Its `scope` argument is a `CoroutineContext`, not a separately owned `CoroutineScope`. It uses `withContext`, reports exceptions and returns `Result.failure`, while rethrowing `CancellationException`. Do not copy a catch-all sample that swallows cancellation or redundantly wraps this boundary.
 
-- Dispatchers
-  - Use Dispatchers.IO (injected) for blocking IO or network-bound work.
-  - Confine CPU-heavy work to Dispatchers.Default (injected) when needed.
-  - Avoid hardcoding Dispatchers in code; depend on abstractions (e.g., a DispatchersProvider) to improve testability.
+- Preserve cancellation in suspending catch blocks; use `finally` for cleanup. A narrow `NonCancellable` cleanup must remain bounded and justified.
+- Use `Mutex` or the established serialized owner for shared activity state. Do not introduce a second unsynchronized mutation path.
+- Inject an appropriate dispatcher for blocking IO and CPU work. Platform defaults belong at composition boundaries.
+- A channel capacity alone does not bound suspended senders. Preserve admission limits, byte budgets and queue ownership.
+- Conflate only replaceable transient previews. Completed canonical operations and explicit clear semantics must survive backpressure.
+- Coroutine timeouts cannot interrupt arbitrary blocking native IO. Preserve the macOS pipe watchdog and its independent deadline owner.
+- Preserve flush-before-leave and error reporting; launching a save without awaiting it is not a successful flush.
 
-- Repositories
-  - Expose suspend functions and Flows. Perform IO using backgroundScope.
-  - For long-running operations that should continue across screens, delegate to ApplicationScope.
-  - Use withContext(ioDispatcher) around discrete IO when a new scope is not required.
-
-- Structured Concurrency
-  - Prefer structured concurrency; avoid GlobalScope.
-  - Use SupervisorJob for scopes handling independent child coroutines so one failure doesn't cancel siblings.
-
-- Cancellation & Timeouts
-  - Make network/database calls cancellable. Propagate coroutineContext to Ktor/SQL drivers.
-  - Use timeouts judiciously (withTimeout) and map cancellations/timeouts to domain errors as needed.
-
-- Testing
-  - Inject dispatchers and scopes; in unit tests, use StandardTestDispatcher/UnconfinedTestDispatcher and TestScope.
-  - Avoid real delays in tests; use TestCoroutineScheduler to advance time.
+Use `runTest`, injected test dispatchers and virtual time for common behavior. Use narrow real-process tests where OS pipe blocking is the behavior under test. Native Bluetooth and filesystem-provider acceptance remain separate.

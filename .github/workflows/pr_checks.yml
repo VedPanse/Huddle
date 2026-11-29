@@ -26,8 +26,8 @@ jobs:
         run: ./gradlew spotlessCheck
       - name: Shared logic and UI tests
         run: ./gradlew :shared:jvmTest :shared:testAndroidHostTest
-      - name: Android and browser compilation
-        run: ./gradlew :androidApp:assembleDebug :shared:compileKotlinWasmJs :shared:compileKotlinJs
+      - name: Android assembly
+        run: ./gradlew :androidApp:assembleDebug
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@v4

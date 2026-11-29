@@ -1,5 +1,3 @@
-@file:OptIn(kotlin.uuid.ExperimentalUuidApi::class)
-
 package com.kotlinfoundation.koko.presentation.components.canvas
 
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
@@ -34,31 +32,82 @@ internal class CanvasGestureController(
     private var gestureId: String? = null
     private var selectedAtStart = emptyList<CanvasElement>()
 
-    fun pointerDown(event: CanvasWorkspaceUiEvent.PointerDown) {
-        cancelGesture()
-        val state = currentState()
-        change { it.copy(followPersonId = null, panel = CanvasPanel.NONE) }
-        val selectionBounds = unionBounds(currentState().selectedElements.map { it.bounds })
-        if (state.tool == CanvasTool.SELECT && state.canEdit && selectionBounds != null &&
-            !state.spacePressed && state.selectedElements.none { locked(it.id) }
-        ) {
-            val resize = CanvasPoint(selectionBounds.x + selectionBounds.width, selectionBounds.y + selectionBounds.height)
-            val rotate = CanvasPoint(selectionBounds.center.x, selectionBounds.y - 26 / state.viewport.zoom)
-            val rotation = hypot(event.point.x - rotate.x, event.point.y - rotate.y) <= 14 / state.viewport.zoom
-            if (rotation || hypot(event.point.x - resize.x, event.point.y - resize.y) <= 14 / state.viewport.zoom) {
-                selectedAtStart = state.selectedElements
-                selectedAtStart.forEach { commit(CanvasCommand.AcquireLease(it.id)) }
-                gesture = EditorGesture.Resize(event.point, selectionBounds, rotation)
-                return
+    private val input = GestureInput(this)
+
+    /** Interprets pointer input while the controller retains gesture lifecycle and transient state. */
+    private class GestureInput(
+        private val owner: CanvasGestureController,
+    ) {
+        fun pointerDown(event: CanvasWorkspaceUiEvent.PointerDown) {
+            with(owner) {
+                cancelGesture()
+                val state = currentState()
+                change { it.copy(followPersonId = null, panel = CanvasPanel.NONE) }
+                val selectionBounds = unionBounds(currentState().selectedElements.map { it.bounds })
+                if (beginSelectionResize(state, selectionBounds, event)) return
+                val hit = hitTest(state.elements, event.point, 8.0 / state.viewport.zoom)
+                when {
+                    state.spacePressed || state.tool == CanvasTool.HAND -> {
+                        gesture = EditorGesture.Pan(event.point)
+                    }
+
+                    state.tool == CanvasTool.SELECT -> {
+                        selectAtPointer(state, event, hit)
+                    }
+
+                    !state.canEdit -> {}
+
+                    state.tool == CanvasTool.ERASER -> {
+                        gesture = EditorGesture.Erase
+                        erase(event.point)
+                    }
+
+                    else -> {
+                        if (state.elements.size >= CanvasLimits.MAX_ELEMENTS) return
+                        gesture = EditorGesture.Ink
+                        gesturePoints = listOf(event.point)
+                        gestureId = Uuid.random().toString()
+                        updateInk()
+                    }
+                }
+                presence(event.point)
             }
         }
-        val hit = hitTest(state.elements, event.point, 8.0 / state.viewport.zoom)
-        when {
-            state.spacePressed || state.tool == CanvasTool.HAND -> {
-                gesture = EditorGesture.Pan(event.point)
-            }
 
-            state.tool == CanvasTool.SELECT -> {
+        private fun beginSelectionResize(
+            state: CanvasWorkspaceUiState,
+            selectionBounds: CanvasBounds?,
+            event: CanvasWorkspaceUiEvent.PointerDown,
+        ): Boolean {
+            if (state.tool == CanvasTool.SELECT && state.canEdit && selectionBounds != null) {
+                if (!state.spacePressed && state.selectedElements.none { owner.locked(it.id) }) {
+                    val resize =
+                        CanvasPoint(
+                            x = selectionBounds.x + selectionBounds.width,
+                            y = selectionBounds.y + selectionBounds.height,
+                        )
+                    val rotate = CanvasPoint(x = selectionBounds.center.x, y = selectionBounds.y - 26 / state.viewport.zoom)
+                    val rotation =
+                        hypot(event.point.x - rotate.x, event.point.y - rotate.y) <= RESIZE_HANDLE_RADIUS / state.viewport.zoom
+                    if (rotation ||
+                        hypot(event.point.x - resize.x, event.point.y - resize.y) <= RESIZE_HANDLE_RADIUS / state.viewport.zoom
+                    ) {
+                        owner.selectedAtStart = state.selectedElements
+                        owner.selectedAtStart.forEach { owner.commit(CanvasCommand.AcquireLease(it.id)) }
+                        owner.gesture = EditorGesture.Resize(event.point, selectionBounds, rotation)
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        private fun selectAtPointer(
+            state: CanvasWorkspaceUiState,
+            event: CanvasWorkspaceUiEvent.PointerDown,
+            hit: CanvasElement?,
+        ) {
+            with(owner) {
                 if (hit == null) {
                     change { it.copy(selection = if (event.extendSelection) it.selection else emptySet()) }
                     gesture = EditorGesture.Box(event.point, currentState().selection)
@@ -88,48 +137,60 @@ internal class CanvasGestureController(
                     }
                 }
             }
+        }
 
-            !state.canEdit -> {}
+        fun pointerMoved(point: CanvasPoint) {
+            with(owner) {
+                val state = currentState()
+                when (val active = gesture) {
+                    is EditorGesture.Pan -> {
+                        val dx = point.x - active.last.x
+                        val dy = point.y - active.last.y
+                        change {
+                            it.copy(viewport = it.viewport.copy(center = point(it.viewport.center.x - dx, it.viewport.center.y - dy)))
+                        }
+                    }
 
-            state.tool == CanvasTool.ERASER -> {
-                gesture = EditorGesture.Erase
-                erase(event.point)
-            }
+                    is EditorGesture.Box -> {
+                        change {
+                            it.copy(
+                                selectionBox = boundsOf(listOf(active.start, point)),
+                                selection =
+                                    active.previous +
+                                        it.elements
+                                            .filter { element -> boundsOf(listOf(active.start, point)).contains(element.bounds.center) }
+                                            .map { element -> element.id },
+                            )
+                        }
+                    }
 
-            else -> {
-                if (state.elements.size >= CanvasLimits.MAX_ELEMENTS) return
-                gesture = EditorGesture.Ink
-                gesturePoints = listOf(event.point)
-                gestureId = Uuid.random().toString()
-                updateInk()
+                    is EditorGesture.Move -> {
+                        dragSelection(active, point)
+                    }
+
+                    is EditorGesture.Resize -> {
+                        resizeSelection(active, point)
+                    }
+
+                    EditorGesture.Ink -> {
+                        drawInk(state, point)
+                    }
+
+                    EditorGesture.Erase -> {
+                        erase(point)
+                    }
+
+                    null -> {}
+                }
+                presence(point)
             }
         }
-        presence(event.point)
-    }
 
-    fun pointerMoved(point: CanvasPoint) {
-        val state = currentState()
-        when (val active = gesture) {
-            is EditorGesture.Pan -> {
-                val dx = point.x - active.last.x
-                val dy = point.y - active.last.y
-                change { it.copy(viewport = it.viewport.copy(center = point(it.viewport.center.x - dx, it.viewport.center.y - dy))) }
-            }
-
-            is EditorGesture.Box -> {
-                change {
-                    it.copy(
-                        selectionBox = boundsOf(listOf(active.start, point)),
-                        selection =
-                            active.previous +
-                                it.elements
-                                    .filter { element -> boundsOf(listOf(active.start, point)).contains(element.bounds.center) }
-                                    .map { element -> element.id },
-                    )
-                }
-            }
-
-            is EditorGesture.Move -> {
+        private fun dragSelection(
+            active: EditorGesture.Move,
+            point: CanvasPoint,
+        ) {
+            with(owner) {
                 val dx = point.x - active.start.x
                 val dy = point.y - active.start.y
                 change {
@@ -151,8 +212,13 @@ internal class CanvasGestureController(
                     )
                 }
             }
+        }
 
-            is EditorGesture.Resize -> {
+        private fun resizeSelection(
+            active: EditorGesture.Resize,
+            point: CanvasPoint,
+        ) {
+            with(owner) {
                 val pivot = active.bounds.center
                 val originalDistance = hypot(active.start.x - pivot.x, active.start.y - pivot.y).coerceAtLeast(1.0)
                 val scale =
@@ -165,10 +231,10 @@ internal class CanvasGestureController(
                     if (!active.rotation) {
                         0.0
                     } else {
-                        (
+                        val rotationRadians =
                             atan2(point.y - pivot.y, point.x - pivot.x) -
                                 atan2(active.start.y - pivot.y, active.start.x - pivot.x)
-                        ) * 180 / kotlin.math.PI
+                        rotationRadians * 180 / kotlin.math.PI
                     }
                 val transform = CanvasTransform(scale = scale, rotationDegrees = rotation, pivot = pivot)
                 val changes =
@@ -177,9 +243,19 @@ internal class CanvasGestureController(
                     }.getOrNull()
                 if (changes != null) change { it.copy(optimistic = it.optimistic + changes) }
             }
+        }
 
-            EditorGesture.Ink -> {
-                if (gesturePoints.lastOrNull()?.let { hypot(it.x - point.x, it.y - point.y) >= 0.6 / state.viewport.zoom } != false) {
+        private fun drawInk(
+            state: CanvasWorkspaceUiState,
+            point: CanvasPoint,
+        ) {
+            with(owner) {
+                if (gesturePoints.lastOrNull()?.let {
+                        hypot(it.x - point.x, it.y - point.y) >=
+                            MIN_GESTURE_POINT_DISTANCE / state.viewport.zoom
+                    } !=
+                    false
+                ) {
                     gesturePoints =
                         if (gesturePoints.size < CanvasLimits.MAX_POINTS_PER_INK) {
                             gesturePoints + point
@@ -189,15 +265,12 @@ internal class CanvasGestureController(
                     updateInk()
                 }
             }
-
-            EditorGesture.Erase -> {
-                erase(point)
-            }
-
-            null -> {}
         }
-        presence(point)
     }
+
+    fun pointerDown(event: CanvasWorkspaceUiEvent.PointerDown) = input.pointerDown(event)
+
+    fun pointerMoved(point: CanvasPoint) = input.pointerMoved(point)
 
     fun finishGesture() {
         val state = currentState()
@@ -343,3 +416,6 @@ internal class CanvasGestureController(
         ) : EditorGesture
     }
 }
+
+private const val MIN_GESTURE_POINT_DISTANCE = 0.6
+private const val RESIZE_HANDLE_RADIUS = 14

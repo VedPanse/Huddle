@@ -7,11 +7,13 @@ Read `README.md`, `MobileApp/CANVAS.md`, `AiGuidelines/project/prd.md` and `PROG
 ## Layout
 
 - `MobileApp/shared`: shared models, reducers, repositories, local Room storage, protocol DTOs, editor controller, UI and tests.
-- `MobileApp/androidApp`, `desktopApp`, `webApp`, `iosApp`: platform entry points/wrappers.
+- `MobileApp/androidApp`, `desktopApp`, `iosApp`: Android, JVM desktop and iOS entry points/wrappers.
 - `MobileApp/nearby-macos`: pinned Google Nearby Swift BLE process. This Google dependency is essential transport, not a retired cloud service.
 - `MobileApp/iosApp/iosApp/IosNearbyDriver.swift`: in-process BLE-only iPhone SDK adapter at the same revision as macOS; shared Kotlin owns profile/admission/canvas rules. Preserve lazy Bluetooth consent and construction without radio startup.
 - `MobileApp/designsystem`: the retained theme and two shared icons.
 - `skills/` and `.agents/skills/`: project workflows. Use the relevant workflow, resolving obsolete starter examples against current Huddle code.
+
+The current product targets Android, iOS and JVM desktop. The web app and JS/Wasm source targets were retired at the user's request; do not reintroduce browser runtime/build/test scaffolding as incidental work.
 
 Cloud/authentication/AI generation/billing/ads/notifications and the separate Firebase website were removed. Do not reintroduce their startup, keys or dependencies as incidental scaffolding. The app's only compile-time product setting currently is `AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH`, true for prototype testing. It prefills the saved profile on each launch without erasing identity or work.
 
@@ -51,13 +53,17 @@ All Gradle commands run from `MobileApp/`. One Gradle invocation at a time, run 
 ./gradlew spotlessCheck :shared:jvmTest :shared:testAndroidHostTest :androidApp:assembleDebug
 ```
 
-For UI changes, also run `:shared:recordRoborazziAndroidHostTest` and inspect the actual phone/desktop PNGs. Previews are local artifacts, not committed golden files. Source changes affecting shared/platform dependencies also validate `:shared:compileKotlinWasmJs :shared:compileKotlinJs`; desktop packaging uses `:desktopApp:createDistributable`.
+For UI changes, also run `:shared:recordRoborazziAndroidHostTest` and inspect the actual phone/desktop PNGs. Previews are local artifacts, not committed golden files. Desktop packaging uses `:desktopApp:createDistributable`.
 
-Never run aggregate `check`, `build`, or `clean build`. Do not run routine iOS builds/tests. For iOS-specific source/dependency changes, use the narrow metadata compile or the explicitly required iOS behavior check. Keep every platform source target.
+Never run aggregate `check`, `build`, or `clean build`. Do not run routine iOS builds/tests. For iOS-specific source/dependency changes, use the narrow metadata compile or the explicitly required iOS behavior check. Retain all remaining Android, JVM desktop and iOS device/simulator source targets.
+
+Run `./scripts/run_detekt.sh` and then `./scripts/run_qodana.sh` as additional quality gates. Both retain local reports under ignored `MobileApp/build/reports/` and fail on findings; do not add a baseline or loosen rules to manufacture a pass. Qodana imports may invoke Gradle, so run it separately after other Gradle work. Its Community launcher does not inherit a cloud token or upload reports. See `MobileApp/CODING_CONVENTIONS.md` and the `run-quality-gates` skill for scope and tool limitations.
+
+When the user requests a code review, run the automated quality gates first, then manually review the relevant source/diff after they pass. Report actionable findings with file/line evidence, tests and remaining uncertainty. A tool pass does not replace the requested manual review. If automation is failing or blocked, report that status; any manual inspection is provisional, and the full review workflow is incomplete.
 
 Spotless/ktlint reports configured violations, not a numerical quality score. Tests run on JDK 21 while code compiles for Java 17; FileKit has Java 21 dependency bytecode. Keep this distinction and avoid its Java-21 inline helpers when compiling Java-17 code. Kotlin/Compose/AGP/Gradle versions remain pinned in the version catalog/wrapper.
 
-A successful Android assembly is the Android build gate; do not install/launch repeatedly to verify it. Use headless UI tests/previews. Long-running desktop/web run tasks do not exit: start once and keep them running. Physical Mac↔Android BLE behavior, permissions, range and latency require real hardware; an emulator and protocol doubles do not prove those properties.
+A successful Android assembly is the Android build gate; do not install/launch repeatedly to verify it. Use headless UI tests/previews. Long-running desktop run tasks do not exit: start once and keep them running. Physical Mac↔Android BLE behavior, permissions, range and latency require real hardware; an emulator and protocol doubles do not prove those properties.
 
 ## Working in parallel
 

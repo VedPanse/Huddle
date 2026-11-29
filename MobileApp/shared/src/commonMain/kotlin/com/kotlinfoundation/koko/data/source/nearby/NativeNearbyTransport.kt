@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Commands supported by the in-process Apple SDK bridge. No command admits a canvas participant. */
 enum class NativeNearbyCommand { START, CONNECT, APPROVE, REJECT, SEND, DISCONNECT, STOP_DISCOVERY }
@@ -66,7 +67,10 @@ interface NativeNearbyListener {
  * Adapts the native callback API to the common transport without exporting coroutine machinery to
  * Swift. Commands have one ordered lane and a deadline. The event queue is bounded; an overflow
  * closes the native session and reports disconnections instead of silently losing canonical data.
+ * Exported callback entry points are the stable Swift/Kotlin transport bridge.
+ * One owner preserves pending-send delivery semantics.
  */
+@Suppress("TooManyFunctions")
 internal class NativeNearbyTransport(
     private val driver: NativeNearbyDriver,
     private val dispatcher: CoroutineDispatcher,
@@ -137,7 +141,7 @@ internal class NativeNearbyTransport(
                 }
 
                 override fun failure(message: String) {
-                    emitCallback(NearbyTransportEvent.Failure(message.take(512).ifBlank { "Nearby Bluetooth failed." }))
+                    emitCallback(NearbyTransportEvent.Failure(message.take(MAX_NATIVE_ERROR_LENGTH).ifBlank { "Nearby Bluetooth failed." }))
                 }
 
                 private fun endpoint(
@@ -214,7 +218,7 @@ internal class NativeNearbyTransport(
             if (endpointId != null) require(validEndpoint(endpointId)) { "Invalid nearby endpoint." }
             commands.withLock {
                 check(!closed.value) { "The native nearby session is closed. Reopen Huddle to retry." }
-                withTimeout(commandTimeoutMillis) {
+                withTimeout(commandTimeoutMillis.milliseconds) {
                     suspendCancellableCoroutine { continuation ->
                         pendingCommand.value = continuation
                         continuation.invokeOnCancellation { finish("The native nearby operation was interrupted. Reopen Huddle to retry.") }
@@ -224,7 +228,7 @@ internal class NativeNearbyTransport(
                                     if (error == null) {
                                         continuation.resume(Unit)
                                     } else {
-                                        continuation.resumeWithException(IllegalStateException(error.take(512)))
+                                        continuation.resumeWithException(IllegalStateException(error.take(MAX_NATIVE_ERROR_LENGTH)))
                                     }
                                 }
                             }
@@ -266,7 +270,10 @@ internal class NativeNearbyTransport(
         const val MAX_ENDPOINTS = 128
 
         fun validEndpoint(endpoint: String) =
-            endpoint.isNotBlank() && endpoint.encodeToByteArray().size <= 128 &&
+            endpoint.isNotBlank() && endpoint.encodeToByteArray().size <= MAX_NATIVE_ENDPOINT_BYTES &&
                 endpoint.none { it < ' ' || it == '\u007f' }
     }
 }
+
+private const val MAX_NATIVE_ERROR_LENGTH = 512
+private const val MAX_NATIVE_ENDPOINT_BYTES = 128

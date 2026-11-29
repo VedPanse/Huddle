@@ -4,6 +4,12 @@ Vendor-neutral skills for AI coding agents (Claude Code, Codex, Gemini CLI, Curs
 Each skill is a `<name>/SKILL.md` file in the open [Agent Skills](https://agentskills.io) format:
 YAML frontmatter (`name`, `description`) followed by step-by-step instructions.
 
+**Current Huddle scope:** native Android, desktop and iOS; accountless, offline nearby collaboration.
+The browser platform is retired. Cloud, authentication, AI generation, billing, ads, analytics,
+notifications and the separate backend were removed. Retained starter guides for those features are
+dormant references requiring an explicit new product decision, not a checklist to restore them.
+Read `AGENTS.md`, the current product records and `CONTEST_TODO.md` before following a workflow.
+
 The skills are **vendor-neutral** — plain Markdown with real commands, file paths, and console
 URLs; no assistant-specific syntax. Any agent that reads them can run them. Only *discovery* differs
 per tool, so the repo ships a pointer file for each:
@@ -17,53 +23,48 @@ per tool, so the repo ships a pointer file for each:
 | GitHub Copilot | Reads `.github/copilot-instructions.md` (points here) |
 | Any other / no AI | Open this index and read the matching `SKILL.md` — every step is followable by hand |
 
-**No AI? Walk them manually.** The skills encode everything you need; you should not have to read
-external docs to get from a cloned template to a shipped, earning app.
+**No AI? Walk them manually.** Follow current native/local workflows directly. Check current official
+documentation when an explicitly chosen new integration needs an external service.
 
 ## Two layers
 
-**Guides** are phase-by-phase blueprints for the whole developer journey. Each owns an ordered
-checklist whose steps are tagged **Agent Action** (an agent/dev does it: code, script, gradle),
-**User Action** (human-only: a browser console, Xcode, a device), or **Validation** (a gate before
-moving on). An agent following a guide **stops at each User Action** and waits for you. Copy the
-guide's `progress-template.md` into your repo to track where you are.
+**Guides** provide an ordered workflow. `getting-started` describes current native/local development;
+the original commercial/cloud phase guides remain starter references. Labels distinguish agent work,
+actual human-only actions and validation. Do not invent device, console or credential state, or treat
+a retired guide's next phase as authorized work.
 
 **Progress files** live at your **git repo root** — the folder that contains `MobileApp/`, **not** inside
 it (if you opened `MobileApp/` in the IDE, they're one level up at `../PROGRESS_*.md`) — and get committed,
-so any session resumes where the last one stopped: **`PROGRESS_FEATURES.md`** (what's actually built — each
-model/screen from the PRD, written by [build-features](build-features/SKILL.md)) and **`PROGRESS_P1…P5`**
-(each phase guide's steps). The rule: read the file first, continue from the first unchecked item, tick
-items off as you go. If an agent stalls mid-guide, tell it **"continue @koko-mobileapp-getting-started"**
-(or the relevant guide) — it re-reads the progress file and picks up at the first unchecked item.
+so any session resumes where the last one stopped. **`PROGRESS_FEATURES.md`** records implementation
+evidence; **`CONTEST_TODO.md`** is the current acceptance backlog. Earlier phase progress files are
+historical. Read current records first, continue authorized unfinished work and preserve observed limits.
 
 **Task skills** do one job each and are usable standalone. The guides call them by name.
 
-## Environment keys (don't get silently skipped)
+## Current local environment
 
-Service keys (Firebase, social sign-in, Adapty/RevenueCat, AdMob) live in the gitignored
-`MobileApp/local.properties`. The build defaults missing keys to `"testValue"`/empty and stays green,
-so a forgotten key is invisible in the build. Two tools make it visible:
+Set `sdk.dir` in the ignored `MobileApp/local.properties` and run
+`MobileApp/scripts/check_env.sh --phase getting-started` from `MobileApp/` using `./scripts/check_env.sh`.
+Cloud/provider keys and accounts are unnecessary. The sole current compile-time product setting is
+`AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH`; preserve its saved identity and work.
 
-- **`MobileApp/local.properties.example`** — committed template of every key, with placeholder,
-  where-to-get URL, and owning phase. Copy it to `local.properties` and fill what your phase needs.
-- **`MobileApp/scripts/check_env.sh --phase <phase>`** — reports which keys required by that phase are
-  still placeholders (✅ / ⚠️ / ⚪). Non-breaking; wired into `run-quality-gates` and every guide's
-  validation gate. Feature-aware, so the easy first-run path (anonymous auth, no ads) is never nagged.
+Retired service-key names and configuration paths in starter references do not exist as active Huddle
+integration points. Do not add keys, SDK initialization or dependencies to make those examples compile.
 
-## The journey (5 phases)
+## Current workflow and retained starter phases
 
 **Starting from an idea?** Run **[new-app](new-app/SKILL.md)** first — it interviews you, writes the
 PRD / user flow / UI direction, and records the decisions you can defer. It then hands straight to the
-Phase 1 guide. No accounts needed to get going: the kit ships a mock subscription provider and a
-no-Firebase AI path, so Firebase / Adapty / store accounts wait until the phase that needs them.
+local/native guide. Huddle already has product records and stable application IDs; do not restart
+product definition or rebrand it unless requested. There is no automatic handoff to a cloud phase.
 
 | Phase | Guide | You end with |
 |---|---|---|
 | 1 · First Run | [getting-started](getting-started/SKILL.md) | The app **running on your own device**, rebranded, with **your MVP features** built — no cloud. |
-| 2 · Integrations | [integrations](integrations/SKILL.md) | Firebase + auth + the web-proxy backend wired; real remote calls work. |
-| 3 · Publication | [publishing](publishing/SKILL.md) | Icons, release signing (keys in CI, not the app), store listings, first build in review. |
-| 4 · Monetization | [monetization](monetization/SKILL.md) | Subscriptions + credit-pack IAPs + paywall + ads; a test purchase unlocks premium. |
-| 5 · Growth | [growth](growth/SKILL.md) | Analytics/Crashlytics/RemoteConfig, push notifications, onboarding, virality loops. |
+| 2 · Integrations | [integrations](integrations/SKILL.md) | Dormant cloud/auth reference; requires an explicit new product decision. |
+| 3 · Publication | [publishing](publishing/SKILL.md) | Native release/store guidance, only when publication is explicitly requested. |
+| 4 · Monetization | [monetization](monetization/SKILL.md) | Dormant billing/ads reference; requires an explicit new product decision. |
+| 5 · Growth | [growth](growth/SKILL.md) | Dormant analytics/notifications reference; no automatic startup or dependency restoration. |
 
 ## Task skills by phase
 
@@ -73,24 +74,24 @@ no-Firebase AI path, so Firebase / Adapty / store accounts wait until the phase 
 |---|---|
 | [new-app](new-app/SKILL.md) | Starting from an idea — interview, write the PRD/user-flow/UI docs, pick name + id, record deferred decisions |
 | [build-features](build-features/SKILL.md) | Building your app's real features from the PRD (also later: "add streaks to my habit tracker") |
-| [run-the-app](run-the-app/SKILL.md) | Building/running the app on Android, Desktop, Web, or iOS for the first time |
+| [run-the-app](run-the-app/SKILL.md) | Building/running the native app on Android, desktop or iOS |
 | [refactor-package](refactor-package/SKILL.md) | Renaming the package / applicationId / bundle ID / display name (rebrand) |
 | [new-screen](new-screen/SKILL.md) | Adding a screen (scaffolds UI + route + DI wiring) |
 | [new-local-model](new-local-model/SKILL.md) | Storing a model locally (Room entity + DAO + DI) |
-| [add-api-service](add-api-service/SKILL.md) | Making a network request (DTOs → API service → repository → ViewModel) |
+| [add-api-service](add-api-service/SKILL.md) | An explicitly chosen HTTP feature; reference for DTO → service → repository → ViewModel layering |
 | [save-preferences](save-preferences/SKILL.md) | Persisting a simple typed key/value setting (DataStore) |
 | [add-permission](add-permission/SKILL.md) | Requesting a runtime permission (camera, notifications, …) |
 | [new-module](new-module/SKILL.md) | Adding a new Gradle KMP library module |
 
-**Phase 2 — Integrations**
+**Phase 2 — Dormant integration references**
 
 | Skill | Use when |
 |---|---|
-| [configure-environment](configure-environment/SKILL.md) | Figuring out where a config value / API key lives (local.properties, gradle.properties, AppConfiguration.kt, Constants.kt) |
-| [setup-firebase](setup-firebase/SKILL.md) | Connecting the app to Firebase (project, apps, anonymous auth) — and the wasmJs question that must be asked before any Firebase client SDK enters shared code |
-| [enable-auth](enable-auth/SKILL.md) | Adding Google / Apple social sign-in |
-| [integrate-web-proxy](integrate-web-proxy/SKILL.md) | Deploying the Cloud Functions AI proxy and calling it securely |
-| [sync-data-firebase](sync-data-firebase/SKILL.md) | Putting data in Firestore / syncing across devices / making state server-authoritative (asks the wasmJs question first) |
+| [configure-environment](configure-environment/SKILL.md) | Historical configuration catalog; current local development needs only `sdk.dir` |
+| [setup-firebase](setup-firebase/SKILL.md) | An explicitly chosen future Firebase service; preserve accountless native behavior |
+| [enable-auth](enable-auth/SKILL.md) | Retired starter social-sign-in reference; requires explicit new product scope |
+| [integrate-web-proxy](integrate-web-proxy/SKILL.md) | An explicitly chosen backend proxy; its name does not imply a browser app |
+| [sync-data-firebase](sync-data-firebase/SKILL.md) | An explicitly chosen backup/sync design with identity, conflict and idempotency boundaries |
 
 **Phase 3 — Publication**
 
@@ -104,7 +105,7 @@ no-Firebase AI path, so Firebase / Adapty / store accounts wait until the phase 
 | [setup-google-play](setup-google-play/SKILL.md) | Creating + configuring the Google Play Console listing |
 | [publish-release](publish-release/SKILL.md) | Building signed artifacts and submitting for review |
 
-**Phase 4 — Monetization**
+**Phase 4 — Dormant monetization references**
 
 | Skill | Use when |
 |---|---|
@@ -113,7 +114,7 @@ no-Firebase AI path, so Firebase / Adapty / store accounts wait until the phase 
 | [enable-credits](enable-credits/SKILL.md) | Adding a credit balance + credit-pack IAPs |
 | [enable-ads](enable-ads/SKILL.md) | Turning on AdMob banner / interstitial / rewarded ads |
 
-**Phase 5 — Growth**
+**Phase 5 — Retained growth references**
 
 | Skill | Use when |
 |---|---|
@@ -127,5 +128,5 @@ no-Firebase AI path, so Firebase / Adapty / store accounts wait until the phase 
 | Skill | Use when |
 |---|---|
 | [verify-ui](verify-ui/SKILL.md) | Confirming a screen behaves (headless Compose test, ~2s) and looks right (render a PNG and look at it) |
-| [run-quality-gates](run-quality-gates/SKILL.md) | Validating changes before commit/PR (lint, tests, build) |
+| [run-quality-gates](run-quality-gates/SKILL.md) | Validating changes and requested reviews (Spotless, detekt, Qodana, tests/builds, then requested manual review) |
 | [sync-template](sync-template/SKILL.md) | Pulling template updates into an app created from this kit (survives the package rename; see `CHANGELOG.md`) |

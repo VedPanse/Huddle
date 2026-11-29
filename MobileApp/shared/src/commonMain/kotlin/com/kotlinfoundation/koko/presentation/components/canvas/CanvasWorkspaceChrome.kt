@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalProfilePhoto
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddKind
@@ -47,7 +48,7 @@ import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWork
 import kotlin.math.roundToInt
 
 private val chromeInk = Color(0xFFE9ECEF)
-private val chromeMint = Color(0xFFA9F4C5)
+private val chromeMint = HuddlePalette.orbital.accent
 
 /** A common touch target for the workspace's original, platform-independent line icons. */
 @Composable
@@ -250,31 +251,7 @@ internal fun CanvasSessionToolbar(
                 selected = state.panel == CanvasPanel.PEOPLE,
                 shape = RoundedCornerShape(22.dp),
             ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (state.shared.people.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
-                            state.shared.people.take(if (compact) 1 else 3).forEach { person ->
-                                Box(Modifier.size(28.dp).border(2.dp, Color(0xFF262A2E), CircleShape).padding(2.dp)) {
-                                    OrbitalProfilePhoto(
-                                        person.photoBytes,
-                                        Modifier.fillMaxSize(),
-                                        color = person.orbColor,
-                                        animated = false,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    CanvasChromeGlyph(
-                        CanvasChromeIcon.PEOPLE,
-                        if (state.panel == CanvasPanel.PEOPLE) chromeMint else chromeInk,
-                        Modifier.size(20.dp),
-                    )
-                }
+                CanvasSessionPeople(state, compact)
             }
             if (!compact) {
                 CanvasChromeIconButton(
@@ -377,4 +354,41 @@ private fun CanvasChromeTapTarget(
         contentAlignment = Alignment.Center,
         content = content,
     )
+}
+
+private const val PARTICIPANT_BORDER_ARGB = 0xFF262A2E
+private const val MAX_HEADER_PARTICIPANTS = 3
+
+private const val PARTICIPANT_AVATAR_OVERLAP = -8
+
+@Composable
+private fun CanvasSessionPeople(
+    state: CanvasWorkspaceUiState,
+    compact: Boolean,
+) {
+    Row(
+        Modifier.padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (state.shared.people.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(PARTICIPANT_AVATAR_OVERLAP.dp)) {
+                state.shared.people.take(if (compact) 1 else MAX_HEADER_PARTICIPANTS).forEach { person ->
+                    Box(Modifier.size(28.dp).border(2.dp, Color(PARTICIPANT_BORDER_ARGB), CircleShape).padding(2.dp)) {
+                        OrbitalProfilePhoto(
+                            person.photoBytes,
+                            Modifier.fillMaxSize(),
+                            color = person.orbColor,
+                            animated = false,
+                        )
+                    }
+                }
+            }
+        }
+        CanvasChromeGlyph(
+            CanvasChromeIcon.PEOPLE,
+            if (state.panel == CanvasPanel.PEOPLE) chromeMint else chromeInk,
+            Modifier.size(20.dp),
+        )
+    }
 }

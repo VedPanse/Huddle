@@ -11,6 +11,8 @@ interface IosNearbyDriverFactory {
 object IosNearbyPlatform {
     private var driverFactory: IosNearbyDriverFactory? = null
 
+    // Swift calls this entry point from iosApp.swift before Koin starts; Kotlin-only usage analysis cannot see that call.
+    @Suppress("unused")
     fun configure(factory: IosNearbyDriverFactory) {
         check(driverFactory == null) { "iOS Nearby has already been configured." }
         driverFactory = factory

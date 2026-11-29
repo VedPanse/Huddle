@@ -8,7 +8,7 @@ import org.jetbrains.skia.Image
 
 /** Encodes the shared renderer's pixels without dropping transparent canvas content. */
 internal actual fun encodeCanvasPng(image: ImageBitmap): ByteArray {
-    require(image.width in 1..4096 && image.height in 1..4096) { "Export a canvas at most 4096 pixels per side." }
+    require(image.width in 1..MAX_EXPORT_EDGE && image.height in 1..MAX_EXPORT_EDGE) { "Export a canvas at most 4096 pixels per side." }
     val snapshot = Image.makeFromBitmap(image.asSkiaBitmap())
     try {
         val encoded = requireNotNull(snapshot.encodeToData(EncodedImageFormat.PNG)) { "This device cannot encode the canvas export." }
@@ -30,3 +30,5 @@ internal actual suspend fun prepareCanvasImage(source: ByteArray): PreparedCanva
         maximumBytes = CanvasAssetLimits.MAX_PHOTO_BYTES,
         square = false,
     )
+
+private const val MAX_EXPORT_EDGE = 4096

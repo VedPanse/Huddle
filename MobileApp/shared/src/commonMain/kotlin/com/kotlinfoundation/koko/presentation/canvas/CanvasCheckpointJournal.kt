@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Coalesces canonical checkpoints and bounded replay journals without retaining transient editor state.
@@ -48,6 +49,8 @@ internal class CanvasCheckpointJournal(
         replays.keys.retainAll(documentIds)
     }
 
+    // Checkpoint metadata/codecs may fail; retain the queue and report any Exception, while rethrowing cancellation.
+    @Suppress("TooGenericExceptionCaught")
     fun record(
         document: CanvasDocument,
         kind: CanvasSavedWorkKind,
@@ -55,15 +58,22 @@ internal class CanvasCheckpointJournal(
     ) {
         if (storage == null) return
         try {
-            require(document.id in pending || pending.size < 100) {
+            require(document.id in pending || pending.size < MAX_PENDING_CHECKPOINTS) {
                 "Saved canvases are waiting for storage. Free some device space before starting another."
             }
-            val (saved, ownerId, participants, time, visibleDocumentIds) = metadata()
+            val metadata = metadata()
+            val saved = metadata.saved
+            val ownerId = metadata.ownerId
+            val participants = metadata.participants
+            val time = metadata.time
+            val visibleDocumentIds = metadata.visibleDocumentIds
             val currentPeople = participants.ifEmpty { listOf(Participant(ownerId, "You")) }
             val people =
                 if (kind == CanvasSavedWorkKind.HUDDLE) {
                     val currentIds = currentPeople.map { it.id }.toSet()
-                    (currentPeople + knownParticipants[document.id].orEmpty().filterNot { it.id in currentIds }).take(48)
+                    (currentPeople + knownParticipants[document.id].orEmpty().filterNot { it.id in currentIds }).take(
+                        MAX_SAVED_PARTICIPANTS,
+                    )
                 } else {
                     currentPeople
                 }
@@ -73,7 +83,7 @@ internal class CanvasCheckpointJournal(
             val work =
                 CanvasSavedWork(
                     id = document.id,
-                    title = saved?.title ?: people.take(2).joinToString(" & ") { it.name }.take(160),
+                    title = saved?.title ?: people.take(2).joinToString(" & ") { it.name }.take(MAX_SAVED_TITLE_LENGTH),
                     kind = kind,
                     ownerId = ownerId,
                     participants = people,
@@ -84,7 +94,7 @@ internal class CanvasCheckpointJournal(
                     replayJson = replayJson,
                 )
             val pendingBytes = pending.values.filterNot { it.id == work.id }.sumOf { it.checkpointBytes() }
-            require(pendingBytes + work.checkpointBytes() <= 32L * 1024 * 1024) {
+            require(pendingBytes + work.checkpointBytes() <= MAX_PENDING_CHECKPOINT_BYTES) {
                 "Saved canvases are waiting for storage. Free some device space before continuing."
             }
             pending[document.id] = work
@@ -126,7 +136,7 @@ internal class CanvasCheckpointJournal(
         if (scheduledWrite?.isActive == true || closed) return
         scheduledWrite =
             scope.launch {
-                delay(500)
+                delay(CHECKPOINT_COALESCE_MILLIS.milliseconds)
                 val result = flushPending()
                 result.onFailure(onError)
                 scheduledWrite = null
@@ -164,3 +174,9 @@ internal class CanvasCheckpointJournal(
         val participants: List<Participant>,
     )
 }
+
+private const val MAX_PENDING_CHECKPOINTS = 100
+private const val MAX_SAVED_PARTICIPANTS = 48
+private const val MAX_SAVED_TITLE_LENGTH = 160
+private const val MAX_PENDING_CHECKPOINT_BYTES = 32L * 1024 * 1024
+private const val CHECKPOINT_COALESCE_MILLIS = 500L

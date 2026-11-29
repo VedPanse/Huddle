@@ -71,12 +71,12 @@ private fun renderThumbnail(
         graphics.translate(THUMBNAIL_SIZE / 2.0, THUMBNAIL_SIZE / 2.0)
         when (orientation) {
             2 -> graphics.scale(-1.0, 1.0)
-            3 -> graphics.rotate(Math.PI)
-            4 -> graphics.scale(1.0, -1.0)
-            5 -> graphics.transform(AffineTransform(0.0, 1.0, 1.0, 0.0, 0.0, 0.0))
-            6 -> graphics.rotate(Math.PI / 2)
-            7 -> graphics.transform(AffineTransform(0.0, -1.0, -1.0, 0.0, 0.0, 0.0))
-            8 -> graphics.rotate(-Math.PI / 2)
+            EXIF_ROTATE_180 -> graphics.rotate(Math.PI)
+            EXIF_FLIP_VERTICAL -> graphics.scale(1.0, -1.0)
+            EXIF_TRANSPOSE -> graphics.transform(AffineTransform(0.0, 1.0, 1.0, 0.0, 0.0, 0.0))
+            EXIF_ROTATE_90 -> graphics.rotate(Math.PI / 2)
+            EXIF_TRANSVERSE -> graphics.transform(AffineTransform(0.0, -1.0, -1.0, 0.0, 0.0, 0.0))
+            EXIF_ROTATE_270 -> graphics.rotate(-Math.PI / 2)
         }
         graphics.drawImage(region, -THUMBNAIL_SIZE / 2, -THUMBNAIL_SIZE / 2, THUMBNAIL_SIZE, THUMBNAIL_SIZE, null)
     } finally {
@@ -90,7 +90,14 @@ private fun encodeJpeg(thumbnail: BufferedImage): ByteArray {
     check(writers.hasNext()) { "This computer cannot prepare JPEG profile photos." }
     val writer = writers.next()
     try {
-        for (quality in listOf(.88f, .76f, .64f, .52f)) {
+        val qualities =
+            listOf(
+                THUMBNAIL_JPEG_QUALITY_HIGH,
+                THUMBNAIL_JPEG_QUALITY_BALANCED,
+                THUMBNAIL_JPEG_QUALITY_LOW,
+                THUMBNAIL_JPEG_QUALITY_MINIMUM,
+            )
+        for (quality in qualities) {
             val output = ByteArrayOutputStream()
             MemoryCacheImageOutputStream(output).use { stream ->
                 writer.output = stream
@@ -113,3 +120,14 @@ private fun encodeJpeg(thumbnail: BufferedImage): ByteArray {
 }
 
 private const val THUMBNAIL_SIZE = 128
+
+private const val THUMBNAIL_JPEG_QUALITY_HIGH = .88f
+private const val THUMBNAIL_JPEG_QUALITY_BALANCED = .76f
+private const val THUMBNAIL_JPEG_QUALITY_LOW = .64f
+private const val THUMBNAIL_JPEG_QUALITY_MINIMUM = .52f
+private const val EXIF_ROTATE_180 = 3
+private const val EXIF_FLIP_VERTICAL = 4
+private const val EXIF_TRANSPOSE = 5
+private const val EXIF_ROTATE_90 = 6
+private const val EXIF_TRANSVERSE = 7
+private const val EXIF_ROTATE_270 = 8

@@ -5,25 +5,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
@@ -32,25 +24,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalOrb
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddKind
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasEditAction
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasExportScope
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameAction
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTemplate
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 
@@ -123,7 +107,7 @@ internal fun CanvasColors(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.padding(vertical = 8.dp),
     ) {
-        listOf(0xFFF2F1EB, 0xFFA9F4C5, 0xFF93ACFF, 0xFFFF8E91, 0xFFF7D28C, 0xFF080D0B).forEach { color ->
+        drawingColorChoices.forEach { color ->
             Box(
                 Modifier
                     .size(44.dp)
@@ -132,7 +116,7 @@ internal fun CanvasColors(
                         onEvent(CanvasWorkspaceUiEvent.ColorSelected(color))
                     }.huddlePointer(state.canEdit && state.shared.isConnected)
                     .semantics {
-                        contentDescription = "$label #${color.toString(16).takeLast(6)}"
+                        contentDescription = "$label #${color.toString(COLOR_HEX_RADIX).takeLast(COLOR_HEX_DIGITS)}"
                         selected = state.colorArgb == color
                     },
                 contentAlignment = Alignment.Center,
@@ -148,7 +132,7 @@ internal fun CanvasColors(
                             } else {
                                 1.dp
                             },
-                            if (state.colorArgb == color) Color.White else Color(0xFF49534E),
+                            if (state.colorArgb == color) Color.White else Color(UNSELECTED_COLOR_BORDER_ARGB),
                             CircleShape,
                         ).padding(4.dp)
                         .clip(CircleShape)
@@ -234,18 +218,45 @@ internal fun PeoplePanel(
 
 internal fun CanvasAddKind.copy(): CanvasCopy =
     when (this) {
-        CanvasAddKind.TEXT -> CanvasCopy.Text
-        CanvasAddKind.NOTE -> CanvasCopy.Note
-        CanvasAddKind.PHOTO -> CanvasCopy.Photo
-        CanvasAddKind.FILE -> CanvasCopy.File
+        CanvasAddKind.RECTANGLE, CanvasAddKind.ELLIPSE, CanvasAddKind.LINE, CanvasAddKind.ARROW, CanvasAddKind.FRAME -> shapeInsertionCopy()
+
+        CanvasAddKind.TEXT,
+        CanvasAddKind.NOTE,
+        CanvasAddKind.PHOTO,
+        CanvasAddKind.FILE,
+        CanvasAddKind.VOTE,
+        CanvasAddKind.TIMER,
+        CanvasAddKind.DICE,
+        CanvasAddKind.STICKER,
+        CanvasAddKind.DRAW_GUESS,
+        -> contentInsertionCopy()
+    }
+
+private fun CanvasAddKind.shapeInsertionCopy(): CanvasCopy =
+    when (this) {
         CanvasAddKind.RECTANGLE -> CanvasCopy.Rectangle
         CanvasAddKind.ELLIPSE -> CanvasCopy.Ellipse
         CanvasAddKind.LINE -> CanvasCopy.Line
         CanvasAddKind.ARROW -> CanvasCopy.Arrow
         CanvasAddKind.FRAME -> CanvasCopy.Frame
+        else -> error("Unsupported insertion label: $this")
+    }
+
+private fun CanvasAddKind.contentInsertionCopy(): CanvasCopy =
+    when (this) {
+        CanvasAddKind.TEXT -> CanvasCopy.Text
+        CanvasAddKind.NOTE -> CanvasCopy.Note
+        CanvasAddKind.PHOTO -> CanvasCopy.Photo
+        CanvasAddKind.FILE -> CanvasCopy.File
         CanvasAddKind.VOTE -> CanvasCopy.Vote
         CanvasAddKind.TIMER -> CanvasCopy.Timer
         CanvasAddKind.DICE -> CanvasCopy.Dice
         CanvasAddKind.STICKER -> CanvasCopy.Sticker
         CanvasAddKind.DRAW_GUESS -> CanvasCopy.DrawGuess
+        else -> error("Unsupported insertion label: $this")
     }
+
+private val drawingColorChoices = listOf(0xFFF2F1EB, 0xFFA9F4C5, 0xFF93ACFF, 0xFFFF8E91, 0xFFF7D28C, 0xFF080D0B)
+private const val COLOR_HEX_RADIX = 16
+private const val COLOR_HEX_DIGITS = 6
+private const val UNSELECTED_COLOR_BORDER_ARGB = 0xFF49534E

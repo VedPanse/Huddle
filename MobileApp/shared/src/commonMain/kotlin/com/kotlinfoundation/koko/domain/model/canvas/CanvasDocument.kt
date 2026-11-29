@@ -26,15 +26,16 @@ data class CanvasDocument(
         ) { "The canvas contains too much ink." }
     }
 
-    val assetIds: Set<String> get() =
-        elements
-            .mapNotNull {
-                when (val content = it.content) {
-                    is CanvasContent.Photo -> content.assetId
-                    is CanvasContent.FileCard -> content.assetId
-                    else -> null
-                }
-            }.toSet()
+    val assetIds: Set<String>
+        get() =
+            elements
+                .mapNotNull {
+                    when (val content = it.content) {
+                        is CanvasContent.Photo -> content.assetId
+                        is CanvasContent.FileCard -> content.assetId
+                        else -> null
+                    }
+                }.toSet()
 
     companion object {
         /** Preserves the original 4:3 coordinate system and line widths without flattening old work. */
@@ -51,12 +52,12 @@ data class CanvasDocument(
                         CanvasElement(
                             id = stroke.id,
                             authorId = stroke.authorId,
-                            bounds = CanvasBounds(0.0, 0.0, 1024.0, 768.0),
+                            bounds = CanvasBounds(0.0, 0.0, LEGACY_BOARD_WIDTH, LEGACY_BOARD_HEIGHT),
                             content =
                                 CanvasContent.Ink(
                                     stroke.points.map { CanvasPoint(it.x.toDouble(), it.y.toDouble()) },
                                     stroke.colorArgb,
-                                    stroke.width.toDouble() * 1024,
+                                    stroke.width.toDouble() * LEGACY_STROKE_WIDTH_SCALE,
                                 ),
                             zIndex = index,
                             version = 1,
@@ -81,7 +82,7 @@ data class CanvasElement(
         requireCanvasId(id)
         requireCanvasId(authorId)
         groupId?.let(::requireCanvasId)
-        require(rotationDegrees.isFinite() && kotlin.math.abs(rotationDegrees) <= 1_000_000 && version >= 0) {
+        require(rotationDegrees.isFinite() && kotlin.math.abs(rotationDegrees) <= MAX_ELEMENT_ROTATION_DEGREES && version >= 0) {
             "Invalid canvas element transform or version."
         }
     }
@@ -100,7 +101,7 @@ sealed interface CanvasContent {
                 points.size in 1..CanvasLimits.MAX_POINTS_PER_INK && points.all { it.x in 0.0..1.0 && it.y in 0.0..1.0 },
             ) { "Invalid ink points." }
             requireCanvasColor(colorArgb)
-            require(width.isFinite() && width in 0.01..10_000.0) { "Invalid ink width." }
+            require(width.isFinite() && width in MIN_INK_WIDTH..MAX_INK_WIDTH) { "Invalid ink width." }
         }
     }
 
@@ -110,7 +111,9 @@ sealed interface CanvasContent {
         val fontSize: Double = 24.0,
     ) : CanvasContent {
         init {
-            require(text.length <= CanvasLimits.MAX_TEXT_LENGTH && fontSize.isFinite() && fontSize in 4.0..512.0) { "Invalid text." }
+            require(
+                text.length <= CanvasLimits.MAX_TEXT_LENGTH && fontSize.isFinite() && fontSize in MIN_FONT_SIZE..MAX_FONT_SIZE,
+            ) { "Invalid text." }
             requireCanvasColor(colorArgb)
         }
     }
@@ -143,10 +146,10 @@ sealed interface CanvasContent {
         init {
             requireCanvasId(assetId)
             require(
-                name.isNotBlank() && name.length <= 160 &&
+                name.isNotBlank() && name.length <= MAX_FILE_NAME_LENGTH &&
                     name.none {
                         it < ' '
-                    } && mimeType.length in 1..100 && sizeBytes in 1..2_097_152,
+                    } && mimeType.length in 1..MAX_FILE_MIME_TYPE_LENGTH && sizeBytes in 1..MAX_FILE_CARD_BYTES,
             ) { "Invalid shared file." }
         }
     }
@@ -160,7 +163,7 @@ sealed interface CanvasContent {
         init {
             requireCanvasColor(fillArgb)
             requireCanvasColor(strokeArgb)
-            require(strokeWidth.isFinite() && strokeWidth in 0.0..1_000.0) { "Invalid shape outline." }
+            require(strokeWidth.isFinite() && strokeWidth in 0.0..MAX_SHAPE_OUTLINE_WIDTH) { "Invalid shape outline." }
         }
     }
 
@@ -168,7 +171,7 @@ sealed interface CanvasContent {
         val title: String,
     ) : CanvasContent {
         init {
-            require(title.length <= 160) { "The frame title is too long." }
+            require(title.length <= MAX_FRAME_TITLE_LENGTH) { "The frame title is too long." }
         }
     }
 
@@ -182,7 +185,9 @@ sealed interface CanvasContent {
     ) : CanvasContent {
         init {
             requireCanvasId(activityId)
-            require(kind.length in 1..48 && kind.all { it.isLetterOrDigit() || it == '_' }) { "Invalid activity kind." }
+            require(
+                kind.length in 1..MAX_ACTIVITY_KIND_LENGTH && kind.all { it.isLetterOrDigit() || it == '_' },
+            ) { "Invalid activity kind." }
         }
     }
 }
@@ -198,9 +203,15 @@ sealed interface CanvasWidget {
     ) : CanvasWidget {
         init {
             require(
-                question.length in 1..240 && options.size in 2..8 && options.all { it.isNotBlank() && it.length <= 120 },
+                question.length in 1..MAX_VOTE_QUESTION_LENGTH && options.size in 2..MAX_VOTE_OPTIONS &&
+                    options.all { it.isNotBlank() && it.length <= MAX_VOTE_OPTION_LENGTH },
             ) { "Invalid vote." }
-            require(votes.size <= 8 && votes.all { (id, option) -> id.isNotBlank() && option in options.indices }) { "Invalid votes." }
+            require(
+                votes.size <= MAX_WIDGET_PARTICIPANTS &&
+                    votes.all { (id, option) ->
+                        id.isNotBlank() && option in options.indices
+                    },
+            ) { "Invalid votes." }
         }
     }
 
@@ -209,7 +220,7 @@ sealed interface CanvasWidget {
         val startedAtMillis: Long? = null,
     ) : CanvasWidget {
         init {
-            require(durationSeconds in 1..86_400 && (startedAtMillis == null || startedAtMillis >= 0)) { "Invalid timer." }
+            require(durationSeconds in 1..MAX_TIMER_SECONDS && (startedAtMillis == null || startedAtMillis >= 0)) { "Invalid timer." }
         }
     }
 
@@ -217,7 +228,7 @@ sealed interface CanvasWidget {
         val value: Int = 1,
     ) : CanvasWidget {
         init {
-            require(value in 1..6) { "Invalid die value." }
+            require(value in 1..DIE_SIDES) { "Invalid die value." }
         }
     }
 
@@ -225,7 +236,29 @@ sealed interface CanvasWidget {
         val emoji: String,
     ) : CanvasWidget {
         init {
-            require(emoji.isNotBlank() && emoji.length <= 32) { "Invalid sticker." }
+            require(emoji.isNotBlank() && emoji.length <= MAX_STICKER_LENGTH) { "Invalid sticker." }
         }
     }
 }
+
+private const val LEGACY_BOARD_WIDTH = 1024.0
+private const val LEGACY_BOARD_HEIGHT = 768.0
+private const val LEGACY_STROKE_WIDTH_SCALE = 1024
+private const val MAX_ELEMENT_ROTATION_DEGREES = 1_000_000
+private const val MIN_INK_WIDTH = 0.01
+private const val MAX_INK_WIDTH = 10_000.0
+private const val MIN_FONT_SIZE = 4.0
+private const val MAX_FONT_SIZE = 512.0
+private const val MAX_FILE_NAME_LENGTH = 160
+private const val MAX_FILE_MIME_TYPE_LENGTH = 100
+private const val MAX_FILE_CARD_BYTES = 2_097_152
+private const val MAX_SHAPE_OUTLINE_WIDTH = 1_000.0
+private const val MAX_FRAME_TITLE_LENGTH = 160
+private const val MAX_ACTIVITY_KIND_LENGTH = 48
+private const val MAX_VOTE_QUESTION_LENGTH = 240
+private const val MAX_VOTE_OPTIONS = 8
+private const val MAX_VOTE_OPTION_LENGTH = 120
+private const val MAX_WIDGET_PARTICIPANTS = 8
+private const val MAX_TIMER_SECONDS = 86_400
+private const val DIE_SIDES = 6
+private const val MAX_STICKER_LENGTH = 32

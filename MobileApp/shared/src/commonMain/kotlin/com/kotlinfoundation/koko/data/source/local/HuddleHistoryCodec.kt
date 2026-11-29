@@ -10,8 +10,6 @@ import com.kotlinfoundation.koko.domain.model.HuddleHistory
 import com.kotlinfoundation.koko.domain.model.HuddleHistorySummary
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingBoard
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 
 /** Data-boundary codec. Saved JSON contains accepted drawing data rather than network envelopes. */
 internal object HuddleHistoryCodec {
@@ -21,7 +19,11 @@ internal object HuddleHistoryCodec {
     private const val MAX_PARTICIPANTS_BYTES = 24 * 1024
 
     fun encode(history: HuddleHistory): HuddleHistoryEntity {
-        require(history.board.strokes.sumOf { it.points.size } <= DrawingProtocol.MAX_FRAME_BYTES / 16) { "The saved canvas is too large." }
+        require(
+            history.board.strokes.sumOf {
+                it.points.size
+            } <= DrawingProtocol.MAX_FRAME_BYTES / ESTIMATED_POINT_BYTES,
+        ) { "The saved canvas is too large." }
         val board = DrawingProtocol.json.encodeToString(history.board.asResponse())
         require(board.encodeToByteArray().size <= DrawingProtocol.MAX_FRAME_BYTES) { "The saved canvas is too large." }
         val preview = DrawingProtocol.json.encodeToString(preview(history.board).asResponse())
@@ -64,7 +66,7 @@ internal object HuddleHistoryCodec {
                     it.points.size <= MAX_PREVIEW_POINTS
                 },
         ) { "The saved preview is outside its limits." }
-        require(entity.strokeCount in preview.strokes.size..500) { "The saved stroke count is invalid." }
+        require(entity.strokeCount in preview.strokes.size..MAX_SAVED_STROKES) { "The saved stroke count is invalid." }
         return HuddleHistorySummary(
             entity.id,
             entity.title,
@@ -79,7 +81,9 @@ internal object HuddleHistoryCodec {
     fun participants(json: String): List<Participant> {
         require(json.encodeToByteArray().size <= MAX_PARTICIPANTS_BYTES) { "The saved participant list is too large." }
         return DrawingProtocol.json.decodeFromString<List<ParticipantResponse>>(json).map { it.asDomain() }.also {
-            require(it.size in 1..48 && it.map(Participant::id).distinct().size == it.size) { "The saved participant list is invalid." }
+            require(it.size in 1..MAX_SAVED_PARTICIPANTS && it.map(Participant::id).distinct().size == it.size) {
+                "The saved participant list is invalid."
+            }
         }
     }
 
@@ -108,3 +112,7 @@ internal object HuddleHistoryCodec {
             }
         }
 }
+
+private const val ESTIMATED_POINT_BYTES = 16
+private const val MAX_SAVED_STROKES = 500
+private const val MAX_SAVED_PARTICIPANTS = 48

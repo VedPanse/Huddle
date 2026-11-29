@@ -108,7 +108,7 @@ private fun DrawScope.renderAlignmentGrid() {
     while (x < size.width) {
         var y = spacing / 2
         while (y < size.height) {
-            drawCircle(CANVAS_GRID, radius, Offset(x, y))
+            drawCircle(CANVAS_GRID, radius, Offset(x = x, y = y))
             y += spacing
         }
         x += spacing
@@ -120,13 +120,13 @@ private fun DrawScope.renderViewportCorners() {
     val length = 10.dp.toPx()
     val width = 1.dp.toPx()
     listOf(
-        Offset.Zero to Offset(1f, 1f),
-        Offset(size.width, 0f) to Offset(-1f, 1f),
-        Offset(0f, size.height) to Offset(1f, -1f),
-        Offset(size.width, size.height) to Offset(-1f, -1f),
+        Offset.Zero to Offset(x = 1f, y = 1f),
+        Offset(x = size.width, y = 0f) to Offset(x = -1f, y = 1f),
+        Offset(x = 0f, y = size.height) to Offset(x = 1f, y = -1f),
+        Offset(x = size.width, y = size.height) to Offset(x = -1f, y = -1f),
     ).forEach { (corner, direction) ->
-        drawLine(CANVAS_EXTENT, corner, corner + Offset(direction.x * length, 0f), width)
-        drawLine(CANVAS_EXTENT, corner, corner + Offset(0f, direction.y * length), width)
+        drawLine(CANVAS_EXTENT, corner, corner + Offset(x = direction.x * length, y = 0f), width)
+        drawLine(CANVAS_EXTENT, corner, corner + Offset(x = 0f, y = direction.y * length), width)
     }
 }
 
@@ -136,7 +136,7 @@ private fun DrawScope.renderStroke(stroke: DrawingStroke) {
     val width = stroke.width * size.width
     val first = stroke.points.first()
     if (stroke.points.size == 1) {
-        drawCircle(color, radius = width / 2, center = Offset(first.x * size.width, first.y * size.height))
+        drawCircle(color, radius = width / 2, center = Offset(x = first.x * size.width, y = first.y * size.height))
     } else {
         val path =
             Path().apply {

@@ -37,20 +37,7 @@ class CanvasStorageDatabaseTest {
             val bytes = "A deliberately shared file".encodeToByteArray()
             val asset =
                 CanvasAsset("asset-file", "shared.txt", "text/plain", 0, 0, canvasSha256(bytes), bytes.toList(), CanvasAssetKind.FILE)
-            val document =
-                CanvasDocument(
-                    "document",
-                    revision = 1,
-                    elements =
-                        listOf(
-                            CanvasElement(
-                                "file-card",
-                                "owner",
-                                CanvasBounds(0.0, 0.0, 320.0, 160.0),
-                                CanvasContent.FileCard(asset.id, asset.name, asset.mimeType, bytes.size.toLong()),
-                            ),
-                        ),
-                )
+            val document = fileDocument(asset, bytes.size)
             val executor = BackgroundExecutor(Dispatchers.Default, reportError = {})
             try {
                 val database = open(path)
@@ -101,6 +88,24 @@ class CanvasStorageDatabaseTest {
                 directory.toFile().deleteRecursively()
             }
         }
+
+    private fun fileDocument(
+        asset: CanvasAsset,
+        byteCount: Int,
+    ): CanvasDocument =
+        CanvasDocument(
+            "document",
+            revision = 1,
+            elements =
+                listOf(
+                    CanvasElement(
+                        "file-card",
+                        "owner",
+                        CanvasBounds(0.0, 0.0, 320.0, 160.0),
+                        CanvasContent.FileCard(asset.id, asset.name, asset.mimeType, byteCount.toLong()),
+                    ),
+                ),
+        )
 
     private fun open(path: Path): AppDatabase =
         Room

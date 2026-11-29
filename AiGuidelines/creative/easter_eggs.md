@@ -1,3 +1,5 @@
+> **Optional inspiration only.** These ideas are not Huddle requirements or permission to change behavior. Follow the current Orbital design, lifecycle/reduced-motion handling and offline scope. Do not add sensors, notifications, network lookups or hidden gestures to satisfy this catalog.
+
 # Easter Eggs & Mini-Games Guide for Mobile Apps
 
 A curated collection of **interactive, playful, and surprising easter eggs** for mobile apps.

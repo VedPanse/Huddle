@@ -10,6 +10,10 @@ insert_final_newline = true
 max_line_length = 140
 
 ktlint_code_style = ktlint_official
+ij_kotlin_code_style_defaults = KOTLIN_OFFICIAL
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+ij_kotlin_indent_before_arrow_on_new_line = false
 ktlint_standard_function-naming = enabled
 ktlint_standard_property-naming = enabled
 ktlint_standard_no-wildcard-imports = enabled
@@ -19,3 +23,6 @@ ktlint_standard_max-line-length = enabled
 ktlint_function_naming_ignore_when_annotated_with = Composable
 # Keep imports explicit, including generated Compose resource accessors.
 ij_kotlin_packages_to_use_import_on_demand = unset
+
+[*.xml]
+max_line_length = 140

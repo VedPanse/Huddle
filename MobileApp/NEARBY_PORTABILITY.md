@@ -1,6 +1,6 @@
 # Nearby transport portability
 
-Reviewed November 28, 2026 against Huddle and Google Nearby revision `a2ba4a485152f4ea648e56ab09d4a1a27311487b`. This is an implementation design and acceptance record. Windows, Linux and browser nearby adapters are **not implemented or enabled** by this review.
+Reviewed November 28, 2026 against Huddle and Google Nearby revision `a2ba4a485152f4ea648e56ab09d4a1a27311487b`. This is an implementation design and acceptance record. Windows and Linux nearby adapters are **not implemented or enabled** by this review.
 
 ## Current boundary and evidence
 
@@ -13,7 +13,6 @@ Reviewed November 28, 2026 against Huddle and Google Nearby revision `a2ba4a4851
 | Physical iPhone | Same SDK revision, explicit BLE-only in-process adapter | User-observed discovery/admission/drawing; sustained media/recovery tests remain |
 | Windows | SDK advertising/scanning and other transports exist; required BLE socket stream is unfinished at this pin | Complete and test the missing native BLE byte channel before adding a JVM bridge |
 | Linux | Connections core can build, but the upstream Linux radio backend is absent | Implement or obtain a compatible native medium; building the core does not provide a radio adapter |
-| Browser | Web Bluetooth can request a remote GATT peripheral in supported browsers | Requires an explicit chooser and a separately implemented compatible native peripheral service; no existing Huddle web adapter |
 
 The upstream [Connections README](https://github.com/google/nearby/blob/a2ba4a485152f4ea648e56ab09d4a1a27311487b/connections/README.md) distinguishes core builds from implemented media and explicitly records the Linux gap. Its Apple medium table is older than the actual Swift BLE implementation used by Huddle, so it is insufficient evidence on its own. The source checkout's revision was verified directly.
 
@@ -30,26 +29,61 @@ The following is the proposed integration after a working native medium exists:
 
 The upstream [C build targets](https://github.com/google/nearby/blob/a2ba4a485152f4ea648e56ab09d4a1a27311487b/connections/c/BUILD) include `nc_windows`, but refer to platform/toolchain and internal-tree dependencies. They are build-integration starting points, not a verified standalone command for this checkout. A Windows host/toolchain and Linux host/radio are required for native build/runtime acceptance; this Mac session cannot establish those properties. A separate custom BLE protocol would require changes to every participating native adapter and an explicit compatibility/version plan, rather than pretending to implement Google's wire protocol.
 
-## Browser participation design
-
-The current [Chrome Web Bluetooth guide](https://developer.chrome.com/docs/capabilities/bluetooth) documents a secure-context, user-gesture device chooser and a central-to-remote-GATT-server model. That interface does not provide Huddle's automatic browser profile advertising on app launch. The [Web Bluetooth specification](https://webbluetoothcg.github.io/web-bluetooth/) exposes remote GATT objects; a browser PWA installation does not add a native Nearby SDK or a peripheral advertiser.
-
-A feasible future **explicit browser-to-native-host mode** would need:
-
-- A native Huddle peripheral service dedicated to browser guests, with a documented service/characteristic schema, bounded chunks and real delivery acknowledgement. This service does not exist in the current adapters.
-- An explicit browser Connect action invoking the system chooser. After connection, exchange deliberately chosen profiles, then require the normal separate activity invitation and acceptance. This narrower interaction must be described honestly; it cannot silently replace the automatic nearby-person experience.
-- An authenticated, encrypted session design suitable for the custom GATT link, with user-verifiable pairing where necessary. Existing HDL3 document messages do not by themselves replace the native SDK's connection security. No private clue, document snapshot or file bytes may be published before admission.
-- A native host that routes each guest through its own bound endpoint/actor and recipient-specific game projection. Cancellation, reconnect credentials, generation checks, transport backpressure and transfer/cache budgets must survive that route.
-- A tested browser/OS support matrix and capability detection. Unsupported browsers retain private local canvases. A cached app shell supplies offline loading, not nearby connectivity.
-
-This design uses direct Bluetooth and needs no shared network, but requires substantial native and browser implementation plus physical tests. WebRTC with a cloud signaling server, a same-LAN web server, fabricated peers and unverified generic-GATT compatibility are not substitutes.
+The web platform and its proposed guest mode were retired at the entrant’s request on November 28, 2026. Native interoperability remains the scope of this design.
 
 ## Acceptance gates before changing capability claims
 
 - Build/package on each claimed destination OS from a fresh checkout; retain exact SDK/toolchain versions and bundled native license notices.
 - With internet and shared-network paths unavailable, discover actual names/photos, decline an invitation, confirm no canvas disclosure, then accept.
 - Verify bidirectional ink and object changes, independent cameras, measured gesture lag, explicit file download/cancellation/retry and photo annotation/export.
-- Verify private game clues per recipient, turn-tagged recovery, disconnect/reconnect, helper/browser teardown and archive reopening.
-- Run a sustained three-device session on the intended radio path. Record host OS, hardware, radio settings and observations. Protocol doubles and a browser permission mock are separate automated evidence.
+- Verify private game clues per recipient, turn-tagged recovery, disconnect/reconnect, native helper teardown and archive reopening.
+- Run a sustained three-device session on the intended radio path. Record host OS, hardware, radio settings and observations. Protocol doubles and permission mocks are separate automated evidence.
 
 Until these gates pass, the existing unsupported capability states remain accurate.
+
+
+## Implemented native transport groundwork — November 28, 2026
+
+These components are implementation work, deliberately not registered as a supported `NearbyTransport`:
+
+- `shared/src/commonMain/.../nearby/gatt/WeavePacket.kt` and `WeavePacketAssembler.kt` implement the
+  pinned Apple's actual Weave control/data headers, big-endian negotiation fields, modulo-eight
+  counters and bounded record reassembly. Malformed/order/budget failures close the receive lane.
+  The caller must close a partial lane on timeout or disconnect. The record cap is 64 KiB; packet
+  sizes are 20–509 bytes. This is an additional local resource budget, not an upstream throughput claim.
+- [The Windows/Linux IO helper](nearby-gatt/README.md) uses the actual Bleak WinRT/BlueZ clients,
+  requires an explicit radio-enabling command, scopes characteristics to the chosen service, and
+  exchanges bounded raw GATT packets over its process pipe. Its probe is radio-free. It is an isolated
+  development helper with a separately installed pinned dependency, not a packaged desktop adapter.
+
+The existing Apple socket service is FEF3 (`0000fef3-0000-1000-8000-00805f9b34fb`), with write UUID
+`00000100-0004-1000-8000-001a11000101` and notification UUID
+`00000100-0004-1000-8000-001a11000102`. These constants were verified in the pinned source's
+`ble_medium.mm` and `GNSUtils.m`. GATT access alone does not provide Huddle peer discovery.
+
+### Remaining native integration, in order
+
+1. Negotiate the Weave socket and preserve its ordered counters per connection. Add the SDK's actual
+   service-hash introduction/prefix records (`GNCMBleConnection.m`/`GNCMBleUtils.m`), with upstream
+   vectors and resource limits. The new packet codec alone does not implement this connection state.
+2. Connect that socket to the complete Nearby secure connection/payload core. Windows needs a
+   standalone core build; Linux also needs discovery/advertising and a platform backend. Do not put
+   raw application bytes onto the GATT link.
+3. Map validated secure SDK callbacks into the existing `NearbyTransport` profile/endpoint boundary.
+   Preserve delivery completion rather than treating an ATT write as delivered canvas data. Keep native
+   discovery lifecycle explicit, with normal separate activity consent.
+4. Package the supported native dependencies and notices, then test physical Windows/Linux clients
+   with current native Huddle peers, internet off and no shared Wi-Fi. Only after those checks should
+   DI/capability reporting be enabled.
+
+Nine common packet tests pass on JVM. Thirteen Python tests exercise the helper's actual session
+coordinator with a fake OS client. They cover bounds, ordering, buffer ownership, cancellation, EOF,
+overflow and ATT response backpressure; they do not establish pairing, radio permissions, secure
+Nearby handshake or hardware interoperability. The native contest item remains in progress.
+Production unsupported states and existing native SDK pins remain unchanged.
+
+During this work, the main implementation chat marked browser work cancelled at the entrant's request
+and removed the web targets and browser source, including an experimental GATT client. Before removal,
+nine packet tests and five GATT IO tests passed on each browser backend in Chromium. Those are historical
+checks of the removed source, not tests available in the retained native checkout. No browser support
+is claimed or reintroduced here.

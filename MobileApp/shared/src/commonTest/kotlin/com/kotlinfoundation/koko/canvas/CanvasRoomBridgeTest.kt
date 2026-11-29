@@ -8,13 +8,10 @@ import com.kotlinfoundation.koko.data.source.local.entity.CanvasAssetEntity
 import com.kotlinfoundation.koko.data.source.nearby.CanvasAssetRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasBlobAssembler
 import com.kotlinfoundation.koko.data.source.nearby.CanvasBlobResponse
-import com.kotlinfoundation.koko.data.source.nearby.CanvasGameDeltaResponse
-import com.kotlinfoundation.koko.data.source.nearby.CanvasGameResponse
 import com.kotlinfoundation.koko.data.source.nearby.CanvasOperationRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasPreviewRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasPreviewResponse
 import com.kotlinfoundation.koko.data.source.nearby.CanvasRoomBridge
-import com.kotlinfoundation.koko.data.source.nearby.CanvasSnapshotRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasWireMessage
 import com.kotlinfoundation.koko.data.source.nearby.NearbyProtocol
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
@@ -26,7 +23,6 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
-import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessPhase
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import com.kotlinfoundation.koko.util.canvas.canvasSha256
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -179,34 +175,7 @@ class CanvasRoomBridgeTest {
                 network.deliver()
             }
 
-            val previewPackets =
-                network.sent
-                    .drop(
-                        before,
-                    ).filter { it.packet is CanvasPreviewRequest || it.packet is CanvasPreviewResponse }
-            val streams =
-                previewPackets.groupBy { envelope ->
-                    Triple(envelope.from, envelope.to, (envelope.packet as? CanvasPreviewResponse)?.personId)
-                }
-            assertEquals(4, streams.size, "The guest-to-host stream and three recipient streams must all be measured.")
-            streams.values.forEach { packets ->
-                assertTrue(packets.size in 14..16, "A three-second gesture must not enqueue previews at pointer-event frequency.")
-                assertTrue(
-                    packets.sumOf { it.wireBytes } <= 32 * 1024,
-                    "Each recipient's complete encoded preview traffic must stay bounded.",
-                )
-                packets.forEach { envelope ->
-                    val encoded =
-                        when (val packet = envelope.packet) {
-                            is CanvasPreviewRequest -> assertNotNull(packet.element)
-                            is CanvasPreviewResponse -> assertNotNull(packet.element)
-                            else -> error("Expected an ink preview")
-                        }
-                    assertTrue(encoded.encodeToByteArray().size <= 2_048)
-                    val preview = CanvasDocumentCodec.decode(encoded).elements.single()
-                    assertTrue((preview.content as CanvasContent.Ink).points.size <= 16)
-                }
-            }
+            assertPreviewBudget(network, before)
             assertEquals(
                 setOf("alice", "host-person"),
                 network.bob.state.value.previews
@@ -218,65 +187,14 @@ class CanvasRoomBridgeTest {
                     .isEmpty(),
             )
 
-            val beforeClear = network.sent.size
-            network.alice.preview(null)
-            network.host.preview(null)
-            network.deliver()
-            assertTrue(
-                network.host.state.value.previews
-                    .isEmpty(),
-            )
-            assertTrue(
-                network.bob.state.value.previews
-                    .isEmpty(),
-            )
-            assertEquals(
-                4,
-                network.sent.drop(beforeClear).count { envelope ->
-                    when (val packet = envelope.packet) {
-                        is CanvasPreviewRequest -> packet.element == null
-                        is CanvasPreviewResponse -> packet.element == null
-                        else -> false
-                    }
-                },
-                "Clears must pass immediately even inside the preview rate limit.",
-            )
-            network.alice.preview(ink("next-gesture", "forged-author"))
-            network.deliver()
-            assertEquals(
-                "next-gesture",
-                network.bob.state.value.previews
-                    .single()
-                    .id,
-                "Clearing must reset the next gesture's preview budget.",
-            )
+            assertClearsAndNextGesture(network)
             network.alice.preview(null)
             network.alice.submit(CanvasCommand.Add(fullGuestInk))
             network.deliver()
             network.host.submit(CanvasCommand.Add(fullHostInk))
             network.deliver()
 
-            assertEquals(network.host.state.value.document, network.alice.state.value.document)
-            assertEquals(network.host.state.value.document, network.bob.state.value.document)
-            network.host.state.value.document.elements.forEach { element ->
-                assertEquals(
-                    fullPoints,
-                    (element.content as CanvasContent.Ink).points,
-                    "Transient simplification must never alter accepted point count or floating-point precision.",
-                )
-            }
-            assertEquals(
-                "alice",
-                network.host.state.value.document.elements
-                    .single { it.id == fullGuestInk.id }
-                    .authorId,
-            )
-            assertEquals(
-                "host-person",
-                network.host.state.value.document.elements
-                    .single { it.id == fullHostInk.id }
-                    .authorId,
-            )
+            assertCanonicalPrecision(network, fullPoints, fullGuestInk, fullHostInk)
         }
 
     @Test
@@ -302,12 +220,7 @@ class CanvasRoomBridgeTest {
             val bounded = CanvasDocumentCodec.decode(encoded).elements.single()
             assertEquals("alice", bounded.authorId)
             assertTrue((bounded.content as CanvasContent.Ink).points.size <= 16)
-            assertEquals(
-                "alice",
-                network.host.state.value.previews
-                    .single()
-                    .authorId,
-            )
+            assertHostPreviewBudget(network, legacyInk, bounded)
             assertEquals(
                 bounded,
                 network.bob.state.value.previews
@@ -337,174 +250,12 @@ class CanvasRoomBridgeTest {
                     .id,
                 "A new gesture must relay immediately after its predecessor clears.",
             )
-        }
-
-    @Test
-    fun `game projections preserve private words current artist previews and completed round galleries`() =
-        runTest {
-            val network = BridgeNetwork(this)
-            network.start()
-            network.host.game("create", value = "512,384")
+            network.alice.submit(CanvasCommand.Add(legacyInk))
             network.deliver()
-            val id =
-                network.host.state.value.games.keys
-                    .single()
-            network.alice.game("join", id)
-            network.bob.game("join", id)
-            network.deliver()
-            network.host.game("start", id)
-            network.deliver()
-            val word =
-                assertNotNull(
-                    network.host.state.value.games[id]
-                        ?.secretWord,
-                )
-            assertNull(
-                network.alice.state.value.games[id]
-                    ?.secretWord,
-            )
-            assertNull(
-                network.bob.state.value.games[id]
-                    ?.secretWord,
-            )
-            val snapshotsBeforeError = network.sent.count { it.packet is CanvasSnapshotRequest }
-            network.alice.game(
-                "draw",
-                id,
-                CanvasDocumentCodec.encodeOperation(CanvasOperation("unauthorized", 0, CanvasCommand.Add(ink("bad-game-ink", "alice")))),
-            )
-            network.deliver()
-            assertNotNull(network.alice.state.value.error)
-            assertEquals(
-                snapshotsBeforeError,
-                network.sent.count {
-                    it.packet is CanvasSnapshotRequest
-                },
-                "A semantic game rejection must not disconnect or trigger a canvas resync.",
-            )
-            assertTrue(network.alice.state.value.ready)
-            network.host.preview(ink("live-game", "host"), id)
-            network.deliver()
-            val stalePreview = network.sent.last { it.to == "bob" && it.packet is CanvasPreviewResponse }.packet
-            assertEquals(
-                "host-person",
-                network.bob.state.value.gamePreviews[id]
-                    ?.single()
-                    ?.authorId,
-            )
-            assertTrue(
-                network.bob.state.value.previews
-                    .isEmpty(),
-            )
-            assertFailsWith<IllegalArgumentException> { network.alice.preview(ink("wrong-preview", "alice"), id) }
-            network.host.game(
-                "draw",
-                id,
-                CanvasDocumentCodec.encodeOperation(CanvasOperation("draw-round", 0, CanvasCommand.Add(ink("round-ink", "host-person")))),
-            )
-            network.deliver()
-            assertTrue(network.host.state.value.gameCanUndo[id] == true)
-            assertFalse(network.alice.state.value.gameCanUndo[id] == true)
-            val staleRoundPackets = network.sent.filter { it.to == "bob" && it.packet is CanvasGameDeltaResponse }.map { it.packet }
-            assertTrue(staleRoundPackets.isNotEmpty(), "Small strokes must use semantic game deltas, not full drawing snapshots.")
-            network.host.game("advance", id)
-            network.deliver()
-            val gallery =
-                network.bob.state.value.games
-                    .getValue(id)
-                    .gallery
-                    .single()
-            assertEquals(0, gallery.roundIndex)
-            assertEquals("host-person", gallery.artistId)
-            assertEquals(word, gallery.word)
-            assertEquals(
-                "round-ink",
-                gallery.document.elements
-                    .single()
-                    .id,
-            )
-            assertNotNull(
-                network.alice.state.value.games[id]
-                    ?.secretWord,
-            )
-            assertNull(
-                network.host.state.value.games[id]
-                    ?.secretWord,
-            )
-            assertNull(
-                network.bob.state.value.games[id]
-                    ?.secretWord,
-            )
-            assertTrue(
-                network.bob.state.value.gamePreviews[id]
-                    .orEmpty()
-                    .isEmpty(),
-            )
-            network.bob.receive("host", stalePreview)
-            assertTrue(network.bob.state.value.ready, "An old artist's delayed transient preview must not reject the admitted host.")
-            assertTrue(
-                network.bob.state.value.gamePreviews[id]
-                    .orEmpty()
-                    .isEmpty(),
-            )
-            staleRoundPackets.forEach { network.bob.receive("host", it) }
-            assertTrue(
-                network.bob.state.value.gameDocuments
-                    .getValue(id)
-                    .elements
-                    .isEmpty(),
-                "Late prior-round chunks must not restore its drawing after a turn change.",
-            )
-            network.alice.preview(ink("next-live", "alice"), id)
-            network.deliver()
-            assertEquals(
-                "alice",
-                network.bob.state.value.gamePreviews[id]
-                    ?.single()
-                    ?.authorId,
-            )
-            network.alice.game(
-                "draw",
-                id,
-                CanvasDocumentCodec.encodeOperation(CanvasOperation("alice-draw", 0, CanvasCommand.Add(ink("alice-round", "alice")))),
-            )
-            network.deliver()
-            assertTrue(network.alice.state.value.gameCanUndo[id] == true)
-            assertFalse(network.bob.state.value.gameCanUndo[id] == true)
-            network.alice.game("draw", id, CanvasDocumentCodec.encodeOperation(CanvasOperation("alice-undo", 0, CanvasCommand.Undo)))
-            network.deliver()
-            assertTrue(network.alice.state.value.gameCanRedo[id] == true)
-            network.alice.requestSnapshot()
-            network.deliver()
-            assertTrue(
-                network.alice.state.value.gameCanRedo[id] == true,
-                "The focused game's snapshot must carry its own actor-specific redo state.",
-            )
-            network.host.game("advance", id)
-            network.host.game("advance", id)
-            network.deliver()
-            assertEquals(
-                DrawGuessPhase.FINISHED,
-                network.bob.state.value.games[id]
-                    ?.phase,
-            )
-            assertEquals(
-                3,
-                network.bob.state.value.games
-                    .getValue(id)
-                    .gallery.size,
-            )
-            assertNull(
-                network.bob.state.value.games[id]
-                    ?.secretWord,
-            )
-            network.bob.receive("host", stalePreview)
-            assertTrue(
-                network.bob.state.value.gamePreviews[id]
-                    .orEmpty()
-                    .isEmpty(),
-                "Finished games must ignore in-flight drawing previews.",
-            )
+            val canonical =
+                network.host.state.value.document.elements
+                    .single { it.id == legacyInk.id }
+            assertEquals((legacyInk.content as CanvasContent.Ink).points, (canonical.content as CanvasContent.Ink).points)
         }
 
     @Test
@@ -569,26 +320,7 @@ class CanvasRoomBridgeTest {
                     .get(asset.id)
                     .getOrThrow(),
             )
-            repeat(34) { index ->
-                val extra = asset.copy(id = "file-$index")
-                network.host.registerAsset(extra)
-                network.host.submit(
-                    CanvasCommand.Add(
-                        CanvasElement(
-                            "card-$index",
-                            "host-person",
-                            CanvasBounds(index.toDouble(), 200.0, 100.0, 80.0),
-                            CanvasContent.FileCard(extra.id, extra.name, extra.mimeType, extra.bytes.size.toLong()),
-                        ),
-                    ),
-                )
-                network.host.requestAsset(extra.id)
-            }
-            assertTrue(network.host.state.value.assets.size <= 32)
-            assertTrue(
-                network.host.state.value.assets.values
-                    .sumOf { it.size.toLong() } <= 8L * 1024 * 1024,
-            )
+            assertFileCacheBudget(network, asset)
         }
 
     @Test
@@ -710,6 +442,146 @@ class CanvasRoomBridgeTest {
         assembler.clear()
     }
 
+    private fun assertHostPreviewBudget(
+        network: BridgeNetwork,
+        legacyInk: CanvasElement,
+        bounded: CanvasElement,
+    ) {
+        val retained =
+            network.host.state.value.previews
+                .single()
+        assertEquals("alice", retained.authorId)
+        assertEquals(bounded, retained, "The host must retain the same bounded preview that it relays.")
+        assertTrue((retained.content as CanvasContent.Ink).points.size <= 16)
+        val retainedDocument = CanvasDocumentCodec.encode(CanvasDocument("activity", elements = listOf(retained)))
+        assertTrue(retainedDocument.encodeToByteArray().size <= 2_048)
+        assertEquals(legacyInk.copy(authorId = "alice"), retained.copy(content = legacyInk.content))
+    }
+
+    private fun assertPreviewBudget(
+        network: BridgeNetwork,
+        before: Int,
+    ) {
+        val previewPackets =
+            network.sent
+                .drop(
+                    before,
+                ).filter { it.packet is CanvasPreviewRequest || it.packet is CanvasPreviewResponse }
+        val streams =
+            previewPackets.groupBy { envelope ->
+                Triple(envelope.from, envelope.to, (envelope.packet as? CanvasPreviewResponse)?.personId)
+            }
+        assertEquals(4, streams.size, "The guest-to-host stream and three recipient streams must all be measured.")
+        streams.values.forEach { packets ->
+            assertTrue(packets.size in 14..16, "A three-second gesture must not enqueue previews at pointer-event frequency.")
+            assertTrue(
+                packets.sumOf { it.wireBytes } <= 32 * 1024,
+                "Each recipient's complete encoded preview traffic must stay bounded.",
+            )
+            packets.forEach { envelope ->
+                val encoded =
+                    when (val packet = envelope.packet) {
+                        is CanvasPreviewRequest -> assertNotNull(packet.element)
+                        is CanvasPreviewResponse -> assertNotNull(packet.element)
+                        else -> error("Expected an ink preview")
+                    }
+                assertTrue(encoded.encodeToByteArray().size <= 2_048)
+                val preview = CanvasDocumentCodec.decode(encoded).elements.single()
+                assertTrue((preview.content as CanvasContent.Ink).points.size <= 16)
+            }
+        }
+    }
+
+    private suspend fun assertClearsAndNextGesture(network: BridgeNetwork) {
+        val beforeClear = network.sent.size
+        network.alice.preview(null)
+        network.host.preview(null)
+        network.deliver()
+        assertTrue(
+            network.host.state.value.previews
+                .isEmpty(),
+        )
+        assertTrue(
+            network.bob.state.value.previews
+                .isEmpty(),
+        )
+        assertEquals(
+            4,
+            network.sent.drop(beforeClear).count { envelope ->
+                when (val packet = envelope.packet) {
+                    is CanvasPreviewRequest -> packet.element == null
+                    is CanvasPreviewResponse -> packet.element == null
+                    else -> false
+                }
+            },
+            "Clears must pass immediately even inside the preview rate limit.",
+        )
+        network.alice.preview(ink("next-gesture", "forged-author"))
+        network.deliver()
+        assertEquals(
+            "next-gesture",
+            network.bob.state.value.previews
+                .single()
+                .id,
+            "Clearing must reset the next gesture's preview budget.",
+        )
+    }
+
+    private fun assertCanonicalPrecision(
+        network: BridgeNetwork,
+        fullPoints: List<CanvasPoint>,
+        fullGuestInk: CanvasElement,
+        fullHostInk: CanvasElement,
+    ) {
+        assertEquals(network.host.state.value.document, network.alice.state.value.document)
+        assertEquals(network.host.state.value.document, network.bob.state.value.document)
+        network.host.state.value.document.elements.forEach { element ->
+            assertEquals(
+                fullPoints,
+                (element.content as CanvasContent.Ink).points,
+                "Transient simplification must never alter accepted point count or floating-point precision.",
+            )
+        }
+        assertEquals(
+            "alice",
+            network.host.state.value.document.elements
+                .single { it.id == fullGuestInk.id }
+                .authorId,
+        )
+        assertEquals(
+            "host-person",
+            network.host.state.value.document.elements
+                .single { it.id == fullHostInk.id }
+                .authorId,
+        )
+    }
+
+    private suspend fun assertFileCacheBudget(
+        network: BridgeNetwork,
+        asset: CanvasAsset,
+    ) {
+        repeat(34) { index ->
+            val extra = asset.copy(id = "file-$index")
+            network.host.registerAsset(extra)
+            network.host.submit(
+                CanvasCommand.Add(
+                    CanvasElement(
+                        "card-$index",
+                        "host-person",
+                        CanvasBounds(index.toDouble(), 200.0, 100.0, 80.0),
+                        CanvasContent.FileCard(extra.id, extra.name, extra.mimeType, extra.bytes.size.toLong()),
+                    ),
+                ),
+            )
+            network.host.requestAsset(extra.id)
+        }
+        assertTrue(network.host.state.value.assets.size <= 32)
+        assertTrue(
+            network.host.state.value.assets.values
+                .sumOf { it.size.toLong() } <= 8L * 1024 * 1024,
+        )
+    }
+
     private fun ink(
         id: String,
         author: String,
@@ -756,7 +628,7 @@ class CanvasRoomBridgeTest {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private class BridgeNetwork(
+internal class BridgeNetwork(
     private val scope: TestScope,
 ) {
     val now get() = 1000L + scope.testScheduler.currentTime
@@ -800,14 +672,18 @@ private class BridgeNetwork(
             assets.getOrPut(id) {
                 CanvasAssetRepository(BridgeAssetDao(), BackgroundExecutor(StandardTestDispatcher(scope.testScheduler), reportError = {}))
             }
-        return CanvasRoomBridge(scope.backgroundScope, { to, message ->
-            val encoded = NearbyProtocol.encode(message)
-            val packet = NearbyProtocol.decode(encoded) as CanvasWireMessage
-            BridgeEnvelope(id, to, packet, encoded.size).also {
-                queue.addLast(it)
-                sent += it
-            }
-        }, repository) { now }
+        return CanvasRoomBridge(
+            scope.backgroundScope,
+            { to, message ->
+                val encoded = NearbyProtocol.encode(message)
+                val packet = NearbyProtocol.decode(encoded) as CanvasWireMessage
+                BridgeEnvelope(id, to, packet, encoded.size).also {
+                    queue.addLast(it)
+                    sent += it
+                }
+            },
+            repository,
+        ) { now }
     }
 
     suspend fun deliver() {
@@ -827,7 +703,7 @@ private class BridgeNetwork(
     }
 }
 
-private data class BridgeEnvelope(
+internal data class BridgeEnvelope(
     val from: String,
     val to: String,
     val packet: CanvasWireMessage,
@@ -838,6 +714,11 @@ private class BridgeAssetDao : CanvasAssetDao {
     private val rows = mutableMapOf<String, CanvasAssetEntity>()
 
     override suspend fun getById(id: String): CanvasAssetEntity? = rows[id]
+
+    override suspend fun availableIds(
+        ids: List<String>,
+        kind: String,
+    ): List<String> = ids.filter { rows[it]?.kind == kind }
 
     override suspend fun upsert(entity: CanvasAssetEntity) {
         rows[entity.id] = entity

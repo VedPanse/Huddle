@@ -11,6 +11,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.benasher44.uuid.uuid4
 import com.kotlinfoundation.koko.domain.canvas.CanvasHost
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasEditorController
@@ -57,13 +58,8 @@ fun HuddleNearbyDemo(
         for (effect in effects) {
             when (effect) {
                 is CanvasWorkspaceEffect.Commit -> {
-                    runCatching {
-                        authority.apply(
-                            CanvasOperation(uuid4().toString(), document.generation, effect.command),
-                            "demo-self",
-                            Clock.System.now().toEpochMilliseconds(),
-                        )
-                    }.onSuccess { document = it }
+                    applyDemoEdit(authority, document, effect.command)
+                        .onSuccess { document = it }
                         .onFailure { editor.reportError(it.message ?: "This demo edit could not be applied.") }
                 }
 
@@ -87,11 +83,28 @@ fun HuddleNearbyDemo(
             }
         }
     }
-    HuddleScreen(uiState = state.copy(workspace = workspace), onUiEvent = { event ->
-        if (event is HuddleUiEvent.Workspace) editor.onUiEvent(event.event) else state = state.withNearbyDemoEvent(event)
-    })
+    HuddleScreen(
+        uiState = state.copy(workspace = workspace),
+        onUiEvent = { event ->
+            if (event is HuddleUiEvent.Workspace) editor.onUiEvent(event.event) else state = state.withNearbyDemoEvent(event)
+        },
+    )
 }
+
+private fun applyDemoEdit(
+    authority: CanvasHost,
+    document: CanvasDocument,
+    command: CanvasCommand,
+): Result<CanvasDocument> =
+    runCatching {
+        authority.apply(
+            CanvasOperation(uuid4().toString(), document.generation, command),
+            "demo-self",
+            Clock.System.now().toEpochMilliseconds(),
+        )
+    }
 
 @Preview(device = "spec:width=1200dp,height=840dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun HuddleNearbyInteractivePreview() = HuddleNearbyDemo()

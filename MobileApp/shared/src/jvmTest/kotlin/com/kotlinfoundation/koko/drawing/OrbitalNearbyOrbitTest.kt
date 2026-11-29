@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -48,12 +49,7 @@ class OrbitalNearbyOrbitTest {
         runComposeUiTest {
             mainClock.autoAdvance = false
             var latest: HuddleUiState? = null
-            setContent {
-                AppTheme {
-                    com.kotlinfoundation.koko.presentation.components.huddle
-                        .HuddleNearbyDemo(onState = { latest = it })
-                }
-            }
+            showDemo { latest = it }
             onNodeWithText("Your people, right here.").assertIsDisplayed()
             onNodeWithTag("nearby-create-huddle").assertDoesNotExist()
             onNodeWithContentDescription("Huddle with Alex").performClick()
@@ -64,11 +60,10 @@ class OrbitalNearbyOrbitTest {
             runOnIdle {
                 val state = assertNotNull(latest)
                 assertEquals(HuddleStage.CANVAS, state.stage)
+                val participants = state.room.participants.map { it.id }
                 assertEquals(
                     listOf("demo-self"),
-                    state.room.participants.map {
-                        it.id
-                    },
+                    participants,
                     "Pending demo invitations never imply another person's real consent.",
                 )
             }
@@ -86,12 +81,7 @@ class OrbitalNearbyOrbitTest {
                 assertEquals("demo-self", element.authorId)
                 assertTrue((element.content as com.kotlinfoundation.koko.domain.model.canvas.CanvasContent.Ink).points.size >= 2)
             }
-            onNodeWithTag("canvas-tool-draw").performClick()
-            mainClock.advanceTimeBy(100)
-            onNode(hasContentDescription("Color #93acff") and hasAnyAncestor(hasTestTag("canvas-panel"))).performClick()
-            onNodeWithContentDescription("Width").performSemanticsAction(SemanticsActions.SetProgress) { it(8f) }
-            onNodeWithContentDescription("Close").performClick()
-            mainClock.advanceTimeBy(100)
+            configureDemoBrush()
             onNodeWithTag("huddle_canvas").performTouchInput {
                 down(Offset(width * .25f, height * .60f))
                 moveTo(Offset(width * .70f, height * .65f))
@@ -114,36 +104,58 @@ class OrbitalNearbyOrbitTest {
                         .workspace.document.elements.size,
                 )
             }
-            onNodeWithTag("canvas-board-menu").performClick()
-            mainClock.advanceTimeBy(100)
-            onNodeWithText("Clear canvas").performClick()
-            mainClock.advanceTimeBy(100)
-            onNodeWithText("Clear the shared canvas?").assertIsDisplayed()
-            runOnIdle {
-                assertEquals(
-                    1,
-                    assertNotNull(latest)
-                        .workspace.document.elements.size,
-                )
-            }
-            onNodeWithTag("canvas-confirm-clear").performClick()
-            mainClock.advanceTimeBy(400)
-            runOnIdle {
-                assertTrue(
-                    assertNotNull(latest)
-                        .workspace.document.elements
-                        .isEmpty(),
-                )
-                assertEquals(1L, assertNotNull(latest).workspace.document.generation)
-            }
-            onNodeWithTag("canvas-board-menu").performClick()
-            mainClock.advanceTimeBy(100)
-            onNodeWithText("Leave huddle").performClick()
-            mainClock.advanceTimeBy(200)
-            onNodeWithTag("nearby-center-orb").assertIsDisplayed()
-            onNodeWithTag("huddle_canvas").assertDoesNotExist()
-            runOnIdle { assertFalse(assertNotNull(latest).hasRoom) }
+            clearAndLeaveDemo { latest }
         }
+
+    private fun ComposeUiTest.showDemo(onState: (HuddleUiState) -> Unit) {
+        setContent {
+            AppTheme {
+                com.kotlinfoundation.koko.presentation.components.huddle
+                    .HuddleNearbyDemo(onState = onState)
+            }
+        }
+    }
+
+    private fun ComposeUiTest.configureDemoBrush() {
+        onNodeWithTag("canvas-tool-draw").performClick()
+        mainClock.advanceTimeBy(100)
+        onNode(hasContentDescription("Color #93acff") and hasAnyAncestor(hasTestTag("canvas-panel"))).performClick()
+        onNodeWithContentDescription("Width").performSemanticsAction(SemanticsActions.SetProgress) { it(8f) }
+        onNodeWithContentDescription("Close").performClick()
+        mainClock.advanceTimeBy(100)
+    }
+
+    private fun ComposeUiTest.clearAndLeaveDemo(latest: () -> HuddleUiState?) {
+        onNodeWithTag("canvas-board-menu").performClick()
+        mainClock.advanceTimeBy(100)
+        onNodeWithText("Clear canvas").performClick()
+        mainClock.advanceTimeBy(100)
+        onNodeWithText("Clear the shared canvas?").assertIsDisplayed()
+        runOnIdle {
+            assertEquals(
+                1,
+                assertNotNull(latest())
+                    .workspace.document.elements.size,
+            )
+        }
+        onNodeWithTag("canvas-confirm-clear").performClick()
+        mainClock.advanceTimeBy(400)
+        runOnIdle {
+            assertTrue(
+                assertNotNull(latest())
+                    .workspace.document.elements
+                    .isEmpty(),
+            )
+            assertEquals(1L, assertNotNull(latest()).workspace.document.generation)
+        }
+        onNodeWithTag("canvas-board-menu").performClick()
+        mainClock.advanceTimeBy(100)
+        onNodeWithText("Leave huddle").performClick()
+        mainClock.advanceTimeBy(200)
+        onNodeWithTag("nearby-center-orb").assertIsDisplayed()
+        onNodeWithTag("huddle_canvas").assertDoesNotExist()
+        runOnIdle { assertFalse(assertNotNull(latest()).hasRoom) }
+    }
 
     @Test
     fun `five nearby people stay in the rail and selecting two adds satellites around the central orb`() =

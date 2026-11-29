@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-28",
+  "tool": "image_gen.imagegen (built-in)",
+  "selectedConcept": "Shared doodle refined to cursive lowercase h, explicitly approved by user",
+  "source": "huddle-orbital-source.png",
+  "sourceSha256": "d02701cdbc5d3c02cc02d6200c27e45d600481ec6d4552bc57958ba445627cc5",
+  "creativeProcess": "Original text-generated concept followed by an edit using only that concept. Two transparent extraction attempts contained visible artifacts and were discarded. The approved opaque image was retained exactly; prepare_huddle_icon.swift mechanically separates its connected bright stroke from the presentation tile. Platform files are mechanical exports.",
+  "generations": [
+    {
+      "id": "shared-doodle",
+      "prompt": "Use case: logo-brand. Generate ONE original app icon concept for Huddle, an offline nearby collaborative creative canvas. Concept: Shared doodle. A single thick expressive ivory hand-drawn looping line, with one coral stroke and one mint stroke joining the continuous loose knot. Playful, artistic, very simple and bold, near-black square tile. Like friends drawing one shared mark. No pencil or brush depiction. Composition: one large centered rounded-square app tile, front view, occupying 82 percent of a square neutral light gray presentation canvas. Balanced generous internal padding, carefully drawn professional brand design, legible at small home-screen sizes. No text, no labels, no letters except the explicitly requested H/h monogram, no watermark, no device mockup. This is concept exploration, not imitation of an existing brand.",
+      "referencedImages": [],
+      "generatedFile": "exec-d5681159-7426-4e7e-884a-a72528f873b5.png",
+      "retainedAs": "concepts/huddle-shared-doodle.png"
+    },
+    {
+      "id": "approved-cursive-h",
+      "prompt": "Edit this Huddle app icon. Change ONLY the central warm white/cream doodle to clearly read as an elegant cursive lowercase h. Draw one continuous thick smooth cream stroke: a tall looped ascender on the left descending to a baseline, rising into a rounded shoulder on the right and descending into a graceful rightward exit stroke. It must unmistakably read as handwritten lowercase h, with one tall upper loop and an OPEN lower shoulder/counter, never a closed lower loop or figure eight. Preserve the friendly bold flowing stroke weight and slight rightward slant. Preserve the coral incoming stroke on the left and mint outgoing stroke on the right, smoothly joined to the h entry and exit. Preserve the same near-black rounded-square tile, neutral gray outer backdrop, colors, scale, subtle texture and polished minimal graphic style. No other text, no new objects.",
+      "referencedImages": [
+        "shared-doodle"
+      ],
+      "generatedFile": "exec-d7663885-c18c-47ce-bcd3-dee53e86c1a1.png",
+      "retainedAs": "concepts/huddle-cursive-approved.png"
+    }
+  ],
+  "preparationScript": "../../scripts/prepare_huddle_icon.swift",
+  "exportScript": "../../scripts/generate_huddle_icons.sh",
+  "previousProvenance": "concepts/gathering-generation.json"
+}

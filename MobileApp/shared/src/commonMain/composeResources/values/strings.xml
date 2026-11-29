@@ -1,20 +1,11 @@
 <resources>
-
-
-
-
-
-
+    <string name="huddle_brand_name">Huddle</string>
 
 
     <!-- Home Screen Strings -->
 
 
     <!--    Gallery Screen strings-->
-
-
-
-
 
 
     <!-- Paywall: period units. Bare form (no count) is used as a noun suffix
@@ -113,7 +104,7 @@
     <string name="nearby_connect_person">Huddle with %1$s</string>
     <string name="nearby_invited">Invitation sent</string>
     <string name="nearby_invitation_title">%1$s wants to huddle.</string>
-    <string name="nearby_invitation_caption">Start a shared canvas together?</string>
+    <string name="nearby_invitation_caption">Join their studio and make something together?</string>
     <string name="nearby_join_activity">Start together</string>
     <string name="nearby_not_now">Not now</string>
     <string name="nearby_permission">Allow nearby devices to find your people.</string>
@@ -256,8 +247,8 @@
     <string name="canvas_edit_copy">Edit a copy</string>
     <string name="canvas_start_private">Start a private canvas</string>
     <string name="canvas_new_draft">New private canvas</string>
-    <string name="canvas_saved_draft">Private draft · %1$d objects</string>
-    <string name="canvas_saved_huddle">Saved huddle · %1$d objects</string>
+    <string name="canvas_saved_draft">Private draft</string>
+    <string name="canvas_saved_huddle">Saved huddle</string>
     <string name="canvas_saved_open">Open %1$s</string>
     <string name="canvas_saved_more">Show more saved canvases</string>
     <string name="canvas_templates">Start with a space</string>
@@ -281,8 +272,34 @@
     <string name="canvas_file_action_cancelling">Cancelling this action…</string>
     <string name="canvas_file_action_cancelled">Action cancelled.</string>
     <string name="canvas_file_action_added">Added to the canvas.</string>
-    <string name="canvas_file_action_download_ready">Download requested.</string>
+    <string name="canvas_file_action_download_ready">File saved.</string>
     <string name="canvas_file_action_export_ready">Export ready.</string>
     <string name="canvas_file_action_failed">This file action could not finish.</string>
     <string name="canvas_file_action_retry">Try again</string>
+    <string name="group_heading">Huddles together</string>
+    <string name="group_caption">Start fresh or pick up where you left off.</string>
+    <string name="group_new">New huddle</string>
+    <string name="group_history">Past huddles with this group</string>
+    <string name="group_restart">Restart huddle</string>
+    <string name="group_restart_named">Restart %1$s</string>
+    <string name="group_restart_caption">Boards from this group or larger groups. Saved originals stay unchanged.</string>
+    <string name="group_empty">No huddles together yet.</string>
+    <string name="group_loading">Finding your past huddles…</string>
+    <string name="group_more">Show more</string>
+    <string name="group_back">Change people</string>
+    <string name="group_retry">Try again</string>
+    <string name="group_starting">Opening your huddle…</string>
+    <string name="group_unavailable">Invite people before opening a huddle.</string>
+    <string name="studio_waiting_caption">Waiting for %1$s to choose a huddle.</string>
+    <string name="studio_waiting_generic">Waiting for the host to choose a huddle.</string>
+    <string name="nearby_cancel_huddle">Cancel huddle</string>
+    <string name="nearby_sending">Inviting…</string>
+    <string name="nearby_joined">Joined</string>
+    <string name="nearby_declined">Declined</string>
+    <string name="nearby_invitation_expired">Invitation expired</string>
+    <string name="nearby_invitation_failed">Invitation failed</string>
+    <string name="nearby_left_studio">Left</string>
+    <string name="nearby_unavailable_person">Unavailable</string>
+    <string name="nearby_retry_invitation">Invite again</string>
+    <string name="nearby_remove_person">Remove %1$s</string>
 </resources>

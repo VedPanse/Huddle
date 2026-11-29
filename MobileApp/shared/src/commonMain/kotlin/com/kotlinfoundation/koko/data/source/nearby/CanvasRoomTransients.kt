@@ -37,17 +37,17 @@ internal class CanvasRoomTransients(
     }
 
     fun expire(now: Long) {
-        previewTimes.filterValues { now - it > 2_000 }.keys.toList().forEach {
+        previewTimes.filterValues { now - it > PREVIEW_HISTORY_MILLIS }.keys.toList().forEach {
             previewTimes.remove(it)
             previewElements.remove(it)
         }
-        gamePreviewTimes.filterValues { now - it > 2_000 }.keys.toList().forEach { (game, actor) ->
+        gamePreviewTimes.filterValues { now - it > PREVIEW_HISTORY_MILLIS }.keys.toList().forEach { (game, actor) ->
             gamePreviewTimes.remove(game to actor)
             gamePreviewElements[game]?.remove(actor)
         }
         state.value =
             state.value.copy(
-                presence = state.value.presence.filter { now - it.seenAtMillis < 15_000 },
+                presence = state.value.presence.filter { now - it.seenAtMillis < PRESENCE_EXPIRY_MILLIS },
                 previews = previewElements.values.toList(),
                 gamePreviews = gamePreviewElements.mapValues { it.value.values.toList() },
             )
@@ -61,7 +61,13 @@ internal class CanvasRoomTransients(
 
     fun canSendPresence(packet: CanvasPresenceRequest): Boolean {
         val elapsed = lastPresence?.let { nowMillis() - it }
-        if (elapsed != null && (elapsed < PRESENCE_INTERVAL_MILLIS || (packet == lastSentPresence && elapsed < 5_000))) return false
+        if (elapsed != null) {
+            if (elapsed < PRESENCE_INTERVAL_MILLIS ||
+                (packet == lastSentPresence && elapsed < UNCHANGED_PRESENCE_INTERVAL_MILLIS)
+            ) {
+                return false
+            }
+        }
         lastPresence = nowMillis()
         lastSentPresence = packet
         return true
@@ -114,6 +120,7 @@ internal class CanvasRoomTransients(
         }
     }
 
+    /** Normalizes legacy ink before retention; metadata beyond the preview budget clears stale ink. */
     fun acceptPreview(
         actor: String,
         encoded: String?,
@@ -125,12 +132,18 @@ internal class CanvasRoomTransients(
             elements.remove(actor)
             if (gameId == null) previewTimes.remove(actor) else gamePreviewTimes.remove(gameId to actor)
         } else {
-            require(encoded.encodeToByteArray().size <= 128 * 1024) { "The ink preview is too large." }
+            require(encoded.encodeToByteArray().size <= MAX_PREVIEW_DOCUMENT_BYTES) { "The ink preview is too large." }
             val document = CanvasDocumentCodec.decode(encoded)
             require(document.id == (gameId ?: context().activityId)) { "The preview belongs to another canvas." }
             val element = document.elements.single()
             require(element.content is CanvasContent.Ink) { "Only ink has a transient drawing preview." }
-            elements[actor] = element.copy(authorId = actor)
+            val bounded = CanvasInkPreviewCodec.encode(element.copy(authorId = actor), document.id)
+            if (bounded == null) {
+                // Preserve the consumed cadence slot; the existing receiver relays an explicit clear.
+                elements.remove(actor)
+            } else {
+                elements[actor] = CanvasDocumentCodec.decode(bounded).elements.single()
+            }
             if (gameId == null) previewTimes[actor] = nowMillis() else gamePreviewTimes[gameId to actor] = nowMillis()
         }
         state.value =
@@ -163,3 +176,8 @@ internal class CanvasRoomTransients(
         const val PRESENCE_INTERVAL_MILLIS = 500L
     }
 }
+
+private const val PREVIEW_HISTORY_MILLIS = 2_000
+private const val PRESENCE_EXPIRY_MILLIS = 15_000
+private const val UNCHANGED_PRESENCE_INTERVAL_MILLIS = 5_000
+private const val MAX_PREVIEW_DOCUMENT_BYTES = 128 * 1024

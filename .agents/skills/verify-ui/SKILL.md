@@ -18,9 +18,7 @@ enough when you only changed **behaviour**.
 | Does it *behave*? (state renders, clicks emit events) | `runComposeUiTest` | **~2s warm** |
 | Does it *look* right? (layout, spacing, theme) | Roborazzi → PNG you **read** | ~25s |
 
-Do **not** try to verify through the Web/wasm build. Compose renders to a `<canvas>`, so browser
-automation sees no DOM text and the app takes ~25s to paint before anything is queryable. It is
-strictly slower and less accurate than both tools above. All commands run from `MobileApp/`.
+All commands run from `MobileApp/`. Huddle retains Android, iOS and JVM desktop targets.
 
 ## 1. Behaviour — `runComposeUiTest`
 

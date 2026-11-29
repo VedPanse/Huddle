@@ -3,17 +3,22 @@ package com.kotlinfoundation.koko.nearby
 import androidx.lifecycle.ViewModelStore
 import com.kotlinfoundation.koko.data.BackgroundExecutor
 import com.kotlinfoundation.koko.data.repository.HuddleHistoryRepository
+import com.kotlinfoundation.koko.data.repository.NearbyRoomRepository
 import com.kotlinfoundation.koko.data.repository.ProfilePhotoLoader
 import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingBoard
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingPoint
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyInvitation
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleStage
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiEvent
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleViewModel
+import com.kotlinfoundation.koko.presentation.screens.huddlegroup.HuddleGroupUiEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -28,7 +33,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class HuddleNearbyViewModelTest {
     @Test
-    fun `create needs a selection then opens a functional canvas without waiting for acceptance`() =
+    fun `group selection invites immediately and board choice opens a canvas before acceptance`() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             Dispatchers.setMain(dispatcher)
@@ -49,15 +54,8 @@ class HuddleNearbyViewModelTest {
                 assertEquals(HuddleStage.NEARBY, viewModel.uiState.value.stage)
                 assertFalse(viewModel.uiState.value.hasRoom)
 
-                viewModel.onUiEvent(HuddleUiEvent.StartDiscovery)
-                guest.startDiscovery().getOrThrow()
-                runCurrent()
-                viewModel.onUiEvent(HuddleUiEvent.PeerSelected("b"))
-                runCurrent()
-                val invitation = assertNotNull(guest.peopleState.value.invitation)
-                assertTrue(viewModel.uiState.value.canCreateHuddle)
-                viewModel.onUiEvent(HuddleUiEvent.CreateHuddle)
-                runCurrent()
+                discoverWithGuestRepository(viewModel, guest)
+                val invitation = startSelectedGroup(viewModel, host, guest)
                 assertEquals(HuddleStage.CANVAS, viewModel.uiState.value.stage)
                 assertTrue(viewModel.uiState.value.canDraw)
                 assertEquals(
@@ -66,20 +64,7 @@ class HuddleNearbyViewModelTest {
                         ?.outgoingInvitations,
                 )
                 assertEquals(invitation, guest.peopleState.value.invitation)
-                viewModel.onUiEvent(HuddleUiEvent.StrokeStarted(DrawingPoint(0.2f, 0.3f)))
-                viewModel.onUiEvent(HuddleUiEvent.StrokeMoved(DrawingPoint(0.7f, 0.8f)))
-                viewModel.onUiEvent(HuddleUiEvent.StrokeEnded)
-                runCurrent()
-                assertEquals(
-                    2,
-                    viewModel.uiState.value.room.board.strokes
-                        .single()
-                        .points.size,
-                )
-                assertTrue(
-                    guest.state.value.board.strokes
-                        .isEmpty(),
-                )
+                assertPrivatePendingStroke(viewModel, guest)
 
                 guest.acceptInvitation(invitation.id).getOrThrow()
                 runCurrent()
@@ -209,7 +194,7 @@ class HuddleNearbyViewModelTest {
         }
 
     @Test
-    fun `acceptance opens the room and nearby navigation preserves the session until explicit leave`() =
+    fun `group admission and nearby navigation preserve the session until explicit leave`() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             Dispatchers.setMain(dispatcher)
@@ -218,50 +203,45 @@ class HuddleNearbyViewModelTest {
             val guest = network.repository("b", dispatcher)
             val store = ViewModelStore()
             try {
-                owner.saveProfile("Alex", emptyList()).getOrThrow()
-                guest.saveProfile("Sam", emptyList()).getOrThrow()
+                savePairProfiles(owner, guest)
                 val photoLoader = ProfilePhotoLoader(BackgroundExecutor(dispatcher, reportError = {}))
                 val hostViewModel = HuddleViewModel(owner, photoLoader)
                 val guestViewModel = HuddleViewModel(guest, photoLoader)
                 store.put("owner", hostViewModel)
                 store.put("guest", guestViewModel)
                 runCurrent()
-                hostViewModel.onUiEvent(HuddleUiEvent.StartDiscovery)
-                guestViewModel.onUiEvent(HuddleUiEvent.StartDiscovery)
-                runCurrent()
+                discoverWithGuestViewModel(hostViewModel, guestViewModel)
                 hostViewModel.onUiEvent(HuddleUiEvent.PeerSelected("b"))
                 runCurrent()
-                val invitation =
-                    assertNotNull(
-                        guestViewModel.uiState.value.nearby
-                            ?.invitation,
-                    )
-                guestViewModel.onUiEvent(HuddleUiEvent.PeerInvitationAccepted(invitation.id))
-                runCurrent()
-                assertEquals(HuddleStage.ROOM, hostViewModel.uiState.value.stage)
-                assertEquals(HuddleStage.ROOM, guestViewModel.uiState.value.stage)
-                val identity = hostViewModel.uiState.value.room.participantId
-                hostViewModel.onUiEvent(HuddleUiEvent.OpenCanvas)
-                runCurrent()
-                assertTrue(hostViewModel.uiState.value.canDraw)
-                hostViewModel.onUiEvent(HuddleUiEvent.OpenNearby)
-                runCurrent()
+                val invitation = assertNotNull(guest.peopleState.value.invitation)
                 assertEquals(HuddleStage.NEARBY, hostViewModel.uiState.value.stage)
-                assertTrue(hostViewModel.uiState.value.isConnected)
-                assertFalse(hostViewModel.uiState.value.canDraw)
-                hostViewModel.onUiEvent(HuddleUiEvent.Back)
+                assertFalse(hostViewModel.uiState.value.canOpenCanvas)
+                assertEquals(
+                    NearbyActivityPhase.WAITING,
+                    owner.peopleState.value.activity
+                        ?.phase,
+                )
+                assertTrue(
+                    owner.canvasState.value.document.elements
+                        .isEmpty(),
+                )
+                openSelectedGroup(hostViewModel)
+                assertEquals(invitation, guest.peopleState.value.invitation)
+                assertFalse(hostViewModel.uiState.value.canOpenCanvas)
+                hostViewModel.onUiEvent(HuddleUiEvent.Group(HuddleGroupUiEvent.StartNew))
                 runCurrent()
                 assertEquals(HuddleStage.CANVAS, hostViewModel.uiState.value.stage)
-                assertEquals(identity, hostViewModel.uiState.value.room.participantId)
-
-                guestViewModel.onUiEvent(HuddleUiEvent.Leave)
-                runCurrent()
-                assertEquals(HuddleStage.NEARBY, guestViewModel.uiState.value.stage)
                 assertFalse(guestViewModel.uiState.value.hasRoom)
-                hostViewModel.onUiEvent(HuddleUiEvent.Leave)
+                assertEquals(
+                    invitation,
+                    guestViewModel.uiState.value.nearby
+                        ?.invitation,
+                )
+                guestViewModel.onUiEvent(HuddleUiEvent.PeerInvitationAccepted(invitation.id))
                 runCurrent()
-                assertEquals(HuddleStage.NEARBY, hostViewModel.uiState.value.stage)
-                assertFalse(hostViewModel.uiState.value.hasRoom)
+                assertEquals(HuddleStage.CANVAS, hostViewModel.uiState.value.stage)
+                assertEquals(HuddleStage.CANVAS, guestViewModel.uiState.value.stage)
+                assertSessionNavigationAndLeave(hostViewModel, guestViewModel)
             } finally {
                 store.clear()
                 owner.close()
@@ -269,4 +249,121 @@ class HuddleNearbyViewModelTest {
                 Dispatchers.resetMain()
             }
         }
+
+    private fun TestScope.assertPrivatePendingStroke(
+        viewModel: HuddleViewModel,
+        guest: NearbyRoomRepository,
+    ) {
+        viewModel.onUiEvent(HuddleUiEvent.StrokeStarted(DrawingPoint(0.2f, 0.3f)))
+        viewModel.onUiEvent(HuddleUiEvent.StrokeMoved(DrawingPoint(0.7f, 0.8f)))
+        viewModel.onUiEvent(HuddleUiEvent.StrokeEnded)
+        runCurrent()
+        assertEquals(
+            2,
+            viewModel.uiState.value.room.board.strokes
+                .single()
+                .points.size,
+        )
+        assertTrue(
+            guest.state.value.board.strokes
+                .isEmpty(),
+        )
+    }
+
+    private fun TestScope.startSelectedGroup(
+        viewModel: HuddleViewModel,
+        host: NearbyRoomRepository,
+        guest: NearbyRoomRepository,
+    ): NearbyInvitation {
+        viewModel.onUiEvent(HuddleUiEvent.PeerSelected("b"))
+        runCurrent()
+        val invitation = assertNotNull(guest.peopleState.value.invitation)
+        assertEquals(setOf("b"), host.peopleState.value.outgoingInvitations)
+        assertEquals(HuddleStage.NEARBY, viewModel.uiState.value.stage)
+        assertEquals(
+            NearbyActivityPhase.WAITING,
+            host.peopleState.value.activity
+                ?.phase,
+        )
+        assertTrue(
+            host.canvasState.value.document.elements
+                .isEmpty(),
+        )
+        assertFalse(viewModel.uiState.value.canOpenCanvas)
+        assertFalse(viewModel.uiState.value.canDraw)
+        assertTrue(viewModel.uiState.value.canCreateHuddle)
+        openSelectedGroup(viewModel)
+        assertTrue(viewModel.uiState.value.group.canStart)
+        assertEquals(invitation, guest.peopleState.value.invitation)
+        assertFalse(viewModel.uiState.value.canOpenCanvas)
+        viewModel.onUiEvent(HuddleUiEvent.Group(HuddleGroupUiEvent.StartNew))
+        runCurrent()
+        assertEquals(invitation, guest.peopleState.value.invitation)
+        assertEquals(
+            NearbyActivityPhase.CANVAS,
+            host.peopleState.value.activity
+                ?.phase,
+        )
+        return invitation
+    }
+
+    private fun TestScope.assertSessionNavigationAndLeave(
+        hostViewModel: HuddleViewModel,
+        guestViewModel: HuddleViewModel,
+    ) {
+        val identity = hostViewModel.uiState.value.room.participantId
+        hostViewModel.onUiEvent(HuddleUiEvent.OpenCanvas)
+        runCurrent()
+        assertTrue(hostViewModel.uiState.value.canDraw)
+        hostViewModel.onUiEvent(HuddleUiEvent.OpenNearby)
+        runCurrent()
+        assertEquals(HuddleStage.NEARBY, hostViewModel.uiState.value.stage)
+        assertTrue(hostViewModel.uiState.value.isConnected)
+        assertFalse(hostViewModel.uiState.value.canDraw)
+        hostViewModel.onUiEvent(HuddleUiEvent.Back)
+        runCurrent()
+        assertEquals(HuddleStage.CANVAS, hostViewModel.uiState.value.stage)
+        assertEquals(identity, hostViewModel.uiState.value.room.participantId)
+
+        guestViewModel.onUiEvent(HuddleUiEvent.Leave)
+        runCurrent()
+        assertEquals(HuddleStage.NEARBY, guestViewModel.uiState.value.stage)
+        assertFalse(guestViewModel.uiState.value.hasRoom)
+        hostViewModel.onUiEvent(HuddleUiEvent.Leave)
+        runCurrent()
+        assertEquals(HuddleStage.NEARBY, hostViewModel.uiState.value.stage)
+        assertFalse(hostViewModel.uiState.value.hasRoom)
+    }
+
+    private suspend fun savePairProfiles(
+        owner: NearbyRoomRepository,
+        guest: NearbyRoomRepository,
+    ) {
+        owner.saveProfile("Alex", emptyList()).getOrThrow()
+        guest.saveProfile("Sam", emptyList()).getOrThrow()
+    }
+
+    private suspend fun TestScope.discoverWithGuestRepository(
+        owner: HuddleViewModel,
+        guest: NearbyRoomRepository,
+    ) {
+        owner.onUiEvent(HuddleUiEvent.StartDiscovery)
+        guest.startDiscovery().getOrThrow()
+        runCurrent()
+    }
+
+    private fun TestScope.discoverWithGuestViewModel(
+        owner: HuddleViewModel,
+        guest: HuddleViewModel,
+    ) {
+        owner.onUiEvent(HuddleUiEvent.StartDiscovery)
+        guest.onUiEvent(HuddleUiEvent.StartDiscovery)
+        runCurrent()
+    }
+
+    private fun TestScope.openSelectedGroup(viewModel: HuddleViewModel) {
+        viewModel.onUiEvent(HuddleUiEvent.CreateHuddle)
+        runCurrent()
+        assertEquals(HuddleStage.GROUP, viewModel.uiState.value.stage)
+    }
 }

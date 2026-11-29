@@ -1,88 +1,24 @@
-# API Services Guidelines
+# Transport and wire boundaries
 
-Purpose: Keep remote APIs well-structured, testable, and decoupled from domain models.
+Huddle has no HTTP product backend. The native Nearby protocol is not an HTTP request/response service and must not acquire cloud setup, API keys or an internet dependency.
 
-- Transport: Ktor
-  - Use Ktor Client for HTTP transport across platforms.
-  - Centralize Ktor client creation (engine, JSON, logging, timeouts, retries) in a single provider/factory.
-  - Configure content negotiation with Kotlinx Serialization; do not leak serialization annotations into domain models.
+## Current locations
 
-- Location
-  - **REQUIRED**: Place ALL API service classes under composeApp/src/commonMain/kotlin/com/<org>/<app>/data/source/remote/apiservices.
-  - Keep request/response DTOs under data/source/remote/request and data/source/remote/response respectively.
-  - Request and Response classes **MUST** have Request and Response suffix in their class names
-  - All request and response classes **MUST** use @Serializable and @SerialName annotations for JSON serialization
-  - For platform-specific transport code, use expect/actual or platform source sets (androidMain, iosMain), keeping the interface common.
+The common package root is `MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/`.
 
-- Interfaces & Calls
-  - Prefer small, cohesive interfaces grouped by bounded contexts (e.g., AuthService, MediaService).
-  - Use suspending functions for network calls. Avoid callbacks.
-  - Represent responses with DTOs tailored to transport, not domain.
-  - **Return raw data types, not Result wrappers**. Let repositories handle Result wrapping and error coordination.
+- `data/source/nearby`: native transport contracts, versioned protocol DTOs, bounded framing and admitted canvas relay.
+- `data/source/remote/drawing`: retained drawing protocol/DTOs used by the native path and internal legacy transport. The directory name does not imply a cloud service.
+- Platform source sets implement native IO. macOS delegates BLE to `MobileApp/nearby-macos`; physical iPhone uses `iosApp/iosApp/IosNearbyDriver.swift`.
 
-- Error Handling
-  - Normalize low-level errors (timeouts, IO, HTTP status) into a consistent error model at the data boundary.
-  - **Let exceptions propagate to repository layer**. Don't wrap in Result at API service level.
+Use `@Serializable` and explicit `@SerialName` on wire fields. Map DTOs to pure domain models at data boundaries. Keep stable protocol names and versions; naming cleanup must not change serialized payloads. Native messages may be grouped by protocol responsibility rather than artificially split into HTTP request/response folders.
 
-## Implementation Patterns
+## Safety and lifecycle
 
-### API Service Interface
-```kotlin
-interface JobApiService {
-    suspend fun getJobs(request: GetJobsRequest): GetJobsResponse
-    suspend fun saveJob(request: SaveJobRequest): SaveJobResponse
-}
-```
+- Public profile exchange never implies activity admission. Derive actors from admitted endpoints, not claimed payload identities.
+- Bound payloads, transfer counts, queued bytes and idle buffers. Yield bulk pages so control and ink can proceed.
+- Preserve recipient-specific game projections and exclude private clues from saved replay.
+- Preserve coroutine cancellation and native send semantics. iPhone send completion waits for delivery, not SDK enqueue.
+- Reject malformed input with useful errors without logging raw profiles, credentials, file bytes or frame excerpts.
+- Unsupported platforms report unsupported; no LAN fallback is authorized.
 
-### Response Classes with Domain Mapping
-Response classes should include asDomain() methods for converting DTOs to domain models:
-
-```kotlin
-@Serializable
-data class JobResponse(
-    @SerialName("id") val id: String,
-    @SerialName("title") val title: String,
-    // ... other fields
-) {
-    fun asDomain(): Job {
-        return Job(
-            id = id,
-            title = title,
-            // ... map all fields
-        )
-    }
-}
-```
-
-### Repository Integration
-```kotlin
-class JobRepository(
-    private val jobApiService: JobApiService,
-    private val backgroundExecutor: BackgroundExecutor = BackgroundExecutor.IO
-) {
-    suspend fun getJobs(page: Int, limit: Int): Result<List<Job>> =
-        backgroundExecutor.execute {
-            val request = GetJobsRequest(page = page, limit = limit)
-            val response = jobApiService.getJobs(request)
-            val jobs = response.jobs.map { it.asDomain() }
-            Result.success(jobs)
-        }
-}
-```
-
-
-- Coroutines & Threading
-  - Execute network IO on appropriate dispatchers. Keep API functions themselves suspend; delegate dispatcher control to the caller if needed.
-  - Propagate coroutineContext to Ktor calls for cancellation support.
-
-- Configuration
-  - Centralize base URL(s), API keys, timeouts, and retry policy in a single configuration point.
-  - Keep secrets out of source control; read from environment, local.properties, or secure keystores.
-
-- Testing
-  - Provide fakes or stubbed implementations for tests. Avoid hitting real network in unit tests.
-  - Use contract tests for serialization/mapping where practical.
-  - For Ktor, prefer MockEngine to simulate responses and errors.
-
-- Alignment with Product Docs
-  - Ensure endpoints, payloads, and status handling align with `AiGuidelines/project/prd.md`. When UX requires specific error messages or states, follow `AiGuidelines/project/user_flow.md`. Surface discrepancies explicitly.
+Use protocol doubles for boundary tests and real hardware for Bluetooth consent, interoperability, range and recovery. Test serialization compatibility when changing DTOs. Adding a new remote service is a separate product decision, not routine scaffolding.

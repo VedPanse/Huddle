@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -74,7 +74,7 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
 
             override fun openSettings() {
                 context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             }
@@ -84,18 +84,22 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
 
 private fun nearbyRuntimePermissions(targetSdk: Int): List<String> =
     buildList {
-        if (Build.VERSION.SDK_INT >= 31) {
+        if (Build.VERSION.SDK_INT >= BLUETOOTH_PERMISSION_API) {
             add(Manifest.permission.BLUETOOTH_ADVERTISE)
             add(Manifest.permission.BLUETOOTH_CONNECT)
             add(Manifest.permission.BLUETOOTH_SCAN)
         }
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= NEARBY_WIFI_PERMISSION_API) {
             add(NEARBY_WIFI_PERMISSION)
         } else {
             add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            if (Build.VERSION.SDK_INT >= 29) add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (Build.VERSION.SDK_INT >= PRECISE_LOCATION_PERMISSION_API) add(Manifest.permission.ACCESS_FINE_LOCATION)
         }
-        if (Build.VERSION.SDK_INT >= 37 && targetSdk >= 37) add(NEARBY_LOCAL_NETWORK_PERMISSION)
+        if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_PERMISSION_API &&
+            targetSdk >= LOCAL_NETWORK_PERMISSION_API
+        ) {
+            add(NEARBY_LOCAL_NETWORK_PERMISSION)
+        }
     }
 
 private fun Context.nearbyActivity(): Activity? {
@@ -106,3 +110,8 @@ private fun Context.nearbyActivity(): Activity? {
     }
     return null
 }
+
+private const val BLUETOOTH_PERMISSION_API = 31
+private const val NEARBY_WIFI_PERMISSION_API = 33
+private const val PRECISE_LOCATION_PERMISSION_API = 29
+private const val LOCAL_NETWORK_PERMISSION_API = 37

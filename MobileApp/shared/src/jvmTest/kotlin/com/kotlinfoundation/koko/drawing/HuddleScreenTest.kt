@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -321,8 +322,7 @@ class HuddleScreenTest {
                 }
             }
 
-            onNodeWithContentDescription("Huddle with Alex").assertIsNotEnabled()
-            onNodeWithText("Invitation sent").assertExists()
+            onNodeWithContentDescription("Huddle with Alex").assertIsNotEnabled().assertTextContains("Invitation sent")
         }
 
     @Test

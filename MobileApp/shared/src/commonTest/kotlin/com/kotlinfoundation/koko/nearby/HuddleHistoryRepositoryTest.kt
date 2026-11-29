@@ -32,25 +32,7 @@ class HuddleHistoryRepositoryTest {
             val repository =
                 HuddleHistoryRepository(dao, BackgroundExecutor(StandardTestDispatcher(testScheduler), reportError = {})) { now }
             val people = listOf(Participant("alex", "Alex"), Participant("sam", "Sam"))
-            val original =
-                DrawingBoard(
-                    revision = 30,
-                    strokes =
-                        List(30) { strokeIndex ->
-                            DrawingStroke(
-                                "stroke-$strokeIndex",
-                                "alex",
-                                0xffa9f4c5,
-                                0.006f,
-                                List(100) { point ->
-                                    DrawingPoint(
-                                        point / 99f,
-                                        strokeIndex / 29f,
-                                    )
-                                },
-                            )
-                        },
-                )
+            val original = canonicalBoard()
             repository.save("activity", people, original).getOrThrow()
             val full = assertNotNull(repository.get("activity").getOrThrow())
             assertEquals(original, full.board)
@@ -93,6 +75,26 @@ class HuddleHistoryRepositoryTest {
                     .contains("resume_credential"),
             )
         }
+
+    private fun canonicalBoard(): DrawingBoard =
+        DrawingBoard(
+            revision = 30,
+            strokes =
+                List(30) { strokeIndex ->
+                    DrawingStroke(
+                        "stroke-$strokeIndex",
+                        "alex",
+                        0xffa9f4c5,
+                        0.006f,
+                        List(100) { point ->
+                            DrawingPoint(
+                                point / 99f,
+                                strokeIndex / 29f,
+                            )
+                        },
+                    )
+                },
+        )
 
     @Test
     fun `requested pages preserve all past activities and a backwards clock preserves dates`() =

@@ -8,6 +8,22 @@ Use ordinary frosted controls: real backdrop blur, a neutral dark tint, and a fa
 
 Phones wrap the header and place zoom above the bottom drawing capsule. Drawing settings and selection inspectors open above the capsule and scroll in short windows. Tool selection stays separate from settings; leaving Select clears its selection and releases reservations. Every existing feature remains reachable through insertion, People, or the Canvas menu. Preserve independent cameras, gestures, keyboard shortcuts, read-only archives, consent and disconnected edit gating.
 
+## Current presentation rules
+
+Use the retained Orbital home and dedicated full-page profile setup/edit form. Preserve local strings, six named colors, actual profile photos, accessible names/selected-state semantics, scrolling on short screens and keyboard/back behavior. Enabled interactive desktop controls show the hand pointer; disabled controls show the normal pointer. Motion respects lifecycle and reduced-motion settings; no essential state is conveyed by animation or color alone.
+
+The current source defines the nearby/group selection sequence. Staged identities and pending invitations must remain distinct from admitted members; decorative orbiting never grants access. Private drafts and accepted archives are separate, and archives open read-only with Edit a copy. File-action progress remains nonmodal, bounded and honest about cancellation/save completion.
+
+Tapping a nearby identity sends its invitation immediately. The inviter stays on Nearby while accepted guests see Shared Studio and wait for the host's board choice. Create huddle opens Huddles together; New huddle or a past-board card opens that canvas for admitted guests, including later acceptances. History includes a larger former group only when it contains every selected identity and the host. Returning from the chooser retains the studio; Cancel huddle ends it. Invitation progress is per person, so sending one invitation does not disable the rest of the rail.
+
+Past-huddle cards show the title, people and date with their canvas preview. Omit object counts; retain the private-draft or saved-huddle distinction in general saved history.
+
+`../../MobileApp/CANVAS.md` defines current tools, menus and responsive layout. `../../PROGRESS_FEATURES.md` and platform acceptance records contain evidence; do not copy historical counts as fresh results.
+
+## Historical design and validation notes
+
+The following section records earlier visual exploration and dated validation. Its grid, optical-glass, unimplemented-tool, invitation-on-tap and platform-status statements are superseded by the approved current section, the live source and CANVAS.md. It is reference history, not an instruction to revert the current canvas or change admission behavior.
+
 ## Earlier design notes
 
 The approved direction is [Huddle / Orbital in Figma](https://www.figma.com/design/ZMuJLfrwsXPM7gTInRpfAq?node-id=11-286): near-black space, small monospaced labels, illuminated objects, warm atmosphere, and optical glass. Visible internal-fluid motion, six saved profile colors, and local canvas history are implemented. The latest user-approved Nearby revision keeps the central hero visible, moves people into a compact top rail, and shows selected pending/admitted people as live orbiting planets. **The transparent icon-above-name rail refinement passed automated/preview checks and repeated interactive-demo observation.** Earlier layout results remain historical evidence. Physical nearby/permission behavior remains unverified.

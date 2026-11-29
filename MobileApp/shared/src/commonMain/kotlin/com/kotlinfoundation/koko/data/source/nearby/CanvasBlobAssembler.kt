@@ -14,26 +14,14 @@ class CanvasBlobAssembler(
         packet: CanvasBlobResponse,
     ): Completed? {
         expire()
-        require(packet.kind in KINDS) { "Unsupported canvas transfer." }
-        require(
-            endpointId.length in 1..128 && packet.activityId.length in 1..128 && packet.transferId.length in 1..96 &&
-                packet.transferId.all { it.isLetterOrDigit() || it == '-' } &&
-                packet.metadata.encodeToByteArray().size <= 4096,
-        ) { "Invalid canvas transfer metadata." }
-        if (packet.kind == "asset") require(packet.total <= 2 * 1024 * 1024) { "The asset is too large." }
-        if (packet.kind == "game_document") require(packet.total <= 128 * 1024) { "The round drawing is too large." }
-        require(
-            packet.total in 1..MAX_BYTES && packet.count == (packet.total + CHUNK_BYTES - 1) / CHUNK_BYTES &&
-                packet.index in 0 until packet.count,
-        ) { "Invalid canvas transfer size." }
-        require(packet.data.length <= CHUNK_BYTES * 4 / 3 + 8) { "The canvas transfer chunk is too large." }
+        validateEnvelope(endpointId, packet)
         val bytes = Base64.decode(packet.data)
         require(bytes.size == minOf(CHUNK_BYTES, packet.total - packet.index * CHUNK_BYTES)) { "Invalid canvas transfer chunk." }
         val key = endpointId to packet.transferId
         val transfer =
             transfers[key] ?: run {
                 require(
-                    transfers.keys.count { it.first == endpointId } < 2 && transfers.size < 16,
+                    transfers.keys.count { it.first == endpointId } < MAX_TRANSFERS_PER_PEER && transfers.size < MAX_TRANSFERS,
                 ) { "Too many incomplete canvas transfers." }
                 require(
                     transfers.values.sumOf { it.total.toLong() } + packet.total <= MAX_BUFFERED_BYTES,
@@ -64,6 +52,28 @@ class CanvasBlobAssembler(
         return Completed(transfer.activityId, transfer.kind, transfer.metadata, result)
     }
 
+    private fun validateEnvelope(
+        endpointId: String,
+        packet: CanvasBlobResponse,
+    ) {
+        require(packet.kind in KINDS) { "Unsupported canvas transfer." }
+        require(
+            endpointId.length in 1..MAX_ENDPOINT_LENGTH && packet.activityId.length in 1..MAX_ACTIVITY_ID_LENGTH &&
+                packet.transferId.length in 1..MAX_TRANSFER_ID_LENGTH &&
+                packet.transferId.all { it.isLetterOrDigit() || it == '-' } &&
+                packet.metadata.encodeToByteArray().size <= MAX_METADATA_BYTES,
+        ) { "Invalid canvas transfer metadata." }
+        if (packet.kind == "asset") require(packet.total <= MAX_ASSET_BYTES) { "The asset is too large." }
+        if (packet.kind == "game_document") require(packet.total <= MAX_GAME_DOCUMENT_BYTES) { "The round drawing is too large." }
+        require(
+            packet.total in 1..MAX_BYTES && packet.count == (packet.total + CHUNK_BYTES - 1) / CHUNK_BYTES &&
+                packet.index in 0 until packet.count,
+        ) { "Invalid canvas transfer size." }
+        require(packet.data.length <= CHUNK_BYTES * BASE64_ENCODED_GROUP_BYTES / BASE64_SOURCE_GROUP_BYTES + BASE64_PADDING_ALLOWANCE) {
+            "The canvas transfer chunk is too large."
+        }
+    }
+
     fun forget(endpointId: String) {
         transfers.keys.removeAll { it.first == endpointId }
     }
@@ -73,13 +83,16 @@ class CanvasBlobAssembler(
     }
 
     private fun expire() {
-        transfers.entries.removeAll { nowMillis() - it.value.lastProgress >= 30_000 }
+        transfers.entries.removeAll { nowMillis() - it.value.lastProgress >= TRANSFER_IDLE_TIMEOUT_MILLIS }
     }
 
     data class Completed(
         val activityId: String,
         val kind: String,
         val metadata: String,
+        // Completed transfers retain buffer identity equality and generated copy/hash behavior.
+        // Content equality would change delivery record semantics.
+        @Suppress("ArrayInDataClass")
         val bytes: ByteArray,
     )
 
@@ -105,10 +118,10 @@ class CanvasBlobAssembler(
             bytes: ByteArray,
         ): List<CanvasBlobResponse> {
             require(
-                kind in KINDS && bytes.size in 1..MAX_BYTES && metadata.encodeToByteArray().size <= 4096,
+                kind in KINDS && bytes.size in 1..MAX_BYTES && metadata.encodeToByteArray().size <= MAX_METADATA_BYTES,
             ) { "The canvas transfer is too large." }
-            if (kind == "asset") require(bytes.size <= 2 * 1024 * 1024) { "The asset is too large." }
-            if (kind == "game_document") require(bytes.size <= 128 * 1024) { "The round drawing is too large." }
+            if (kind == "asset") require(bytes.size <= MAX_ASSET_BYTES) { "The asset is too large." }
+            if (kind == "game_document") require(bytes.size <= MAX_GAME_DOCUMENT_BYTES) { "The round drawing is too large." }
             val id = uuid4().toString()
             val count = (bytes.size + CHUNK_BYTES - 1) / CHUNK_BYTES
             return List(count) { index ->
@@ -131,3 +144,16 @@ class CanvasBlobAssembler(
         }
     }
 }
+
+private const val MAX_ENDPOINT_LENGTH = 128
+private const val MAX_ACTIVITY_ID_LENGTH = 128
+private const val MAX_TRANSFER_ID_LENGTH = 96
+private const val MAX_METADATA_BYTES = 4096
+private const val MAX_ASSET_BYTES = 2 * 1024 * 1024
+private const val MAX_GAME_DOCUMENT_BYTES = 128 * 1024
+private const val BASE64_ENCODED_GROUP_BYTES = 4
+private const val BASE64_SOURCE_GROUP_BYTES = 3
+private const val BASE64_PADDING_ALLOWANCE = 8
+private const val MAX_TRANSFERS_PER_PEER = 2
+private const val MAX_TRANSFERS = 16
+private const val TRANSFER_IDLE_TIMEOUT_MILLIS = 30_000

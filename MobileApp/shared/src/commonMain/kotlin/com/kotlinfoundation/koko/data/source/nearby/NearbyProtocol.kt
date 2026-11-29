@@ -4,22 +4,20 @@ import com.benasher44.uuid.uuid4
 import com.kotlinfoundation.koko.data.source.remote.drawing.DrawingProtocol
 import com.kotlinfoundation.koko.domain.model.drawing.requireValidDrawingId
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyLimits
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import kotlin.time.TimeSource
 
 /** Versioned, strictly bounded public-profile and activity envelopes over native bytes. */
 object NearbyProtocol {
     fun announcement(profileId: String): ByteArray {
         requireValidDrawingId(profileId)
-        return "HDL3:$profileId".encodeToByteArray().also { require(it.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) }
+        return "HDL4:$profileId".encodeToByteArray().also { require(it.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) }
     }
 
     fun announcedProfileId(bytes: ByteArray): String {
-        require(bytes.size in 6..NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) { "Invalid nearby announcement." }
+        require(bytes.size in MIN_ANNOUNCEMENT_BYTES..NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) { "Invalid nearby announcement." }
         val text = bytes.decodeToString(throwOnInvalidSequence = true)
-        require(text.startsWith("HDL3:")) { "Unsupported nearby version." }
-        return text.removePrefix("HDL3:").also(::requireValidDrawingId)
+        require(text.startsWith("HDL4:")) { "Unsupported nearby version." }
+        return text.removePrefix("HDL4:").also(::requireValidDrawingId)
     }
 
     fun encode(message: NearbyMessage): ByteArray =
@@ -57,10 +55,10 @@ class NearbyFramer(
             val length = minOf(CHUNK_BYTES, bytes.size - index * CHUNK_BYTES)
             ByteArray(HEADER_BYTES + length).apply {
                 MAGIC.copyInto(this)
-                id.copyInto(this, 4)
-                putInt(20, index, 2)
-                putInt(22, count, 2)
-                putInt(24, bytes.size, 4)
+                id.copyInto(this, TRANSFER_ID_OFFSET)
+                putInt(CHUNK_INDEX_OFFSET, index, SHORT_BYTES)
+                putInt(CHUNK_COUNT_OFFSET, count, SHORT_BYTES)
+                putInt(TRANSFER_SIZE_OFFSET, bytes.size, INTEGER_BYTES)
                 bytes.copyInto(this, HEADER_BYTES, index * CHUNK_BYTES, index * CHUNK_BYTES + length)
             }
         }
@@ -76,10 +74,13 @@ class NearbyFramer(
         }
         require(bytes.size in HEADER_BYTES + 1..NearbyConfiguration.MAX_PAYLOAD_BYTES) { "Invalid nearby frame size." }
         require(MAGIC.indices.all { bytes[it] == MAGIC[it] }) { "Unsupported nearby framing." }
-        val id = bytes.copyOfRange(4, 20).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
-        val index = bytes.readInt(20, 2)
-        val count = bytes.readInt(22, 2)
-        val total = bytes.readInt(24, 4)
+        val id =
+            bytes.copyOfRange(TRANSFER_ID_OFFSET, CHUNK_INDEX_OFFSET).joinToString("") {
+                (it.toInt() and BYTE_MASK).toString(16).padStart(2, '0')
+            }
+        val index = bytes.readInt(CHUNK_INDEX_OFFSET, SHORT_BYTES)
+        val count = bytes.readInt(CHUNK_COUNT_OFFSET, SHORT_BYTES)
+        val total = bytes.readInt(TRANSFER_SIZE_OFFSET, INTEGER_BYTES)
         require(total in 1..DrawingProtocol.MAX_FRAME_BYTES) { "Invalid nearby transfer size." }
         require(count == (total + CHUNK_BYTES - 1) / CHUNK_BYTES && index in 0 until count) { "Invalid nearby chunk index." }
         val expected = minOf(CHUNK_BYTES, total - index * CHUNK_BYTES)
@@ -97,15 +98,18 @@ class NearbyFramer(
         val previous = transfer.parts[index]
         require(previous == null || previous.contentEquals(part)) { "Conflicting duplicate nearby chunk." }
         transfer.parts[index] = part
-        if (transfer.parts.any { it == null }) return null
-        val result = ByteArray(total)
-        transfer.parts.forEachIndexed { partIndex, data -> data!!.copyInto(result, partIndex * CHUNK_BYTES) }
-        transfers.remove(id)
-        if (transfers.isEmpty()) pending.remove(endpointId)
-        val recent = completed.getOrPut(endpointId) { mutableMapOf() }
-        while (recent.size >= MAX_COMPLETED_PER_PEER) recent.remove(recent.keys.first())
-        recent[id] = nowMillis()
-        return result
+        return if (transfer.parts.any { it == null }) {
+            null
+        } else {
+            val result = ByteArray(total)
+            transfer.parts.forEachIndexed { partIndex, data -> data!!.copyInto(result, partIndex * CHUNK_BYTES) }
+            transfers.remove(id)
+            if (transfers.isEmpty()) pending.remove(endpointId)
+            val recent = completed.getOrPut(endpointId) { mutableMapOf() }
+            while (recent.size >= MAX_COMPLETED_PER_PEER) recent.remove(recent.keys.first())
+            recent[id] = nowMillis()
+            result
+        }
     }
 
     fun forget(endpointId: String) {
@@ -149,7 +153,7 @@ private fun ByteArray.putInt(
     value: Int,
     width: Int,
 ) {
-    repeat(width) { this[offset + it] = (value ushr ((width - it - 1) * 8)).toByte() }
+    repeat(width) { this[offset + it] = (value ushr ((width - it - 1) * BITS_PER_BYTE)).toByte() }
 }
 
 private fun ByteArray.readInt(
@@ -157,7 +161,7 @@ private fun ByteArray.readInt(
     width: Int,
 ): Int {
     var result = 0
-    repeat(width) { result = (result shl 8) or (this[offset + it].toInt() and 255) }
+    repeat(width) { result = (result shl BITS_PER_BYTE) or (this[offset + it].toInt() and BYTE_MASK) }
     return result
 }
 
@@ -165,3 +169,13 @@ private fun monotonicClock(): () -> Long {
     val origin = TimeSource.Monotonic.markNow()
     return { origin.elapsedNow().inWholeMilliseconds }
 }
+
+private const val MIN_ANNOUNCEMENT_BYTES = 6
+private const val TRANSFER_ID_OFFSET = 4
+private const val CHUNK_INDEX_OFFSET = 20
+private const val CHUNK_COUNT_OFFSET = 22
+private const val TRANSFER_SIZE_OFFSET = 24
+private const val SHORT_BYTES = 2
+private const val INTEGER_BYTES = 4
+private const val BITS_PER_BYTE = 8
+private const val BYTE_MASK = 255

@@ -24,12 +24,8 @@ object CanvasPreviewCodec {
                                             content.points
                                         } else {
                                             List(MAX_POINTS) { index ->
-                                                content.points[
-                                                    (
-                                                        index *
-                                                            (content.points.lastIndex.toDouble() / (MAX_POINTS - 1))
-                                                    ).toInt(),
-                                                ]
+                                                val sampledPosition = index * (content.points.lastIndex.toDouble() / (MAX_POINTS - 1))
+                                                content.points[sampledPosition.toInt()]
                                             }
                                         },
                                 )

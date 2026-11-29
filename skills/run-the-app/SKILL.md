@@ -1,6 +1,6 @@
 ---
 name: run-the-app
-description: Build and run the app on Android, JVM Desktop, Web, or iOS from source. Use when getting the KMP starter kit running for the first time, or when the user asks to build, launch, or run the app on a device/emulator.
+description: Build and run the app on Android, JVM Desktop, or iOS from source. Use when getting the KMP starter kit running for the first time, or when the user asks to build, launch, or run the app on a device/emulator.
 ---
 
 # Run the app
@@ -32,17 +32,11 @@ All gradle commands run from `MobileApp/`.
 ./gradlew :androidApp:assembleDebug
 # APK: androidApp/build/outputs/apk/debug/androidApp-debug.apk
 # then install: ./gradlew :androidApp:installDebug
-# SHA1 (for Firebase later): ./gradlew :androidApp:signingReport
 ```
 
 **JVM Desktop** (fastest way to see the app — no emulator/device):
 ```bash
 ./gradlew :desktopApp:run
-```
-
-**Web (Wasm/JS)** — dev server, opens in browser:
-```bash
-./gradlew :webApp:wasmJsBrowserDevelopmentRun
 ```
 
 **iOS** (macOS only) — open the Xcode project and run from Xcode:
@@ -60,7 +54,7 @@ sound, do **not** launch it:
   enough. Do **not** auto-install and launch via `adb` and poll for the process to "confirm it works" —
   the launcher Activity is `.AppActivity` (Application class `.AndroidApp`), but detecting it via adb is
   fragile and is a classic retry-loop trap. For behaviour/appearance use the **`verify-ui`** skill.
-- **`run` tasks never exit** (`:desktopApp:run`, `:webApp:wasmJsBrowserDevelopmentRun`, `installDebug`+launch).
+- **`run` tasks never exit** (`:desktopApp:run`, `installDebug`+launch).
   A task that hasn't returned is **running, not hung** — start it once (background if you need the shell)
   and stop; do not kill and re-run.
 - **Never run `check` / `build` / `clean build`** to validate — they aggregate every target (incl. iOS) and

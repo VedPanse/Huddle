@@ -7,7 +7,7 @@ import subprocess
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULES = {"shared", "designsystem", "androidApp", "desktopApp", "webApp"}
+MODULES = {"shared", "designsystem", "androidApp", "desktopApp"}
 
 
 def classify(path: Path) -> tuple[str, str] | None:
@@ -18,14 +18,9 @@ def classify(path: Path) -> tuple[str, str] | None:
             return None
         labels = {
             "commonMain": "Common Kotlin (all targets)",
-            "nonWebMain": "Intermediate Kotlin (Android/iOS/JVM)",
-            "webMain": "Intermediate Kotlin (JS/Wasm browser)",
-            "nonMobileMain": "Intermediate Kotlin (desktop/browser)",
             "androidMain": "Android Kotlin",
             "iosMain": "iOS Kotlin",
             "jvmMain": "JVM Kotlin",
-            "jsMain": "JS-specific Kotlin",
-            "wasmJsMain": "Wasm-specific Kotlin",
             "main": "Android Kotlin" if parts[1] == "androidApp" else "JVM Kotlin" if parts[1] == "desktopApp" else "Platform Kotlin",
         }
         return labels.get(source_set, f"{source_set} Kotlin"), "Kotlin"
@@ -62,7 +57,7 @@ def main() -> None:
     print("Method: count nonblank lines, including comments and literal data, in authored runtime Kotlin/Swift sources. "
           "Apply the same method to every bucket. Include tracked and nonignored new source files. "
           "Exclude tests, generated/build output, dependencies/vendor checkouts, build scripts, resources and documentation. "
-          "Intermediate source sets are shown separately; JS/Wasm are browser backends, not two distinct user platforms.\n")
+          "The retained targets are Android, iOS and JVM desktop; intermediate source sets are shown separately.\n")
     print("| Source bucket | Files | Nonblank lines |\n| --- | ---: | ---: |")
     for label in sorted(groups, key=lambda label: (label != "Common Kotlin (all targets)", label)):
         files, lines = groups[label]

@@ -1,12 +1,12 @@
 package com.kotlinfoundation.koko.data.repository
 
-import com.benasher44.uuid.uuid4
 import com.kotlinfoundation.koko.data.BackgroundExecutor
 import com.kotlinfoundation.koko.data.source.nearby.ActivityAnswerRequest
 import com.kotlinfoundation.koko.data.source.nearby.ActivityEndedResponse
 import com.kotlinfoundation.koko.data.source.nearby.ActivityHostResponse
 import com.kotlinfoundation.koko.data.source.nearby.ActivityInviteRequest
 import com.kotlinfoundation.koko.data.source.nearby.ActivityLeaveRequest
+import com.kotlinfoundation.koko.data.source.nearby.ActivityPhaseResponse
 import com.kotlinfoundation.koko.data.source.nearby.ActivityResumeRequest
 import com.kotlinfoundation.koko.data.source.nearby.ActivityStrokeRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasRoomBridge
@@ -16,13 +16,11 @@ import com.kotlinfoundation.koko.data.source.nearby.NearbyHostedActivity
 import com.kotlinfoundation.koko.data.source.nearby.NearbyMessage
 import com.kotlinfoundation.koko.data.source.nearby.NearbyProtocol
 import com.kotlinfoundation.koko.data.source.nearby.NearbyTransport
-import com.kotlinfoundation.koko.data.source.nearby.NearbyTransportEvent
 import com.kotlinfoundation.koko.data.source.nearby.PublicProfileResponse
 import com.kotlinfoundation.koko.data.source.nearby.asResponse
 import com.kotlinfoundation.koko.data.source.remote.request.drawing.asRequest
 import com.kotlinfoundation.koko.data.source.remote.response.drawing.ParticipantsChangedResponse
 import com.kotlinfoundation.koko.data.source.remote.response.drawing.RoomErrorResponse
-import com.kotlinfoundation.koko.data.source.remote.response.drawing.RoomSnapshotResponse
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.domain.model.PeerProfile
@@ -33,21 +31,18 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingStroke
-import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
 import com.kotlinfoundation.koko.domain.model.drawing.requireValidDrawingId
-import com.kotlinfoundation.koko.domain.model.nearby.NearbyInvitation
-import com.kotlinfoundation.koko.domain.model.nearby.NearbyLimits
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyInvitationStatus
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPerson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -59,7 +54,10 @@ import kotlinx.coroutines.withContext
 /**
  * Exchanges public nearby profiles independently from explicit, host-authoritative activity admission.
  * One serialized operation stream orders admission snapshots, drawing changes, and peer loss.
+ * Stable nearby and DrawingSession entry points share one serialized lifecycle/admission owner; splitting public actions would fragment
+ * that authority.
  */
+@Suppress("TooManyFunctions")
 class NearbyRoomRepository(
     private val transport: NearbyTransport,
     private val profileRepository: PeerProfileRepository,
@@ -76,38 +74,76 @@ class NearbyRoomRepository(
     val peopleState = mutablePeople.asStateFlow()
     private val directory = NearbyPeerDirectory(transport)
     private val canvasBridge = CanvasRoomBridge(scope, directory::send, assets)
+    private val canvasConfiguration = NearbyCanvasConfiguration(directory, canvasBridge)
     val canvasState = canvasBridge.state
-    private val invitations = NearbyInvitations(scope, operations, ::safeSend, ::publishPeople)
+    private val invitations =
+        NearbyInvitations(scope, operations, ::safeSend, ::publishPeople) { invitation ->
+            hosted?.takeIf { it.id == invitation.activityId }?.studio?.mark(invitation.person.profile.id, NearbyInvitationStatus.EXPIRED)
+        }
+    private val groupStart = NearbyGroupStart(directory, invitations, canvasBridge, assets)
+    private val studioMembership = NearbyStudioMembership(directory, invitations, canvasBridge, ::safeSend)
+    private val studioOpening =
+        NearbyStudioOpening(
+            directory,
+            groupStart,
+            canvasBridge,
+            ::publishPeople,
+            ::publishHostedState,
+            ::disconnectInvalidPeer,
+        )
     private var hosted: NearbyHostedActivity? = null
     private var client: NearbyClientActivity? = null
-    private var admissionTimer: Job? = null
+    private val admission =
+        NearbyAdmissionWatchdog(
+            scope,
+            operations,
+            { client },
+            {
+                client = null
+                publishPeople()
+            },
+            mutableState,
+            mutablePeople,
+        )
     private val closing = MutableStateFlow(false)
     private val history = NearbyHistoryCheckpoint(historyRepository, scope, operations, { closing.value }, ::showError)
     private var acceptedActivityId: String? = null
+    private val clientConnection =
+        NearbyClientConnection(directory, canvasConfiguration, admission, mutableState, ::publishPeople, ::queueHistoryCheckpoint)
+
+    private val messages =
+        NearbyMessageRouter(
+            directory,
+            ::publicProfile,
+            ::invitation,
+            ::answer,
+            ::cancelInvitation,
+            ::resume,
+            ::hostStroke,
+            ::hostUpdate,
+            ::phaseUpdate,
+            ::guestLeft,
+            ::hostEnded,
+            ::canvasPacket,
+        )
+
+    private val events =
+        NearbyEventPump(
+            directory,
+            peopleState,
+            ::ownProfile,
+            messages::receive,
+            ::disconnected,
+            { message -> mutablePeople.update { it.copy(error = message.take(MAX_ERROR_LENGTH)) } },
+            operations,
+            backgroundExecutor,
+            closing,
+            ::showError,
+            ::disconnectInvalidPeer,
+        )
 
     init {
-        scope.launch {
-            transport.events.collect { event ->
-                if (closing.value) return@collect
-                backgroundExecutor
-                    .execute {
-                        operations.withLock { handle(event) }
-                        Result.success(Unit)
-                    }.onFailure { error ->
-                        val endpoint =
-                            when (event) {
-                                is NearbyTransportEvent.BytesReceived -> event.endpointId
-                                is NearbyTransportEvent.Connected -> event.endpointId
-                                is NearbyTransportEvent.ConnectionRequested -> event.endpointId
-                                else -> null
-                            }
-                        operations.withLock {
-                            showError(error)
-                            if (endpoint != null) disconnectInvalidPeer(endpoint)
-                        }
-                    }
-            }
-        }
+        scope.launch { events.consume(transport.events) }
     }
 
     /** Loads only the saved profile; native radios start only after the UI obtains permission. */
@@ -134,7 +170,7 @@ class NearbyRoomRepository(
             if (state.value.isHost) publishHostedState()
             if (peopleState.value.isDiscovering) transport.start(NearbyProtocol.announcement(profile.id))
             directory.connectedEndpoints.forEach { safeSend(it, PublicProfileResponse(profile.asResponse())) }
-            hosted?.takeIf { state.value.isHost }?.let { broadcast(it.members()) }
+            hosted?.takeIf { state.value.isHost }?.let { broadcast(it.membership) }
         }
 
     /** Starts the native nearby adapter after platform consent; unsupported adapters fail explicitly. */
@@ -157,100 +193,111 @@ class NearbyRoomRepository(
             directory.stopDiscovery(activityPeers, ::disconnected)
         }
 
-    /** Offers a bounded, expiring invitation; document access still requires the recipient's answer. */
-    suspend fun invite(endpointId: String): Result<Unit> =
+    /** Immediately offers studio admission; canvas access is a later host-controlled transition. */
+    suspend fun invite(endpointId: String): Result<Unit> = operation { invitePerson(endpointId) }
+
+    /** Retries one selected identity against its current native endpoint. */
+    suspend fun retryInvitation(profileId: String): Result<Unit> =
         operation {
-            require(client == null) { "Only the activity host can invite more people." }
-            history.requireCapacity(hosted?.id)
-            val person = requireNotNull(directory[endpointId]) { "This person is no longer nearby." }
-            require(invitations.outgoing.none { it.endpointId == endpointId }) { "An invitation is already waiting for this person." }
-            val activity = hosted ?: NearbyHostedActivity(ownProfile()).also { hosted = it }
-            require(endpointId !in activity.endpoints) { "This person is already in the activity." }
-            require(activity.endpoints.size + invitations.outgoing.size < NearbyLimits.MAX_PARTICIPANTS - 1) {
-                "This room already has eight people or pending invitations."
+            val host = requireNotNull(hosted) { "There is no studio to retry." }
+            require(profileId in host.studio.profileIds) { "Choose this person first." }
+            val person =
+                directory.people.singleOrNull { it.profile.id == profileId }
+                    ?: error("This person is no longer nearby.")
+            invitePerson(person.endpointId)
+        }
+
+    /** Withdraws a pending invite or revokes waiting membership without affecting anyone else's consent. */
+    suspend fun removeInvitee(profileId: String): Result<Unit> =
+        operation {
+            val host = requireNotNull(hosted) { "There is no waiting studio." }
+            studioMembership.withdraw(host, profileId)
+            if (host.studio.profileIds.isEmpty()) {
+                canvasBridge.end()
+                hosted = null
+                mutableState.value = DrawingRoomState()
+            } else {
+                publishHostedState()
+                broadcast(host.membership)
             }
-            val id = uuid4().toString()
-            val pending = NearbyInvitations.Pending(id, endpointId, activity.id, person)
-            invitations.offer(pending)
+        }
+
+    /** Atomically seeds this waiting activity before publishing its one-way canvas transition. */
+    suspend fun openHostedCanvas(
+        activityId: String,
+        profileIds: Set<String>,
+        initialDocument: CanvasDocument? = null,
+    ): Result<Unit> = operation { openHostedCanvasLocked(activityId, profileIds, initialDocument) }
+
+    /** Compatibility entry point for an already invited studio. */
+    suspend fun createHuddle(): Result<Unit> =
+        operation {
+            val host = requireNotNull(hosted) { "Choose someone nearby before creating a huddle." }
+            openHostedCanvasLocked(host.id, host.studio.profileIds, null)
+        }
+
+    /** Starts a fresh group from a blank/saved board; earlier activity credentials never carry over. */
+    suspend fun startGroupHuddle(
+        profileIds: Set<String>,
+        initialDocument: CanvasDocument? = null,
+    ): Result<Unit> =
+        operation {
+            require(transport.isSupported && peopleState.value.isDiscovering && !peopleState.value.isLoadingProfile) {
+                "Start nearby discovery before creating a huddle."
+            }
+            require(state.value.status == RoomConnectionStatus.IDLE && hosted == null && client == null) {
+                "Leave the current huddle before starting another."
+            }
+            require(invitations.outgoing.isEmpty() && invitations.incoming.isEmpty()) {
+                "Finish the pending invitations before starting another huddle."
+            }
+            history.requireCapacity(null)
+            var published = false
             try {
-                directory.send(endpointId, ActivityInviteRequest(id, activity.id))
-                invitations.sent(id)
-            } catch (error: Exception) {
-                invitations.removeOutgoing(id)
-                throw error
+                groupStart.start(ownProfile(), profileIds, initialDocument) { activity ->
+                    hosted = activity
+                    publishHostedState()
+                    published = true
+                }
+                mutablePeople.update { it.copy(error = null) }
             } finally {
+                if (!published) hosted = null
                 publishPeople()
             }
         }
 
-    /** Opens the invited host's canvas without admitting anyone who has not accepted. */
-    suspend fun createHuddle(): Result<Unit> =
-        operation {
-            if (state.value.status == RoomConnectionStatus.CONNECTED) return@operation
-            require(client == null) { "Reconnect to the current activity before drawing." }
-            val activity = requireNotNull(hosted) { "Choose someone nearby before creating a huddle." }
-            require(invitations.outgoing.any { it.activityId == activity.id }) { "Choose someone nearby before creating a huddle." }
-            history.requireCapacity(activity.id)
-            publishHostedState()
-        }
-
     /** Rich edits use the same admitted native channel as room control messages. */
-    suspend fun submitCanvas(command: CanvasCommand): Result<Unit> =
-        operation {
-            requireConnectedCanvas()
-            canvasBridge.submit(command)
-        }
-
-    suspend fun restoreCanvas(document: CanvasDocument): Result<Unit> =
-        operation {
-            requireConnectedCanvas()
-            canvasBridge.restore(document)
-        }
+    suspend fun submitCanvas(command: CanvasCommand): Result<Unit> = canvasOperation { submit(command) }
 
     suspend fun previewCanvas(
         element: CanvasElement?,
         gameId: String? = null,
-    ): Result<Unit> =
-        operation {
-            requireConnectedCanvas()
-            canvasBridge.preview(element, gameId)
-        }
+    ): Result<Unit> = canvasOperation { preview(element, gameId) }
 
     suspend fun presenceCanvas(
         cursor: CanvasPoint?,
         viewport: CanvasBounds,
-    ): Result<Unit> =
-        operation {
-            requireConnectedCanvas()
-            canvasBridge.presence(cursor, viewport)
-        }
+    ): Result<Unit> = canvasOperation { presence(cursor, viewport) }
 
-    suspend fun registerCanvasAsset(asset: CanvasAsset): Result<Unit> =
-        operation {
-            requireConnectedCanvas()
-            canvasBridge.registerAsset(asset)
-        }
-
-    suspend fun ensureCanvasAssets(): Result<Unit> = operation { canvasBridge.ensureAssets() }
+    suspend fun registerCanvasAsset(asset: CanvasAsset): Result<Unit> = canvasOperation { registerAsset(asset) }
 
     /** File cards request their bytes only after an explicit download action. */
-    suspend fun requestCanvasAsset(id: String): Result<Unit> =
-        operation {
-            requireConnectedCanvas()
-            canvasBridge.requestAsset(id)
-        }
+    suspend fun requestCanvasAsset(id: String): Result<Unit> = canvasOperation { requestAsset(id) }
 
     suspend fun canvasGame(
         action: String,
         id: String = "",
         value: String = "",
-    ): Result<Unit> =
+    ): Result<Unit> = canvasOperation { game(action, id, value) }
+
+    private suspend fun canvasOperation(block: suspend CanvasRoomBridge.() -> Unit): Result<Unit> =
         operation {
             requireConnectedCanvas()
-            canvasBridge.game(action, id, value)
+            canvasBridge.block()
         }
 
     private fun requireConnectedCanvas() {
+        require((hosted?.studio?.phase ?: client?.phase) == NearbyActivityPhase.CANVAS) { "Wait for the host to choose a canvas." }
         require(state.value.status == RoomConnectionStatus.CONNECTED) { "Reconnect before editing this huddle." }
     }
 
@@ -263,12 +310,15 @@ class NearbyRoomRepository(
             require(directory[invitation.endpointId]?.profile?.id == invitation.person.profile.id) { "This person is no longer nearby." }
             invitations.cancelOutgoing()
             hosted = null
+            canvasBridge.discardUnopened()
             client = NearbyClientActivity(invitation.activityId, invitation.person.profile.id, invitation.endpointId)
-            watchAdmission(requireNotNull(client))
+            admission.watch(requireNotNull(client))
             mutableState.value = DrawingRoomState(status = RoomConnectionStatus.CONNECTING, participantId = ownProfile().id)
             invitations.removeIncoming(id)
             invitations.declineRemainingIncoming()
             publishPeople()
+            // Admission/send boundary must clean up or reject any transport failure; cancellation remains rethrown.
+            @Suppress("TooGenericExceptionCaught")
             try {
                 directory.send(invitation.endpointId, ActivityAnswerRequest(id, accepted = true))
             } catch (error: Exception) {
@@ -288,23 +338,7 @@ class NearbyRoomRepository(
     suspend fun reconnect(): Result<Unit> =
         operation {
             val activity = requireNotNull(client) { "There is no nearby activity to reconnect to." }
-            require(state.value.status == RoomConnectionStatus.DISCONNECTED) { "This activity is not disconnected." }
-            require(activity.credential.isNotEmpty()) { "Ask this person for a new activity invitation." }
-            val person = directory.people.firstOrNull { it.profile.id == activity.hostProfileId }
-            activity.awaitSnapshot()
-            if (person != null) {
-                activity.hostEndpoint = person.endpointId
-                mutableState.update { it.copy(status = RoomConnectionStatus.CONNECTING, error = null) }
-                directory.send(person.endpointId, ActivityResumeRequest(activity.id, activity.credential))
-            } else {
-                val endpoint =
-                    directory.announcedEndpoint(activity.hostProfileId)
-                        ?: error("Bring the host nearby and refresh before reconnecting.")
-                activity.hostEndpoint = endpoint
-                mutableState.update { it.copy(status = RoomConnectionStatus.CONNECTING, error = null) }
-                directory.connect(endpoint, ownProfile())
-            }
-            watchAdmission(activity)
+            clientConnection.reconnect(activity, ::ownProfile)
         }
 
     override suspend fun sendStroke(
@@ -312,7 +346,7 @@ class NearbyRoomRepository(
         boardGeneration: Long,
     ): Result<Unit> =
         operation {
-            require(state.value.status == RoomConnectionStatus.CONNECTED) { "Reconnect before drawing." }
+            requireConnectedCanvas()
             require(stroke.authorId == ownProfile().id) { "You can only send your own strokes." }
             val host = hosted
             if (host != null) {
@@ -326,6 +360,7 @@ class NearbyRoomRepository(
 
     override suspend fun clearBoard(): Result<Unit> =
         operation {
+            requireConnectedCanvas()
             require(state.value.isHost && state.value.status == RoomConnectionStatus.CONNECTED) {
                 "Only the connected activity host can clear the canvas."
             }
@@ -346,8 +381,7 @@ class NearbyRoomRepository(
             hosted = null
             client = null
             acceptedActivityId = null
-            admissionTimer?.cancel()
-            admissionTimer = null
+            admission.cancel()
             mutableState.value = DrawingRoomState()
             mutablePeople.update { it.copy(error = null) }
         }
@@ -375,114 +409,48 @@ class NearbyRoomRepository(
         }
     }
 
-    private suspend fun handle(event: NearbyTransportEvent) {
-        when (event) {
-            is NearbyTransportEvent.Found -> {
-                if (peopleState.value.isDiscovering) {
-                    directory.found(event.endpointId, event.endpointInfo, ownProfile())
-                }
-            }
+    private suspend fun cancelInvitation(
+        endpointId: String,
+        message: InvitationCancelledResponse,
+    ) {
+        requireValidDrawingId(message.id)
+        invitations.findIncoming(message.id)?.takeIf { it.endpointId == endpointId }?.let {
+            invitations.removeIncoming(message.id)
+        }
+        publishPeople()
+    }
 
-            is NearbyTransportEvent.Lost -> {
-                directory.lost(event.endpointId)
-            }
-
-            is NearbyTransportEvent.ConnectionRequested -> {
-                directory.requested(
-                    event.endpointId,
-                    event.endpointInfo,
-                    peopleState.value.isDiscovering,
-                    peopleState.value.profile,
-                )
-            }
-
-            is NearbyTransportEvent.Connected -> {
-                directory.connected(event.endpointId)
-                directory.send(event.endpointId, PublicProfileResponse(ownProfile().asResponse()))
-            }
-
-            is NearbyTransportEvent.Disconnected -> {
-                disconnected(event.endpointId)
-            }
-
-            is NearbyTransportEvent.BytesReceived -> {
-                directory.decodeFrame(event.endpointId, event.bytes)?.let { message(event.endpointId, it) }
-            }
-
-            // Native connection rejection does not mean the advertiser/discoverer stopped.
-            is NearbyTransportEvent.Failure -> {
-                mutablePeople.update { it.copy(error = event.message.take(200)) }
+    private suspend fun guestLeft(
+        endpointId: String,
+        message: ActivityLeaveRequest,
+    ) {
+        hosted?.takeIf { it.id == message.activityId }?.let {
+            if (it.remove(endpointId, revoke = true)) {
+                canvasBridge.disconnected(endpointId)
+                publishHostedState()
+                broadcast(it.membership)
             }
         }
     }
 
-    private suspend fun message(
-        endpointId: String,
-        message: NearbyMessage,
+    private suspend fun hostEnded(
+        person: NearbyPerson,
+        message: ActivityEndedResponse,
     ) {
-        if (message is PublicProfileResponse) {
-            publicProfile(endpointId, message.profile.asDomain())
-            return
+        invitations.incoming
+            .filter { it.activityId == message.activityId && it.endpointId == person.endpointId }
+            .forEach { invitations.removeIncoming(it.id) }
+        if (client?.id == message.activityId && client?.hostProfileId == person.profile.id) {
+            requireNotNull(client).requireHost(person, message.activityId)
+            queueHistoryCheckpoint()
+            history.flushNow().onFailure(::showError)
+            canvasBridge.end()
+            client = null
+            acceptedActivityId = null
+            admission.cancel()
+            mutableState.value = DrawingRoomState(error = "The host ended this activity.")
         }
-        val person = requireNotNull(directory[endpointId]) { "A public profile must be exchanged first." }
-        when (message) {
-            is ActivityInviteRequest -> {
-                invitation(person, message)
-            }
-
-            is ActivityAnswerRequest -> {
-                answer(endpointId, message)
-            }
-
-            is InvitationCancelledResponse -> {
-                requireValidDrawingId(message.id)
-                invitations.findIncoming(message.id)?.takeIf { it.endpointId == endpointId }?.let {
-                    invitations.removeIncoming(message.id)
-                }
-                publishPeople()
-            }
-
-            is ActivityResumeRequest -> {
-                resume(person, message)
-            }
-
-            is ActivityStrokeRequest -> {
-                hostStroke(endpointId, message)
-            }
-
-            is ActivityHostResponse -> {
-                hostUpdate(person, message)
-            }
-
-            is ActivityLeaveRequest -> {
-                hosted?.takeIf { it.id == message.activityId }?.let {
-                    if (it.remove(endpointId, revoke = true)) {
-                        canvasBridge.disconnected(endpointId)
-                        publishHostedState()
-                        broadcast(it.members())
-                    }
-                }
-            }
-
-            is ActivityEndedResponse -> {
-                if (client?.id == message.activityId && client?.hostProfileId == person.profile.id) {
-                    queueHistoryCheckpoint()
-                    history.flushNow().onFailure(::showError)
-                    canvasBridge.end()
-                    client = null
-                    acceptedActivityId = null
-                    admissionTimer?.cancel()
-                    admissionTimer = null
-                    mutableState.value = DrawingRoomState(error = "The host ended this activity.")
-                }
-            }
-
-            is PublicProfileResponse -> {}
-
-            is CanvasWireMessage -> {
-                canvasBridge.receive(endpointId, message)
-            }
-        }
+        publishPeople()
     }
 
     private suspend fun publicProfile(
@@ -494,28 +462,18 @@ class NearbyRoomRepository(
             it.updateProfile(endpointId, profile)
             if (state.value.isHost && endpointId in it.endpoints) {
                 publishHostedState()
-                broadcast(it.members())
+                broadcast(it.membership)
             }
         }
         publishPeople()
-        client?.takeIf { it.awaitingSnapshot && it.credential.isNotEmpty() && it.hostProfileId == profile.id }?.let {
-            it.hostEndpoint = endpointId
-            directory.send(endpointId, ActivityResumeRequest(it.id, it.credential))
-        }
+        client?.let { clientConnection.publicProfile(it, endpointId, profile.id) }
     }
 
     private suspend fun invitation(
         person: NearbyPerson,
         request: ActivityInviteRequest,
     ) {
-        requireValidDrawingId(request.id)
-        requireValidDrawingId(request.activityId)
-        if (invitations.findIncoming(request.id) != null) return
-        if (state.value.status != RoomConnectionStatus.IDLE || invitations.incoming.size >= NearbyLimits.MAX_PARTICIPANTS) {
-            safeSend(person.endpointId, ActivityAnswerRequest(request.id, accepted = false))
-            return
-        }
-        invitations.receive(NearbyInvitations.Pending(request.id, person.endpointId, request.activityId, person))
+        studioMembership.receive(person, request, state.value.status == RoomConnectionStatus.IDLE)
         publishPeople()
     }
 
@@ -523,17 +481,14 @@ class NearbyRoomRepository(
         endpointId: String,
         answer: ActivityAnswerRequest,
     ) {
-        requireValidDrawingId(answer.id)
-        val invitation = invitations.findOutgoing(answer.id)?.takeIf { it.endpointId == endpointId } ?: return
-        invitations.removeOutgoing(answer.id)
-        publishPeople()
-        if (!answer.accepted) return
-        val host = requireNotNull(hosted?.takeIf { it.id == invitation.activityId })
-        host.admit(endpointId, requireNotNull(directory[endpointId]).profile)
-        publishHostedState()
-        directory.send(endpointId, host.snapshot(endpointId))
-        canvasBridge.admitted(endpointId)
-        broadcast(host.members())
+        val host = studioMembership.answer(hosted, endpointId, answer)
+        if (host != null) {
+            publishHostedState()
+            if (host.studio.phase == NearbyActivityPhase.CANVAS) canvasBridge.admitted(endpointId)
+            broadcast(host.membership)
+        } else {
+            publishPeople()
+        }
     }
 
     private suspend fun resume(
@@ -542,10 +497,10 @@ class NearbyRoomRepository(
     ) {
         val host = requireNotNull(hosted?.takeIf { it.id == request.activityId }) { "This drawing activity has ended." }
         host.resume(person.endpointId, person.profile, request.resumeCredential)
-        publishHostedState()
         directory.send(person.endpointId, host.snapshot(person.endpointId))
-        canvasBridge.admitted(person.endpointId)
-        broadcast(host.members())
+        publishHostedState()
+        if (host.studio.phase == NearbyActivityPhase.CANVAS) canvasBridge.admitted(person.endpointId)
+        broadcast(host.membership)
     }
 
     private suspend fun hostStroke(
@@ -553,12 +508,20 @@ class NearbyRoomRepository(
         request: ActivityStrokeRequest,
     ) {
         val host = requireNotNull(hosted?.takeIf { it.id == request.activityId }) { "Accept an activity invitation before drawing." }
+        // Admission/send boundary must clean up or reject any transport failure; cancellation remains rethrown.
+        @Suppress("TooGenericExceptionCaught")
         try {
             host.update(endpointId, request)?.let { broadcast(it) }
             publishHostedState()
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            safeSend(endpointId, ActivityHostResponse(host.id, RoomErrorResponse(error.message?.take(200) ?: "Drawing update rejected.")))
+            safeSend(
+                endpointId,
+                ActivityHostResponse(
+                    host.id,
+                    RoomErrorResponse(error.message?.take(MAX_ERROR_LENGTH) ?: "Drawing update rejected."),
+                ),
+            )
         }
     }
 
@@ -566,25 +529,8 @@ class NearbyRoomRepository(
         person: NearbyPerson,
         update: ActivityHostResponse,
     ) {
-        val activity = requireNotNull(client) { "An activity invitation has not been accepted." }
-        activity.requireHost(person, update.activityId)
-        val message = update.message
-        if (message is RoomSnapshotResponse) {
-            val room = activity.acceptSnapshot(update, message, ownProfile().id)
-            admissionTimer?.cancel()
-            admissionTimer = null
-            canvasBridge.configureClient(
-                activity.id,
-                ownProfile().id,
-                person.endpointId,
-                CanvasDocument.fromLegacy(room.board, activity.id),
-            )
-            mutableState.value = room
-            canvasBridge.requestSnapshot()
-        } else {
-            mutableState.update { activity.applyChange(message, it, ownProfile().id) }
-        }
-        if (message !is RoomErrorResponse) queueHistoryCheckpoint()
+        val activity = client?.takeIf { it.id == update.activityId } ?: return
+        clientConnection.hostUpdate(activity, person, update, ::ownProfile)
     }
 
     private suspend fun disconnected(endpointId: String) {
@@ -593,27 +539,21 @@ class NearbyRoomRepository(
             queueHistoryCheckpoint()
             history.flushNow().onFailure(::showError)
         }
+        invitations.outgoing.filter { it.endpointId == endpointId }.forEach { invitation ->
+            hosted?.takeIf { it.id == invitation.activityId }?.studio?.mark(
+                invitation.person.profile.id,
+                NearbyInvitationStatus.UNAVAILABLE,
+            )
+        }
         directory.disconnected(endpointId)
         invitations.forgetEndpoint(endpointId)
         client?.takeIf { it.hostEndpoint == endpointId }?.let {
-            admissionTimer?.cancel()
-            admissionTimer = null
-            if (it.credential.isEmpty()) {
-                client = null
-                mutableState.value = DrawingRoomState(error = "The host disconnected before this activity was joined.")
-            } else {
-                mutableState.update { room ->
-                    room.copy(
-                        status = RoomConnectionStatus.DISCONNECTED,
-                        error = "The host connection was lost. Bring the host nearby and reconnect.",
-                    )
-                }
-            }
+            clientConnection.disconnected(it) { client = null }
         }
         hosted?.let {
             if (it.remove(endpointId, revoke = false)) {
                 publishHostedState()
-                broadcast(it.members())
+                broadcast(it.membership)
             }
         }
         publishPeople()
@@ -623,6 +563,8 @@ class NearbyRoomRepository(
         endpointId: String,
         message: NearbyMessage,
     ) {
+        // Admission/send boundary must clean up or reject any transport failure; cancellation remains rethrown.
+        @Suppress("TooGenericExceptionCaught")
         try {
             directory.send(endpointId, message)
         } catch (error: Exception) {
@@ -634,83 +576,33 @@ class NearbyRoomRepository(
     private suspend fun broadcast(message: ActivityHostResponse) {
         hosted?.endpoints?.toList()?.forEach { endpoint ->
             // A failed send can remove a peer and publish a newer roster during this broadcast.
-            val current = if (message.message is ParticipantsChangedResponse) hosted?.members() ?: message else message
+            val current = if (message.message is ParticipantsChangedResponse) hosted?.membership ?: message else message
             if (endpoint in hosted?.endpoints.orEmpty()) safeSend(endpoint, current)
         }
     }
 
     private suspend fun publishHostedState() {
-        hosted?.let {
-            val room = it.asRoomState()
-            canvasBridge.configureHost(
-                it.id,
-                room.participants.first(),
-                it.endpoints.associateWith { endpoint ->
-                    val profile = requireNotNull(directory[endpoint]).profile
-                    Participant(profile.id, profile.displayName)
-                },
-                CanvasDocument.fromLegacy(room.board, it.id),
-            )
-            mutableState.value = room
+        hosted?.let { host ->
+            mutableState.value = canvasConfiguration.configureHost(host)
+            publishPeople()
             queueHistoryCheckpoint()
         }
     }
 
     /** Coalesces accepted updates to at most two writes per second while a pen keeps moving. */
     private fun queueHistoryCheckpoint() {
-        if (!history.isEnabled) return
-        val room = state.value
-        val activityId =
-            when {
-                hosted?.hasGuests == true -> hosted?.id
-                hosted?.id != null && acceptedActivityId == hosted?.id -> hosted?.id
-                client?.credential?.isNotEmpty() == true -> client?.id
-                else -> null
-            } ?: return
-        if (room.participants.none { it.id == room.participantId }) return
-        acceptedActivityId = activityId
-        history.queue(activityId, room)
-    }
-
-    private fun watchAdmission(activity: NearbyClientActivity) {
-        admissionTimer?.cancel()
-        admissionTimer =
-            scope.launch {
-                delay(20_000)
-                operations.withLock {
-                    if (client === activity && activity.awaitingSnapshot) {
-                        if (activity.credential.isEmpty()) {
-                            client = null
-                            mutableState.value = DrawingRoomState(error = "The host did not finish admission. Ask for another invitation.")
-                        } else {
-                            mutableState.update {
-                                it.copy(
-                                    status = RoomConnectionStatus.DISCONNECTED,
-                                    error = "The host did not finish admission. Reconnect to try again.",
-                                )
-                            }
-                        }
-                        mutablePeople.update { it.copy(error = "The host did not finish admission. Ask for another invitation.") }
-                    }
-                }
-            }
+        acceptedActivityId = history.queueAccepted(hosted, client, acceptedActivityId, state.value)
     }
 
     private fun publishPeople() {
         mutablePeople.update {
-            it.copy(
-                people =
-                    directory.people.sortedWith(
-                        compareBy<NearbyPerson> { person -> person.profile.displayName.lowercase() }
-                            .thenBy { person -> person.profile.id },
-                    ),
-                invitation = invitations.incoming.firstOrNull()?.let { invitation -> NearbyInvitation(invitation.id, invitation.person) },
-                outgoingInvitations = invitations.outgoing.map { invitation -> invitation.endpointId }.toSet(),
-            )
+            projectNearbyPeople(it, directory, invitations).copy(activity = hosted?.presentation ?: client?.presentation)
         }
     }
 
     private suspend fun disconnectInvalidPeer(endpointId: String) {
+        // Admission/send boundary must clean up or reject any transport failure; cancellation remains rethrown.
+        @Suppress("TooGenericExceptionCaught")
         try {
             transport.disconnect(endpointId)
         } catch (error: Exception) {
@@ -721,21 +613,73 @@ class NearbyRoomRepository(
 
     private fun ownProfile(): PeerProfile = requireNotNull(peopleState.value.profile) { "Save your public profile before looking nearby." }
 
+    private suspend fun invitePerson(endpointId: String) {
+        require(client == null) { "Only the activity host can invite more people." }
+        require(transport.isSupported && peopleState.value.isDiscovering && !peopleState.value.isLoadingProfile) {
+            "Start nearby discovery before inviting people."
+        }
+        val person = requireNotNull(directory[endpointId]) { "This person is no longer nearby." }
+        require(person.profile.id != ownProfile().id) { "Choose another person for this huddle." }
+        require(endpointId in directory.connectedEndpoints) { "This person is no longer connected." }
+        history.requireCapacity(hosted?.id)
+        if (hosted == null) {
+            canvasBridge.discardUnopened()
+            hosted = NearbyHostedActivity(ownProfile())
+        }
+        val host = requireNotNull(hosted)
+        if (host.studio.status(person.profile.id) in setOf(NearbyInvitationStatus.INVITED, NearbyInvitationStatus.JOINED)) return
+        host.studio.select(person.profile)
+        publishHostedState()
+        studioMembership.offer(host, person)
+    }
+
+    private suspend fun openHostedCanvasLocked(
+        activityId: String,
+        profileIds: Set<String>,
+        initialDocument: CanvasDocument?,
+    ) {
+        val host = requireNotNull(hosted?.takeIf { it.id == activityId }) { "This waiting studio has ended." }
+        studioOpening.open(host, ownProfile(), profileIds, initialDocument)
+    }
+
+    private suspend fun phaseUpdate(
+        person: NearbyPerson,
+        update: ActivityPhaseResponse,
+    ) {
+        val activity = client?.takeIf { it.id == update.activityId } ?: return
+        clientConnection.phaseUpdate(activity, person, update, ::ownProfile)
+    }
+
+    private suspend fun canvasPacket(
+        endpointId: String,
+        message: CanvasWireMessage,
+    ) {
+        if (message.activityId != (hosted?.id ?: client?.id)) return
+        requireConnectedCanvas()
+        canvasBridge.receive(endpointId, message)
+    }
+
     private suspend fun operation(block: suspend () -> Unit): Result<Unit> =
         backgroundExecutor
             .execute {
                 operations.withLock {
                     check(!closing.value) { "This nearby session has closed." }
-                    block()
+                    try {
+                        block()
+                    } finally {
+                        publishPeople()
+                    }
                 }
                 Result.success(Unit)
             }.onFailure { error -> operations.withLock { showError(error) } }
 
     private fun showError(error: Throwable) {
-        val message = error.message?.take(200) ?: "Nearby could not complete this action."
+        val message = error.message?.take(MAX_ERROR_LENGTH) ?: "Nearby could not complete this action."
         mutablePeople.update { it.copy(error = message) }
         if (client != null && state.value.status == RoomConnectionStatus.CONNECTING) {
             mutableState.update { it.copy(status = RoomConnectionStatus.DISCONNECTED, error = message) }
         }
     }
 }
+
+private const val MAX_ERROR_LENGTH = 200

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<network-security-config>
-    <!-- Room invitations restrict hosts to local IPv4 addresses. Plaintext is debug-only. -->
-    <base-config cleartextTrafficPermitted="true" />
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!-- Room invitations restrict hosts to local IPv4 addresses. Plaintext is debug-only for the retained explicit local-room transport; release/BLE behavior is unaffected. -->
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration"/>
 </network-security-config>

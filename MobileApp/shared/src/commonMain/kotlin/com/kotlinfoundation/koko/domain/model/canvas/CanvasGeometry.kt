@@ -53,12 +53,12 @@ data class CanvasTransform(
     init {
         require(
             translationX.isFinite() && translationY.isFinite() && rotationDegrees.isFinite() &&
-                scale.isFinite() && scale in 0.01..100.0,
+                scale.isFinite() && scale in MIN_TRANSFORM_SCALE..MAX_TRANSFORM_SCALE,
         ) { "Invalid canvas transform." }
     }
 
     fun apply(point: CanvasPoint): CanvasPoint {
-        val angle = rotationDegrees * kotlin.math.PI / 180.0
+        val angle = rotationDegrees * kotlin.math.PI / HALF_TURN_DEGREES
         val dx = (point.x - pivot.x) * scale
         val dy = (point.y - pivot.y) * scale
         return CanvasPoint(
@@ -105,10 +105,16 @@ object CanvasLimits {
 
 internal fun requireCanvasId(value: String) {
     require(
-        value.length in 1..128 && value.all { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' },
+        value.length in 1..MAX_IDENTIFIER_LENGTH && value.all { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' },
     ) { "Invalid canvas identifier." }
 }
 
 internal fun requireCanvasColor(value: Long) {
-    require(value in 0..0xFFFFFFFFL) { "Invalid canvas color." }
+    require(value in 0..MAX_ARGB_COLOR) { "Invalid canvas color." }
 }
+
+private const val MIN_TRANSFORM_SCALE = 0.01
+private const val MAX_TRANSFORM_SCALE = 100.0
+private const val HALF_TURN_DEGREES = 180.0
+private const val MAX_IDENTIFIER_LENGTH = 128
+private const val MAX_ARGB_COLOR = 0xFFFFFFFFL

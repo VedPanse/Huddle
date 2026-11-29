@@ -12,6 +12,8 @@ data class PeerProfileEntity(
     @PrimaryKey @ColumnInfo("slot") val slot: Int = 0,
     @ColumnInfo("id") val id: String,
     @ColumnInfo("display_name") val displayName: String,
+    // Keep photo-buffer identity equality and generated copy/hash behavior when Room rows are mapped to immutable models.
+    @Suppress("ArrayInDataClass")
     @ColumnInfo("photo_bytes") val photoBytes: ByteArray = byteArrayOf(),
     @ColumnInfo(name = "orb_color", defaultValue = "'emerald'") val orbColor: String = OrbColor.EMERALD.id,
 ) {

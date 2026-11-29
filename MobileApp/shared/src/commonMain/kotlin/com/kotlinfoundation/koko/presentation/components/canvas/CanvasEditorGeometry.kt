@@ -93,8 +93,8 @@ internal fun boundsOf(points: List<CanvasPoint>): CanvasBounds =
     safeBounds(
         points.minOf { it.x },
         points.minOf { it.y },
-        max(0.01, points.maxOf { it.x } - points.minOf { it.x }),
-        max(0.01, points.maxOf { it.y } - points.minOf { it.y }),
+        max(MIN_ELEMENT_EXTENT, points.maxOf { it.x } - points.minOf { it.x }),
+        max(MIN_ELEMENT_EXTENT, points.maxOf { it.y } - points.minOf { it.y }),
     )
 
 internal fun safeBounds(
@@ -103,17 +103,21 @@ internal fun safeBounds(
     width: Double,
     height: Double,
 ): CanvasBounds {
-    val w = width.coerceIn(0.01, CanvasLimits.WORLD_LIMIT)
-    val h = height.coerceIn(0.01, CanvasLimits.WORLD_LIMIT)
+    val w = width.coerceIn(MIN_ELEMENT_EXTENT, CanvasLimits.WORLD_LIMIT)
+    val h = height.coerceIn(MIN_ELEMENT_EXTENT, CanvasLimits.WORLD_LIMIT)
     return CanvasBounds(
-        x.coerceIn(-CanvasLimits.WORLD_LIMIT, CanvasLimits.WORLD_LIMIT - w),
-        y.coerceIn(-CanvasLimits.WORLD_LIMIT, CanvasLimits.WORLD_LIMIT - h),
-        w,
-        h,
+        x = x.coerceIn(-CanvasLimits.WORLD_LIMIT, CanvasLimits.WORLD_LIMIT - w),
+        y = y.coerceIn(-CanvasLimits.WORLD_LIMIT, CanvasLimits.WORLD_LIMIT - h),
+        width = w,
+        height = h,
     )
 }
 
 internal fun point(
     x: Double,
     y: Double,
-): CanvasPoint = CanvasPoint(x.coerceIn(-900_000.0, 900_000.0), y.coerceIn(-900_000.0, 900_000.0))
+): CanvasPoint =
+    CanvasPoint(x = x.coerceIn(-MAX_POINT_COORDINATE, MAX_POINT_COORDINATE), y = y.coerceIn(-MAX_POINT_COORDINATE, MAX_POINT_COORDINATE))
+
+private const val MAX_POINT_COORDINATE = 900_000.0
+private const val MIN_ELEMENT_EXTENT = 0.01

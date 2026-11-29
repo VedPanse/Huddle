@@ -6,6 +6,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessPhase
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameScoreUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameUiState
@@ -20,6 +21,7 @@ internal fun CanvasLiveState.asWorkspace(
 ): CanvasWorkspaceSharedState {
     val self = nearby?.profile
     val profiles = nearby?.people.orEmpty().associateBy { it.profile.id }
+    val isCanvasOpen = nearby == null || nearby.activity?.phase == NearbyActivityPhase.CANVAS
     return CanvasWorkspaceSharedState(
         document = document,
         userId = self?.id ?: room.participantId.ifBlank { "local" },
@@ -33,7 +35,7 @@ internal fun CanvasLiveState.asWorkspace(
         previews = previews,
         canUndo = canUndo,
         canRedo = canRedo,
-        isConnected = room.status == RoomConnectionStatus.CONNECTED && ready,
+        isConnected = room.status == RoomConnectionStatus.CONNECTED && ready && isCanvasOpen,
         isHost = room.isHost,
         readOnly = room.status != RoomConnectionStatus.CONNECTED || !ready,
         leases = leases,

@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreBluetooth.CBCentralManager
 import platform.CoreBluetooth.CBCentralManagerDelegateProtocol
 import platform.CoreBluetooth.CBCentralManagerOptionShowPowerAlertKey
@@ -44,7 +43,6 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
     return permission
 }
 
-@OptIn(ExperimentalForeignApi::class)
 private class IosNearbyPermissionState(
     private val onResult: (Boolean) -> Unit,
 ) : AppPermissionState {
@@ -103,7 +101,6 @@ private class IosNearbyPermissionState(
     }
 }
 
-@OptIn(ExperimentalForeignApi::class)
 private class BluetoothAuthorizationDelegate(
     var onUpdate: (() -> Unit)?,
 ) : NSObject(),

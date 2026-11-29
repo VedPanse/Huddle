@@ -125,10 +125,7 @@ class CanvasWorkspaceScreenTest {
             onNodeWithTag("canvas-tool-hand").performClick()
             mainClock.advanceTimeBy(100)
             runOnIdle {
-                assertEquals(
-                    com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool.HAND,
-                    editor.uiState.value.tool,
-                )
+                assertEquals(com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool.HAND, editor.uiState.value.tool)
             }
         }
 
@@ -149,10 +146,7 @@ class CanvasWorkspaceScreenTest {
             onNodeWithText("Join game").performClick()
             mainClock.advanceTimeBy(100)
             runOnIdle {
-                assertEquals(
-                    CanvasGameAction.Join("table"),
-                    effects.filterIsInstance<CanvasWorkspaceEffect.Game>().single().action,
-                )
+                assertEquals(CanvasGameAction.Join("table"), effects.filterIsInstance<CanvasWorkspaceEffect.Game>().single().action)
             }
             onNodeWithTag("huddle_canvas").assertIsNotEnabled()
             onNodeWithText("Back to canvas").performClick()

@@ -23,10 +23,7 @@ import com.kotlinfoundation.koko.generated.resources.canvas_draw_guess
 import com.kotlinfoundation.koko.generated.resources.canvas_draw_surface
 import com.kotlinfoundation.koko.generated.resources.canvas_duplicate
 import com.kotlinfoundation.koko.generated.resources.canvas_edit
-import com.kotlinfoundation.koko.generated.resources.canvas_editing
 import com.kotlinfoundation.koko.generated.resources.canvas_ellipse
-import com.kotlinfoundation.koko.generated.resources.canvas_empty_caption
-import com.kotlinfoundation.koko.generated.resources.canvas_empty_title
 import com.kotlinfoundation.koko.generated.resources.canvas_eraser
 import com.kotlinfoundation.koko.generated.resources.canvas_error_close
 import com.kotlinfoundation.koko.generated.resources.canvas_export
@@ -48,7 +45,6 @@ import com.kotlinfoundation.koko.generated.resources.canvas_game_finished
 import com.kotlinfoundation.koko.generated.resources.canvas_game_gallery
 import com.kotlinfoundation.koko.generated.resources.canvas_game_guess
 import com.kotlinfoundation.koko.generated.resources.canvas_game_guessed
-import com.kotlinfoundation.koko.generated.resources.canvas_game_hidden
 import com.kotlinfoundation.koko.generated.resources.canvas_game_join
 import com.kotlinfoundation.koko.generated.resources.canvas_game_need_players
 import com.kotlinfoundation.koko.generated.resources.canvas_game_next
@@ -59,7 +55,6 @@ import com.kotlinfoundation.koko.generated.resources.canvas_game_submit
 import com.kotlinfoundation.koko.generated.resources.canvas_game_wait
 import com.kotlinfoundation.koko.generated.resources.canvas_game_watch
 import com.kotlinfoundation.koko.generated.resources.canvas_game_word
-import com.kotlinfoundation.koko.generated.resources.canvas_gesture_hint
 import com.kotlinfoundation.koko.generated.resources.canvas_group
 import com.kotlinfoundation.koko.generated.resources.canvas_grow
 import com.kotlinfoundation.koko.generated.resources.canvas_hand
@@ -68,19 +63,15 @@ import com.kotlinfoundation.koko.generated.resources.canvas_highlighter
 import com.kotlinfoundation.koko.generated.resources.canvas_history
 import com.kotlinfoundation.koko.generated.resources.canvas_huddles
 import com.kotlinfoundation.koko.generated.resources.canvas_jump
-import com.kotlinfoundation.koko.generated.resources.canvas_keyboard_hint
 import com.kotlinfoundation.koko.generated.resources.canvas_leave
 import com.kotlinfoundation.koko.generated.resources.canvas_line
 import com.kotlinfoundation.koko.generated.resources.canvas_media
 import com.kotlinfoundation.koko.generated.resources.canvas_more
-import com.kotlinfoundation.koko.generated.resources.canvas_move_selection
-import com.kotlinfoundation.koko.generated.resources.canvas_no_presence
 import com.kotlinfoundation.koko.generated.resources.canvas_note
 import com.kotlinfoundation.koko.generated.resources.canvas_note_hint
 import com.kotlinfoundation.koko.generated.resources.canvas_pen
 import com.kotlinfoundation.koko.generated.resources.canvas_people
 import com.kotlinfoundation.koko.generated.resources.canvas_photo
-import com.kotlinfoundation.koko.generated.resources.canvas_read_only
 import com.kotlinfoundation.koko.generated.resources.canvas_read_only_badge
 import com.kotlinfoundation.koko.generated.resources.canvas_rectangle
 import com.kotlinfoundation.koko.generated.resources.canvas_redo
@@ -88,11 +79,9 @@ import com.kotlinfoundation.koko.generated.resources.canvas_replay
 import com.kotlinfoundation.koko.generated.resources.canvas_replay_exit
 import com.kotlinfoundation.koko.generated.resources.canvas_replay_position
 import com.kotlinfoundation.koko.generated.resources.canvas_reset_timer
-import com.kotlinfoundation.koko.generated.resources.canvas_resize_selection
 import com.kotlinfoundation.koko.generated.resources.canvas_roll
 import com.kotlinfoundation.koko.generated.resources.canvas_rotate_left
 import com.kotlinfoundation.koko.generated.resources.canvas_rotate_right
-import com.kotlinfoundation.koko.generated.resources.canvas_rotate_selection
 import com.kotlinfoundation.koko.generated.resources.canvas_save
 import com.kotlinfoundation.koko.generated.resources.canvas_save_draft
 import com.kotlinfoundation.koko.generated.resources.canvas_select
@@ -113,7 +102,6 @@ import com.kotlinfoundation.koko.generated.resources.canvas_template_photo
 import com.kotlinfoundation.koko.generated.resources.canvas_templates
 import com.kotlinfoundation.koko.generated.resources.canvas_text
 import com.kotlinfoundation.koko.generated.resources.canvas_timer
-import com.kotlinfoundation.koko.generated.resources.canvas_tool_hint
 import com.kotlinfoundation.koko.generated.resources.canvas_unavailable
 import com.kotlinfoundation.koko.generated.resources.canvas_undo
 import com.kotlinfoundation.koko.generated.resources.canvas_ungroup
@@ -221,14 +209,8 @@ internal enum class CanvasCopy(
     ZoomIn(Res.string.canvas_zoom_in),
     Connected(Res.string.canvas_connected),
     Disconnected(Res.string.canvas_disconnected),
-    ReadOnly(Res.string.canvas_read_only),
     ReadOnlyBadge(Res.string.canvas_read_only_badge),
-    EmptyTitle(Res.string.canvas_empty_title),
-    EmptyCaption(Res.string.canvas_empty_caption),
-    GestureHint(Res.string.canvas_gesture_hint),
-    KeyboardHint(Res.string.canvas_keyboard_hint),
     SelectionCount(Res.string.canvas_selection_count),
-    Editing(Res.string.canvas_editing),
     Download(Res.string.canvas_download),
     Unavailable(Res.string.canvas_unavailable),
     StartTimer(Res.string.canvas_start_timer),
@@ -249,19 +231,13 @@ internal enum class CanvasCopy(
     GameFinished(Res.string.canvas_game_finished),
     GamePlayers(Res.string.canvas_game_players),
     GameGuessed(Res.string.canvas_game_guessed),
-    GameHidden(Res.string.canvas_game_hidden),
     GameRemaining(Res.string.canvas_game_remaining),
     ZoomPercent(Res.string.canvas_zoom_percent),
     ErrorClose(Res.string.canvas_error_close),
     SelectionLocked(Res.string.canvas_selection_locked),
     ClearSelection(Res.string.canvas_clear_selection),
-    MoveSelection(Res.string.canvas_move_selection),
-    ResizeSelection(Res.string.canvas_resize_selection),
-    RotateSelection(Res.string.canvas_rotate_selection),
     GameCanvas(Res.string.canvas_game_canvas),
     DrawSurface(Res.string.canvas_draw_surface),
-    ToolHint(Res.string.canvas_tool_hint),
-    NoPresence(Res.string.canvas_no_presence),
 }
 
 @Composable

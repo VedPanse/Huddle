@@ -7,7 +7,7 @@ data class DrawGuessPlayer(
 ) {
     init {
         requireCanvasId(id)
-        require(name.isNotBlank() && name.length <= 48) { "Invalid game player name." }
+        require(name.isNotBlank() && name.length <= DrawGuessLimits.MAX_PLAYER_NAME_LENGTH) { "Invalid game player name." }
     }
 }
 
@@ -20,7 +20,7 @@ data class DrawGuessGuess(
 ) {
     init {
         requireCanvasId(playerId)
-        require(text.length <= 80) { "The guess is too long." }
+        require(text.length <= DrawGuessLimits.MAX_GUESS_LENGTH) { "The guess is too long." }
     }
 }
 
@@ -33,7 +33,9 @@ data class DrawGuessRoundGallery(
 ) {
     init {
         requireCanvasId(artistId)
-        require(roundIndex in 0..7 && word.length in 1..40) { "Invalid completed game turn." }
+        require(roundIndex in 0 until DrawGuessLimits.MAX_PLAYERS && word.length in 1..DrawGuessLimits.MAX_WORD_LENGTH) {
+            "Invalid completed game turn."
+        }
     }
 }
 
@@ -52,21 +54,14 @@ data class DrawGuessState(
 ) {
     init {
         requireCanvasId(id)
+        val minimumPlayers = if (phase == DrawGuessPhase.LOBBY) 1 else 2
         require(
-            players.size in (
-                if (phase ==
-                    DrawGuessPhase.LOBBY
-                ) {
-                    1
-                } else {
-                    2
-                }
-            )..8 && players.map { it.id }.distinct().size == players.size,
+            players.size in minimumPlayers..DrawGuessLimits.MAX_PLAYERS && players.map { it.id }.distinct().size == players.size,
         ) { "Draw & Guess needs two to eight different players." }
         require(
             (phase == DrawGuessPhase.LOBBY || words.size >= players.size) &&
                 words.all {
-                    it.length in 1..40 &&
+                    it.length in 1..DrawGuessLimits.MAX_WORD_LENGTH &&
                         it.all { character ->
                             character.isLetter() || character == ' '
                         }
@@ -77,8 +72,8 @@ data class DrawGuessState(
         require(
             scores.keys == ids &&
                 scores.values.all {
-                    it in 0..10_000
-                } && guessedPlayerIds.all { it in ids } && guesses.size <= 100,
+                    it in 0..DrawGuessLimits.MAX_SCORE
+                } && guessedPlayerIds.all { it in ids } && guesses.size <= DrawGuessLimits.MAX_GUESSES,
         ) { "Invalid game scores or guesses." }
     }
 
@@ -105,7 +100,8 @@ data class DrawGuessProjection(
     init {
         requireCanvasId(id)
         require(
-            players.size in (if (phase == DrawGuessPhase.LOBBY) 1 else 2)..8 && players.map { it.id }.distinct().size == players.size &&
+            players.size in (if (phase == DrawGuessPhase.LOBBY) 1 else 2)..DrawGuessLimits.MAX_PLAYERS &&
+                players.map { it.id }.distinct().size == players.size &&
                 artistId in players.map { it.id },
         ) { "Invalid projected game players." }
         require(
@@ -116,15 +112,15 @@ data class DrawGuessProjection(
                     }.toSet(),
         ) { "Invalid projected game state." }
         require(
-            scores.values.all { it in 0..10_000 } &&
+            scores.values.all { it in 0..DrawGuessLimits.MAX_SCORE } &&
                 guessedPlayerIds.all { id ->
                     players.any { it.id == id }
-                } && guesses.size <= 100,
+                } && guesses.size <= DrawGuessLimits.MAX_GUESSES,
         ) { "Invalid projected scores." }
-        require(secretWord == null || secretWord.length in 1..40) { "Invalid private word." }
-        require(lastRevealedWord == null || lastRevealedWord.length in 1..40) { "Invalid revealed word." }
+        require(secretWord == null || secretWord.length in 1..DrawGuessLimits.MAX_WORD_LENGTH) { "Invalid private word." }
+        require(lastRevealedWord == null || lastRevealedWord.length in 1..DrawGuessLimits.MAX_WORD_LENGTH) { "Invalid revealed word." }
         require(
-            gallery.size <= 8 && gallery.map { it.roundIndex }.distinct().size == gallery.size &&
+            gallery.size <= DrawGuessLimits.MAX_PLAYERS && gallery.map { it.roundIndex }.distinct().size == gallery.size &&
                 gallery.all { it.roundIndex < turnIndex || (phase == DrawGuessPhase.FINISHED && it.roundIndex == turnIndex) },
         ) { "A game gallery can contain only completed turns." }
     }
@@ -170,4 +166,14 @@ object DrawGuessWords {
             "mushroom",
             "island",
         )
+}
+
+/** Bounds shared by host-private state and recipient-specific projections. */
+object DrawGuessLimits {
+    const val MAX_PLAYERS = 8
+    const val MAX_PLAYER_NAME_LENGTH = 48
+    const val MAX_GUESS_LENGTH = 80
+    const val MAX_WORD_LENGTH = 40
+    const val MAX_SCORE = 10_000
+    const val MAX_GUESSES = 100
 }

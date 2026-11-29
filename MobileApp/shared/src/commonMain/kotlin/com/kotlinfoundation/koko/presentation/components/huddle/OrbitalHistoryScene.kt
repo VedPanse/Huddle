@@ -60,9 +60,9 @@ internal fun OrbitalHistoryCard(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .aspectRatio(4f / 3f)
+                        .aspectRatio(HISTORY_CANVAS_ASPECT_RATIO)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.horizontalGradient(listOf(Color.Black, Color(0xFF101B36))))
+                        .background(Brush.horizontalGradient(listOf(Color.Black, Color(HISTORY_GRADIENT_END_ARGB))))
                         .clearAndSetSemantics {},
             )
             Text(history.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -103,3 +103,7 @@ internal fun OrbitalHistoryScene(
         )
     }
 }
+
+private const val HISTORY_GRADIENT_END_ARGB = 0xFF101B36
+
+private const val HISTORY_CANVAS_ASPECT_RATIO = 4f / 3f

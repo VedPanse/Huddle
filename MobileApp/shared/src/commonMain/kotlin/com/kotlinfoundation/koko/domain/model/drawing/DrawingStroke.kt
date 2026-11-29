@@ -14,7 +14,7 @@ data class DrawingStroke(
     init {
         requireValidDrawingId(id)
         requireValidDrawingId(authorId)
-        require(colorArgb in 0L..0xFFFFFFFFL) { "Stroke color must be a 32-bit ARGB value." }
+        require(colorArgb in 0L..MAX_ARGB_COLOR) { "Stroke color must be a 32-bit ARGB value." }
         require(width.isFinite() && width in DrawingLimits.MIN_WIDTH..DrawingLimits.MAX_WIDTH) {
             "Stroke width is outside the supported range."
         }
@@ -42,3 +42,5 @@ internal fun requireValidDrawingId(id: String) {
         "Drawing identifiers contain unsupported characters."
     }
 }
+
+private const val MAX_ARGB_COLOR = 0xFFFFFFFFL

@@ -1,29 +1,60 @@
-# Huddle / Orbital app icon
+# Huddle app icon — Shared cursive h
 
-The canonical artwork is `huddle-orbital-source.png`, a transparent emerald glass planet with an orbital ribbon and two gathering points. Emerald is the app's brand color; profile color choices do not alter the launcher icon.
+The approved icon is a warm cream cursive lowercase **h**, joined to a coral incoming stroke and a mint outgoing stroke on black. It represents drawing together. The animated Orbital identities inside the app remain independent of the launcher icon.
 
-The master was created with the built-in image-generation tool using the existing Orbital emerald image as a material/identity reference. No API keys or remote icon service are involved in the export pipeline. The original generated file is also retained in the tool's generated-images directory; the project uses the copy here.
+## Artwork provenance
+
+Created on 2026-11-28 with the built-in `image_gen.imagegen` tool. The initial shared-doodle concept was generated from text; the user requested a cursive h refinement and explicitly approved it for every platform. `concepts/huddle-cursive-approved.png` is that unchanged approved tool output. `generation.json` records the exact original/refinement prompts, input relationships and transparent-master hash.
+
+Two generated transparency extractions contained visible residue and were discarded. `scripts/prepare_huddle_icon.swift` instead mechanically separates the approved image's connected bright three-color stroke from its dark presentation tile, retaining its geometry and colors. It removes disconnected mockup pixels and preserves antialiased edges. No external artwork was used as an image input. Earlier gathering concepts and their provenance remain in `concepts/`.
+
+The transparent master keeps the established filename `huddle-orbital-source.png` for export compatibility. Android's themed icon is an authored single-color vector counterpart of the cursive h and connected waves.
 
 ## Regenerate
 
 From `MobileApp/` on macOS:
 
 ```sh
+swift scripts/prepare_huddle_icon.swift
 bash scripts/generate_huddle_icons.sh
 ```
 
-The Swift exporter resizes and composites the same artwork into Android adaptive/legacy PNGs, the mapped iOS AppIcon slots, a macOS iconset, Linux PNG, and a Windows ICO. The wrapper creates the `.icns` and copies the desktop window resource. Android monochrome artwork is a separate single-color vector silhouette. iOS app-icon assets can be inspected without running an iOS build.
+The Swift/CoreGraphics/ImageIO exporter generates:
 
-Android foreground artwork fits in the central 62 dp of its 108 dp canvas, inside the [documented 66 dp safe area](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive). Desktop package formats follow the [Compose native-distribution icon configuration](https://kotlinlang.org/docs/multiplatform/compose-native-distribution.html).
+- Android adaptive foregrounds, square and round legacy icons at five densities, with a black adaptive background.
+- All existing iPhone/iPad/App Store mappings as opaque RGB PNGs.
+- iOS's `HuddleLaunchIcon` 120 pt launch logo at 1×, 2× and 3× with transparency.
+- macOS PNG/iconset/ICNS, Linux PNG, Windows ICO and the desktop window icon.
+- Platform-mask and actual 24–64 px readability previews.
+
+Android raster artwork fits a radius of 31 dp, inside the adaptive icon's central 66 dp safe area. Keep `androidApp/src/main/res/drawable/ic_launcher_monochrome.xml` in sync with the mark. Existing platform entry points already reference these asset paths.
+
+![Platform masks and actual small-size exports](huddle-readability.png)
 
 ## Validation
 
-All 25 iOS slots resolve to the mapped dimensions and RGB PNGs without an alpha channel. All five Android foreground densities fit the safe area, and their adaptive XML descriptors retain the themed monochrome layer. The four platform masks and their 48 px exports are shown in `huddle-preview.png`. The ICO has six valid embedded PNG sizes, and the packaged Mac ICNS matches `huddle-macos.icns` byte-for-byte.
+Web exports were retired at the entrant’s request on November 28, 2026. Dated browser build results below are historical; regeneration emits only native assets.
 
-Scoped checks passed in `/tmp/huddle-app-icon-validation.log`: Spotless/ktlint, 162 JVM tests, 85 Android host executions, Android debug assembly, and macOS app-image packaging. The packaged app passed deep signature verification and opened successfully; the emulator APK was refreshed and launched. No iOS build was run for this asset update.
+Inspect the actual generated readability sheet after regeneration. Validate iOS mapping dimensions/opaque marketing PNG, Android density dimensions and safe bounds, transparent splash dimensions, ICO/ICNS decoding and desktop window-icon equality. Android assembly and desktop packaging are the build gates; no device installation or iOS runtime acceptance is implied by asset checks.
 
-## Master generation prompt
+Validated 2026-11-28: 25 iOS mappings resolve to 19 opaque PNGs; all 15 Android images, three web images, three transparent launch-logo sizes and six ICO sizes pass native ImageIO checks. Adaptive visible radii are 30.70–31.16 dp after rasterization. ICNS decodes successfully and matches the packaged Mac resource; the desktop window PNG matches its master. Both production web distributions contain the new icon bytes. The themed vector and small-size/masked previews were rendered and inspected.
 
-> Create one production app-icon master emblem for Huddle, an elegant offline app where nearby people make things together. Use the attached emerald planet ONLY as a material and visual identity reference: deep translucent emerald/turquoise glass, subtle molten marble flow, sparse fine gold mineral veins, luminous creamy upper-left specular rim, a dark rich core. Do not reproduce the reference's black rectangular background. A single emerald glass sphere is centered, with one refined, clearly legible pale mint/ivory optical orbital ribbon tilted gently around its lower-middle latitude, passing behind the sphere then visibly across the front. Two small luminous mint nodes on the orbit hint at people gathering; keep them integrated and restrained. This must be a strong, uncluttered emblem readable at 48 pixels, with broader material forms and restrained detail, not noisy space art. Polished industrial design, physically convincing optical glass, quiet premium feel, balanced crisp silhouette. Composition: one mark, centered on a square canvas, complete mark including ring occupies approximately 78% of the width with generous clear padding all around. Output at least 1024 by 1024. Genuinely transparent background, clean alpha, no icon tile, no drop shadow extending far outside the mark. No typography, no letters, no wordmark, no starfield, no surrounding scene, no mockup, no contact sheet, no watermark. Only one finished app emblem.
+`/tmp/huddle-cursive-gates.log` passed strict lint, 248 JVM tests, 140 Android host tests, preview generation, Android assembly and desktop packaging in 56 seconds. `/tmp/huddle-cursive-final-assets.log` passed final Android resource assembly, strict lint and both browser production distributions in five seconds. The Mac package passes deep strict signature verification. No iOS build, destination Windows/Linux package run or device installation was performed.
 
-Reference: `shared/src/commonMain/composeResources/drawable/orbital_emerald.png`.
+The native iOS launch screen now explicitly references `HuddleLaunchIcon.imageset` and `HuddleLaunchBackground.colorset`, with black in both appearances. The dedicated Huddle asset names replace the starter names. The exporter writes the named launch images at 120/240/360 px. `actool` successfully compiled the full iPhone/iPad asset catalog, and `assetutil` confirmed all three launch-image renditions; plist references, scale mappings and background colors were checked. This is native asset compilation, not an observed cold launch on an installed phone.
+
+## Drawn together startup animation
+
+The selected 480×480, 60-frame, 20 fps GIF is retained at `concepts/huddle-drawn-together.gif`. It was made by progressively revealing the approved icon through a stroke mask, without generating new logo artwork.
+
+Playback lives entirely in `shared/src/commonMain/kotlin/com/kotlinfoundation/koko/root/HuddleStartup.kt`, wrapped around the common `App` entry point used by Android, iOS and desktop. The same centered icon animation, Huddle wordmark, black background and 2.5-second one-shot timing apply everywhere. Compose motion-duration scaling supports reduced motion with a completed still frame and short hold. App content begins after startup; recomposition does not replay it.
+
+The portable PNG atlas contains the first 50 GIF frames, ending with a complete-icon hold instead of the preview loop fade. It decodes to a bounded 2400×1200 image (about 12 MB), requires no platform GIF decoder and is released when startup leaves composition. To regenerate from the selected GIF, run from `MobileApp/`:
+
+```sh
+swift scripts/export_huddle_startup.swift
+```
+
+Native iOS and Android launch screens remain static until the shared UI begins. The iOS-only animated player/data asset has been removed; `ContentView.swift` only hosts the shared controller. Update the GIF/atlas separately if changing the launcher artwork.
+
+Common-startup validation: two controlled-clock JVM tests pass for one-shot timing/wordmark and reduced motion. Phone and desktop final-frame PNGs plus the partial-drawing PNG were inspected. Android assembly, JVM/Android host tests, JS/Wasm compilation/distributions, desktop packaging/signature and the signed physical-iPhone build pass. Both browser bundles and the iPhone app contain the exact shared atlas. Windows/Linux use the same JVM common component; this pass did not execute destination-OS packages.

@@ -70,7 +70,8 @@ fun HuddleProfileScreen(
                 .safeDrawingPadding()
                 .imePadding()
                 .onPreviewKeyEvent { event ->
-                    if (event.key == Key.Escape && event.type == KeyEventType.KeyDown && uiState.canDismiss && !uiState.isWorking) {
+                    val escapePressed = event.key == Key.Escape && event.type == KeyEventType.KeyDown
+                    if (escapePressed && uiState.canDismiss && !uiState.isWorking) {
                         onUiEvent(HuddleProfileUiEvent.Back)
                         true
                     } else {

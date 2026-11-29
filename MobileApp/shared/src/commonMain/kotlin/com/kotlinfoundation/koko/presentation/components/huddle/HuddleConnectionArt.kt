@@ -49,7 +49,7 @@ fun OrbitalOrb(
         Image(
             bitmap = image,
             contentDescription = null,
-            modifier = Modifier.requiredSize(diameter * 1.25f),
+            modifier = Modifier.requiredSize(diameter * CONNECTION_AURA_SCALE),
             contentScale = ContentScale.Fit,
             colorFilter = filter,
         )
@@ -57,6 +57,4 @@ fun OrbitalOrb(
     }
 }
 
-/** Compatibility entry point for the original decorative-art slot. */
-@Composable
-fun HuddleConnectionArt(modifier: Modifier = Modifier) = OrbitalOrb(modifier)
+private const val CONNECTION_AURA_SCALE = 1.25f

@@ -10,6 +10,13 @@ interface CanvasAssetDao {
     @Query("SELECT * FROM canvas_asset WHERE id = :id")
     suspend fun getById(id: String): CanvasAssetEntity?
 
+    /** Availability checks never load BLOBs, including explicit-download FILE attachments. */
+    @Query("SELECT id FROM canvas_asset WHERE id IN (:ids) AND kind = :kind")
+    suspend fun availableIds(
+        ids: List<String>,
+        kind: String,
+    ): List<String>
+
     @Upsert
     suspend fun upsert(entity: CanvasAssetEntity)
 

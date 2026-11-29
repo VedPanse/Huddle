@@ -1,173 +1,24 @@
-# Presentation Layer Guidelines
+# Presentation layer
 
-Purpose: Establish consistent patterns for UI architecture, state management, and component design in Compose Multiplatform projects.
+Presentation lives under `MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/presentation/`. Organize screens/components by feature. Use the current Huddle stage and typed-event flow; do not restore the removed starter Navigation 3 application.
 
-## Location and Structure
-- All presentation code under `composeApp/src/commonMain/kotlin/com/<org>/<app>/presentation/`
-- Organize by feature: `presentation/screens/<feature>/` (e.g., `home/`, `paywall/`, `onboarding/`) — each folder contains only `*Screen.kt`, `*UiState.kt`, `*ViewModel.kt`
-- Shared components: `presentation/components/` with sub-packages for related components
-- Navigation: `presentation/navigation/` holds `Routes.kt` (sealed `ScreenRoute` hierarchy), `Navigator`, `NavigationState`, and `AppNavigation` — feature folders do **not** contain a `*ScreenRoute.kt`
+## Responsibility boundaries
 
-## Screen Architecture Pattern
+- Screens accept immutable UI state and typed events. An entry overload may collect a ViewModel with lifecycle awareness and adapt permissions.
+- Required state/event inputs precede `modifier: Modifier = Modifier`.
+- `HuddleViewModel` owns lifecycle and navigation, delegates the retained drawing queue to `HuddleStrokeController` and rich editing effects to `HuddleCanvasRuntime`, and closes its native owner.
+- `CanvasEditorController` maps gestures and tools to deterministic intents. It owns no database, picker or transport.
+- Composables render and emit events; platform IO and canonical authority stay outside composition.
+- Split cohesive collaborators when responsibilities diverge. Do not expose private mutable state or create generic frameworks simply to shorten files.
 
-### ViewModel Pattern
-Use a ViewModel for complex screens with business logic:
+Use sealed events and meaningful defaults. Expose read-only state. Use named arguments for ambiguous primitive/Boolean/repeated nullable inputs. Unit-returning composables use PascalCase; value-returning composable helpers use lower camel case. Use `androidx.compose.ui.tooling.preview.Preview`.
 
-```kotlin
-class HomeViewModel(
-    private val repository: Repository,
-    private val applicationScope: ApplicationScope
-) : ViewModel() {
+## UI policy
 
-    val uiState: StateFlow<HomeUiState> = combine(
-        repository.dataFlow,
-        // other flows
-    ) { data, ... ->
-        HomeUiState(
-            // map to UI state
-        )
-    }.stateIn(applicationScope, SharingStarted.Eagerly, HomeUiState.Loading)
+Follow `AiGuidelines/project/ui_ux.md` and `MobileApp/CANVAS.md`. Use local resource strings, the Orbital palette, real identities and honest empty states. Enabled interactive desktop controls use the hand pointer; disabled controls retain the normal pointer. Keep state understandable without motion/color alone. Pause animation with lifecycle, respect reduced motion and avoid per-frame recomposition of whole screens.
 
-    fun onUiEvent(event: HomeUiEvent) {
-        when (event) {
-            is HomeUiEvent.Action -> handleAction(event)
-        }
-    }
-}
-```
+Provide readable labels, semantics, keyboard/back handling, appropriate touch targets and scrolling for short screens/keyboards. Avoid routine connectivity badges. Preserve foreground/lazy Bluetooth permission behavior. No account, cloud, paywall, quiz, analytics or notification setup is part of presentation.
 
-### Screen Composables
-Follow function overloading pattern for flexibility:
+## Verification
 
-```kotlin
-// Main entry point with ViewModel
-@Composable
-fun HomeScreen(
-    modifier: Modifier = Modifier,
-    viewModel: HomeViewModel,
-    onNavigate: (destination) -> Unit
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(
-        modifier = modifier,
-        uiState = uiState,
-        onUiEvent = viewModel::onUiEvent,
-        onNavigate = onNavigate
-    )
-}
-
-// Pure composable for testing and previews
-@Composable
-fun HomeScreen(
-    modifier: Modifier = Modifier,
-    uiState: HomeUiState,
-    onUiEvent: (HomeUiEvent) -> Unit,
-    onNavigate: (destination) -> Unit
-) {
-    // UI implementation
-}
-```
-
-## State Management
-
-### UI State Classes
-- Use immutable data classes for UI state
-- Provide meaningful defaults for easy construction
-- Group related state in nested data classes when appropriate
-
-```kotlin
-data class HomeUiState(
-    val isLoading: Boolean = false,
-    val items: List<ItemUiState> = emptyList(),
-    val error: String? = null,
-    val selectedFilter: FilterType = FilterType.All
-) {
-    val hasItems: Boolean get() = items.isNotEmpty()
-    val isEmpty: Boolean get() = !isLoading && items.isEmpty()
-}
-```
-
-### UI Events
-Use sealed classes/interfaces for user interactions:
-
-```kotlin
-sealed interface HomeUiEvent {
-    data object Refresh : HomeUiEvent
-    data class ItemClicked(val id: String) : HomeUiEvent
-    data class FilterChanged(val filter: FilterType) : HomeUiEvent
-}
-```
-
-## Component Design
-
-### Reusable Components
-- Keep components small and focused on single responsibility
-- Use `modifier: Modifier = Modifier` parameter for all custom composables
-- Provide meaningful parameter names, avoid generic names like `onClick`
-
-```kotlin
-@Composable
-fun VideoCardItem(
-    title: String,
-    thumbnailUrl: String?,
-    onPlayClick: () -> Unit,
-    onMoreOptionsClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    // Implementation
-}
-```
-
-### Component Organization
-- Group related components in dedicated packages:
-  - `presentation/components/video/` - video-related components
-  - `presentation/components/premium/` - premium/subscription components
-  - `presentation/components/ads/` - advertisement components
-
-### Design System Integration
-- Use design system components from `designsystem` module when available
-- Follow design system naming conventions (e.g., `AppButton`, `AppCard`)
-- Keep presentation components generic and parameterized
-
-## Screen Wrapper Patterns
-
-### Common Screen Structure
-Use consistent screen wrapper pattern:
-
-```kotlin
-@Composable
-fun FeatureScreen(...) {
-    ScreenWithToolbar(
-        title = stringResource(Res.string.feature_title),
-        onNavigationClick = onBackClick
-    ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = paddingValues
-        ) {
-            // Screen content
-        }
-    }
-}
-```
-
-
-### User Feedback
-- Use proper loading indicators for async operations
-- Show meaningful error messages with retry options
-- Provide haptic feedback for important actions
-
-
-## Performance Considerations
-
-### State Management
-- Use `remember` for expensive calculations
-- Implement proper `key` parameters for LazyColumn/LazyRow items
-- Avoid unnecessary recomposition with stable parameters
-
-
-## Alignment with Product Docs
-- Map UI states to user flows from `AiGuidelines/project/user_flow.md`
-- Implement copy and content from `AiGuidelines/project/prd.md`
-- Follow UX specifications from `AiGuidelines/project/ui_ux.md`
-- Handle premium states according to `AiGuidelines/project/paywall.md`
+Pure state/event overloads support headless behavior tests and previews. After UI changes, record and inspect actual phone/desktop PNGs using the repo workflow. A passing compiler or screenshot generator alone does not establish appearance, accessibility, native permissions or physical radio behavior. Keep preview fixtures isolated from production peers and persistence.

@@ -15,7 +15,7 @@ private fun orbitPreviewState(): HuddleUiState {
             nearby.copy(
                 outgoingInvitations =
                     nearby.people
-                        .take(3)
+                        .take(ORBIT_PREVIEW_PEOPLE)
                         .map { it.endpointId }
                         .toSet(),
             ),
@@ -24,12 +24,16 @@ private fun orbitPreviewState(): HuddleUiState {
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=420")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun OrbitalNearbyOrbitPhonePreview() {
     AppTheme { HuddleScreen(orbitPreviewState(), {}) }
 }
 
 @Preview(device = "spec:width=1200dp,height=840dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun OrbitalNearbyOrbitDesktopPreview() {
     AppTheme { HuddleScreen(orbitPreviewState(), {}) }
 }
+
+private const val ORBIT_PREVIEW_PEOPLE = 3

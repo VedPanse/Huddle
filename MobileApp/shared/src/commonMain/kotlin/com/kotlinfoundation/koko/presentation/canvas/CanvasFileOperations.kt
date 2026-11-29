@@ -23,6 +23,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 /** File pickers/asset IO stay outside editor state; each delayed result is checked before mutation or save. */
 internal class CanvasFileOperations(
@@ -86,7 +87,7 @@ internal class CanvasFileOperations(
             CanvasElement(
                 id = uuid4().toString(),
                 authorId = actorId(),
-                bounds = CanvasBounds(center.x - width / 2, center.y - height / 2, width, height),
+                bounds = CanvasBounds(x = center.x - width / 2, y = center.y - height / 2, width = width, height = height),
                 content = content,
                 zIndex = currentState().elements.maxOfOrNull { it.zIndex }?.plus(1) ?: 0,
             )
@@ -162,10 +163,10 @@ internal class CanvasFileOperations(
             action.phase(CanvasFileActionStage.WAITING_FOR_PEER)
             requireNotNull(nearby).requestCanvasAsset(effect.assetId).getOrThrow()
             val arrived =
-                withTimeoutOrNull(30_000) {
+                withTimeoutOrNull(30_000.milliseconds) {
                     while (repository.get(effect.assetId).getOrThrow() == null) {
                         action.ensureCurrent()
-                        delay(100)
+                        delay(100.milliseconds)
                     }
                     true
                 } ?: false
@@ -191,16 +192,16 @@ internal class CanvasFileOperations(
                 val bounds = element.bounds
                 val rotation = CanvasTransform(rotationDegrees = element.rotationDegrees, pivot = bounds.center)
                 listOf(
-                    CanvasPoint(bounds.x, bounds.y),
-                    CanvasPoint(bounds.x + bounds.width, bounds.y),
-                    CanvasPoint(bounds.x + bounds.width, bounds.y + bounds.height),
-                    CanvasPoint(bounds.x, bounds.y + bounds.height),
+                    CanvasPoint(x = bounds.x, y = bounds.y),
+                    CanvasPoint(x = bounds.x + bounds.width, y = bounds.y),
+                    CanvasPoint(x = bounds.x + bounds.width, y = bounds.y + bounds.height),
+                    CanvasPoint(x = bounds.x, y = bounds.y + bounds.height),
                 ).map(rotation::apply)
             }
         val left = corners.minOf { it.x } - 24
         val top = corners.minOf { it.y } - 24
         val right = corners.maxOf { it.x } + 24
         val bottom = corners.maxOf { it.y } + 24
-        return CanvasBounds(left, top, right - left, bottom - top)
+        return CanvasBounds(x = left, y = top, width = right - left, height = bottom - top)
     }
 }

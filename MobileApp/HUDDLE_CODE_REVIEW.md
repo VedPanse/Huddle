@@ -1,4 +1,6 @@
-# Huddle code review
+# Huddle code review — historical prototype audit
+
+> **Historical scope:** This report records an earlier prototype audit and its fixes. It is not the current convention configuration, source-size report, platform acceptance status or a fresh validation of the working tree. See [CODING_CONVENTIONS.md](CODING_CONVENTIONS.md), [CANVAS_QUALITY.md](CANVAS_QUALITY.md), [IOS_NEARBY.md](IOS_NEARBY.md) and [the progress log](../PROGRESS_FEATURES.md) for current policy and later evidence. The 8/10 below is a historical subjective assessment, not a contest grade.
 
 Review date: 2026-11-28. Scope: Huddle's common drawing/nearby/profile models, transport messages, repository, ViewModel, screen state/lifecycle, Android adapter, macOS process bridge, native BLE helper, DI, and focused tests. The merged source now also includes six saved Orbital colors, lifecycle-aware orb motion, and local accepted-activity history. Their focused source, migration, motion, and UI tests pass; this does not establish physical radio behavior.
 
@@ -6,9 +8,9 @@ Review date: 2026-11-28. Scope: Huddle's common drawing/nearby/profile models, t
 
 ## What the tools establish
 
-The repository uses Spotless 8.10.0 with ktlint 1.8.0. They report pass/fail for configured formatting and convention rules, not an overall numerical quality score. The checked build configuration does not add Detekt, Qodana, Sonar, or another architecture/complexity grader.
+The repository uses Spotless 8.10.0 with ktlint 1.8.0. They report pass/fail for configured formatting and convention rules, not an overall numerical quality score. At the time of this historical audit, the build configuration did not add Detekt or Qodana. Both are now separate quality gates documented in `CODING_CONVENTIONS.md`.
 
-The repository deliberately overrides function/property naming, wildcard imports, line length, and parameter-comment rules in `build.gradle.kts:21`; `.editorconfig` also documents applicable overrides. Therefore a pass means the configured project style passes, not that every possible stock ktlint rule was enabled. The final configured lint run reports no issues, with no new rule weakening or suppression introduced for these changes.
+At this earlier audit, the repository overrode several lint rules. Those blanket opt-outs have since been removed: the current `.editorconfig` enables naming, explicit imports, parameter-comment and 140-character line checks. Only annotated Compose naming is exempted. The runs below describe their historical configuration; use a fresh `spotlessCheck` for the current checkout.
 
 Earlier animation/color/history source-quality evidence:
 
@@ -79,7 +81,7 @@ Locations: `data/source/remote/drawing/DrawingProtocol.kt:10`, `data/source/near
 | Native IPC privacy | JVM stderr is drained into a fixed buffer without persistence; malformed native JSON becomes a fixed error. No peer/credential raw-frame retention was found in this process bridge. The common decoder-exception issue above has also been corrected and covered by the redaction test. |
 | Capability honesty | No hidden shared-LAN fallback. Unsupported targets retain explicit adapters, and preview people are isolated fixtures. The BLE helper links an official pinned SDK rather than simulated peers. |
 
-Some starter technical guides still show the old `composeApp/` tree. The current `AGENTS.md`/repository `shared/` layout and `root/Di.kt` conventions take precedence; the old sample paths are not evidence that current code is misplaced. Likewise, no Firebase client SDK was added to common code or Wasm silently removed.
+Some starter technical guides still show the old `composeApp/` tree. The current `AGENTS.md`/repository `shared/` layout and `root/Di.kt` conventions take precedence; the old sample paths are not evidence that current code is misplaced. No Firebase client SDK was added to common code. The web platform was subsequently removed at the entrant’s explicit request; earlier JS/Wasm build records below are historical.
 
 ## Remaining limits and next checks
 

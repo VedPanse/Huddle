@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidget
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
@@ -64,41 +65,7 @@ internal fun CanvasZoomCard(
     Layout(
         modifier = cardModifier,
         content = {
-            Box(
-                Modifier.graphicsLayer {
-                    scaleX = state.viewport.zoom.toFloat()
-                    scaleY = state.viewport.zoom.toFloat()
-                    transformOrigin = TransformOrigin(0f, 0f)
-                },
-            ) {
-                if (compact) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xF2111718))
-                            .padding(14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            summary,
-                            color = Color(0xFFA9F4C5),
-                            fontSize =
-                                if (element.content is CanvasContent.FileCard ||
-                                    element.content is CanvasContent.Activity
-                                ) {
-                                    24.sp
-                                } else {
-                                    48.sp
-                                },
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                } else {
-                    content(Modifier.fillMaxSize())
-                }
-            }
+            CanvasZoomCardContent(element, state, compact, summary, content)
         },
     ) { measurables, constraints ->
         val worldWidth = (element.bounds.width * density.density).roundToInt().coerceIn(1, 8192)
@@ -136,9 +103,10 @@ internal fun canvasCardIsCompact(
                 100.0
             }
         }
-    return zoom < 0.65 || element.bounds.width < 150 * fontScale || element.bounds.height < minimumHeight * fontScale ||
-        element.bounds.width > 2000 ||
-        element.bounds.height > 2000
+    return zoom < MIN_INLINE_EDIT_ZOOM || element.bounds.width < MIN_INLINE_EDIT_WIDTH * fontScale ||
+        element.bounds.height < minimumHeight * fontScale ||
+        element.bounds.width > MAX_INLINE_EDIT_EXTENT ||
+        element.bounds.height > MAX_INLINE_EDIT_EXTENT
 }
 
 @Composable
@@ -163,7 +131,7 @@ private fun canvasCardSummary(element: CanvasElement): String =
                     val remaining =
                         widget.startedAtMillis?.let { (widget.durationSeconds - (now - it) / 1000).coerceAtLeast(0) }
                             ?: widget.durationSeconds.toLong()
-                    "${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}"
+                    "${remaining / SECONDS_PER_MINUTE}:${(remaining % SECONDS_PER_MINUTE).toString().padStart(2, '0')}"
                 }
 
                 is CanvasWidget.Vote -> {
@@ -180,3 +148,55 @@ private fun canvasCardSummary(element: CanvasElement): String =
             ""
         }
     }
+
+private const val ZOOM_CARD_BACKGROUND_ARGB = 0xF2111718
+private const val MIN_INLINE_EDIT_ZOOM = 0.65
+private const val MAX_INLINE_EDIT_EXTENT = 2000
+private const val MIN_INLINE_EDIT_WIDTH = 150
+
+@Composable
+private fun CanvasZoomCardContent(
+    element: CanvasElement,
+    state: CanvasWorkspaceUiState,
+    compact: Boolean,
+    summary: String,
+    content: @Composable (Modifier) -> Unit,
+) {
+    Box(
+        Modifier.graphicsLayer {
+            scaleX = state.viewport.zoom.toFloat()
+            scaleY = state.viewport.zoom.toFloat()
+            transformOrigin = TransformOrigin(0f, 0f)
+        },
+    ) {
+        if (compact) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(ZOOM_CARD_BACKGROUND_ARGB))
+                    .padding(14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    summary,
+                    color = HuddlePalette.orbital.accent,
+                    fontSize =
+                        if (element.content is CanvasContent.FileCard ||
+                            element.content is CanvasContent.Activity
+                        ) {
+                            24.sp
+                        } else {
+                            48.sp
+                        },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            content(Modifier.fillMaxSize())
+        }
+    }
+}
+
+private const val SECONDS_PER_MINUTE = 60

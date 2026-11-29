@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Approved opaque legacy fallbacks preserve Huddle's artwork. API 26+ uses the adaptive
+         XML foreground/background resources and the launcher's system mask. Keep the shape
+         advisory active for every other asset instead of modifying approved branding here. -->
+    <issue id="IconLauncherShape">
+        <ignore path="src/main/res/mipmap-mdpi/ic_launcher.png"/>
+        <ignore path="src/main/res/mipmap-hdpi/ic_launcher.png"/>
+        <ignore path="src/main/res/mipmap-xhdpi/ic_launcher.png"/>
+        <ignore path="src/main/res/mipmap-xxhdpi/ic_launcher.png"/>
+        <ignore path="src/main/res/mipmap-xxxhdpi/ic_launcher.png"/>
+    </issue>
+</lint>

@@ -1,40 +1,7 @@
-# Virality Loops
+# Sharing and return visits
 
-Growth and monetization surfaces *beyond* the first onboarding paywall. The onboarding paywall is the
-floor, not the ceiling — high-intent moments across the lifecycle justify their own tailored prompts,
-and shareable value creates organic acquisition. Keep all of it honest and genuinely useful, never
-nagging. Fill the `TAILOR PER APP` blanks.
+Huddle's current reason to return is the nearby creative activity and the local result it leaves behind. Public profiles, explicit invitations, saved huddles and deliberate PNG/file export provide the existing interaction surfaces.
 
-## Multi-surface monetization
+Do not add referral rewards, conversion prompts, app-store review requests, analytics, notification permissions, push messaging or win-back campaigns from starter templates. These systems were removed and are not current requirements.
 
-Add a tailored conversion prompt at moments where intent is genuinely high — not on a timer:
-
-- **Feature / usage limit** — user hits a gated capability or runs out of free credits.
-- **Post-value moment** — right after the app delivers a clear win.
-- **Streak / achievement** — momentum the user won't want to lose.
-- **Win-back** — lapsed or declined users, re-engaged gracefully (not guilt-tripped).
-
-**`TAILOR PER APP` — the 2–3 highest-intent moments in this app:** _…_
-
-## Share / referral loop
-
-The strongest acquisition loop is a **shareable output** the user is proud of (the "value delivery"
-moment). Make sharing one tap and make the shared artifact carry the app's value forward.
-
-**`TAILOR PER APP` — what's worth sharing + the referral incentive (if any):** _e.g. "Share the
-generated result; both sides get bonus credits."_
-
-## Re-engagement
-
-Notifications and lifecycle messages must be benefit-led and earned (primed during onboarding —
-see `onboarding.md`). Tie them to the user's captured goal.
-
-**`TAILOR PER APP` — re-engagement triggers & messages:** _…_
-
-## Ethics
-
-Honest means only — no fake scarcity, dark patterns, or manipulative guilt. A loop that burns trust
-costs more than it earns.
-
-> The conversion lens for reviewing these surfaces lives in
-> `AiGuidelines/loop/CONVERSION_PLAYBOOK.md` when the self-improve loop is installed.
+Preserve explicit admission and explicit file download/save choices. Never auto-invite discovered profiles, treat a pending invite as membership, or upload the group's work. Archives remain local and read-only unless the user edits a copy. Product growth ideas need separate authorization; they do not justify a behavior change during conventions work.

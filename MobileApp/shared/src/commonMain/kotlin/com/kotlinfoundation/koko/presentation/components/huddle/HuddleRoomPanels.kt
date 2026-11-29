@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -77,10 +76,13 @@ fun HuddleInvitePanel(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SelectionContainer { Text(link, style = MaterialTheme.typography.bodySmall, color = colors.ink) }
-                TextButton(onClick = {
-                    onCopy(link)
-                    copied = link
-                }, modifier = Modifier.huddlePointer()) {
+                TextButton(
+                    onClick = {
+                        onCopy(link)
+                        copied = link
+                    },
+                    modifier = Modifier.huddlePointer(),
+                ) {
                     Text(
                         stringResource(
                             if (copied ==

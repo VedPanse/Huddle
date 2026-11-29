@@ -6,5 +6,5 @@ import kotlinx.coroutines.IO
 import kotlin.experimental.ExperimentalNativeApi
 
 @OptIn(ExperimentalNativeApi::class)
-internal actual val isDebug: Boolean = kotlin.native.Platform.isDebugBinary
+internal actual val isDebug: Boolean = Platform.isDebugBinary
 actual val defaultAsyncDispatcher: CoroutineDispatcher = Dispatchers.IO

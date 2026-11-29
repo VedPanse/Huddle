@@ -23,10 +23,11 @@ import com.kotlinfoundation.koko.domain.model.OrbColor
 /** A deterministic material sheet; none of its orbs starts a live animation loop. */
 @Preview(device = "spec:width=1440dp,height=720dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun OrbitalMaterialsPreview() {
     HuddleTheme {
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF202320)).padding(horizontal = 48.dp, vertical = 32.dp),
+            Modifier.fillMaxSize().background(Color(MOTION_PREVIEW_BACKGROUND_ARGB)).padding(horizontal = 48.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Orbital / Material and motion", style = MaterialTheme.typography.titleLarge)
@@ -38,7 +39,7 @@ private fun OrbitalMaterialsPreview() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 OrbColor.entries.forEach { color ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OrbitalOrb(Modifier.size(168.dp), color = color, animated = false, phaseOverride = .14f)
+                        OrbitalOrb(Modifier.size(168.dp), color = color, animated = false, phaseOverride = FIRST_PREVIEW_PHASE)
                         Text(color.name, style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.muted)
                     }
                 }
@@ -49,8 +50,8 @@ private fun OrbitalMaterialsPreview() {
                 horizontalArrangement = Arrangement.spacedBy(48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MaterialPhase(.14f, "EMERALD / 0.14")
-                MaterialPhase(.66f, "EMERALD / 0.66")
+                MaterialPhase(FIRST_PREVIEW_PHASE, "EMERALD / 0.14")
+                MaterialPhase(SECOND_PREVIEW_PHASE, "EMERALD / 0.66")
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Internal convection", style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -79,3 +80,7 @@ private fun MaterialPhase(
         Text(label, style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.muted)
     }
 }
+
+private const val MOTION_PREVIEW_BACKGROUND_ARGB = 0xFF202320
+private const val FIRST_PREVIEW_PHASE = .14f
+private const val SECOND_PREVIEW_PHASE = .66f

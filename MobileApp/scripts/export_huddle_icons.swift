@@ -130,6 +130,51 @@ func ico(_ image: CGImage) throws -> Data {
     return directory
 }
 
+func exportSplash(_ art: Artwork, root: URL) throws {
+    let splash = root.appendingPathComponent("iosApp/iosApp/Assets.xcassets/HuddleLaunchIcon.imageset")
+    for scale in [1, 2, 3] {
+        let side = 120 * scale
+        let canvas = try context(side, side)
+        art.draw(on: canvas, center: CGPoint(x: side / 2, y: side / 2), maxDimension: CGFloat(side) * 0.82)
+        let suffix = scale == 1 ? "" : "@\(scale)x"
+        try write(png(canvas.makeImage()!), splash.appendingPathComponent("huddle-launch-icon\(suffix).png"))
+    }
+}
+
+func exportReadability(_ art: Artwork, output: URL) throws {
+    let sheet = try context(1440, 660, opaque: true)
+    sheet.setFillColor(CGColor(gray: 0.12, alpha: 1))
+    sheet.fill(CGRect(x: 0, y: 0, width: 1440, height: 660))
+    func label(_ text: String, x: Int, y: Int, size: CGFloat = 20, color: NSColor = .white) {
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: sheet, flipped: false)
+        (text as NSString).draw(at: NSPoint(x: x, y: y), withAttributes: [
+            .font: NSFont.systemFont(ofSize: size), .foregroundColor: color,
+        ])
+        NSGraphicsContext.restoreGraphicsState()
+    }
+    label("Huddle · Shared cursive h", x: 36, y: 597, size: 32)
+    label("Cream, coral and mint · native platform masks · actual 24–64 px exports", x: 36, y: 562, size: 19, color: .lightGray)
+    let surfaces: [(String, Surface)] = [
+        ("iOS / Windows", .square), ("Android · circle", .adaptiveCircle),
+        ("Android · squircle", .adaptiveSquircle), ("macOS", .mac),
+    ]
+    for (index, surface) in surfaces.enumerated() {
+        let origin = index * 360
+        let tile = try render(art, side: 1024, surface: surface.1)
+        label(surface.0, x: origin + 36, y: 503)
+        sheet.draw(try resize(tile, 224), in: CGRect(x: origin + 68, y: 250, width: 224, height: 224))
+        var x = origin + 30
+        for side in [64, 48, 32, 24] {
+            sheet.draw(try resize(tile, side), in: CGRect(x: x, y: 129, width: side, height: side))
+            label("\(side) px", x: x, y: 93, size: 16, color: .lightGray)
+            x += side + 27
+        }
+    }
+    label("Generated from one transparent master. Android artwork stays inside the central 62 dp safe circle.", x: 36, y: 35, size: 18, color: .lightGray)
+    try write(png(sheet.makeImage()!), output.appendingPathComponent("huddle-readability.png"))
+}
+
 func export(source: URL, root: URL) throws {
     let art = try Artwork(source: source)
     let output = root.appendingPathComponent("branding/icons")
@@ -178,7 +223,9 @@ func export(source: URL, root: URL) throws {
         preview.draw(try resize(tile, 48), in: CGRect(x: 113 + index * 250, y: 48, width: 48, height: 48))
     }
     try write(png(preview.makeImage()!), output.appendingPathComponent("huddle-preview.png"))
-    print("Exported \(written.count) opaque iOS PNGs, 15 Android PNGs, desktop PNG/ICO/iconset, and preview.")
+    try exportSplash(art, root: root)
+    try exportReadability(art, output: output)
+    print("Exported \(written.count) opaque iOS PNGs, 15 Android PNGs, 3 splash PNGs, desktop PNG/ICO/iconset, and previews.")
     print("Build ICNS: iconutil -c icns '\(iconset.path)' -o '\(output.appendingPathComponent("huddle-macos.icns").path)'")
 }
 

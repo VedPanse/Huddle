@@ -166,12 +166,7 @@ SOURCE_DIRS=(
   "src/iosMain/kotlin"
   "src/jvmMain/kotlin"
   "src/jvmTest/kotlin"
-  "src/nonMobileMain/kotlin"
   "src/mobileMain/kotlin"
-  "src/webMain/kotlin"
-  "src/nonWebMain/kotlin"
-  "src/jsMain/kotlin"
-  "src/wasmJsMain/kotlin"
   "src/main/kotlin"           # non-KMP modules (e.g. :androidApp standard layout)
 )
 
@@ -181,7 +176,6 @@ REFACTOR_MODULES=(
   "composeApp"
   "androidApp"
   "desktopApp"
-  "webApp"
   "designsystem"
   "libs/auth/auth-api"
   "libs/auth/auth-firebase"
@@ -348,10 +342,7 @@ update_app_name() {
     "androidApp/src/main/AndroidManifest.xml"
     "desktopApp/src/main/kotlin/$pkg_path/Main.kt"
     "desktopApp/src/main/kotlin/$pkg_path/main.kt"
-    "webApp/src/wasmJsMain/resources/index.html"
-    "webApp/src/webMain/resources/index.html"
     "shared/src/jvmMain/kotlin/$pkg_path/util/AppUtilImpl.jvm.kt"
-    "shared/src/webMain/kotlin/$pkg_path/util/AppUtilImpl.web.kt"
     "settings.gradle.kts"
     "iosApp/iosApp.xcodeproj/project.pbxproj"
   )

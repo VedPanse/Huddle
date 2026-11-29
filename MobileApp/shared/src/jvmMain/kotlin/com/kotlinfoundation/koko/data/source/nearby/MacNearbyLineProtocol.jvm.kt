@@ -1,44 +1,19 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
-import kotlinx.coroutines.CancellableContinuation
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedSendChannelException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
-import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
-import java.nio.file.Files
-import java.nio.file.Path
 import java.util.Base64
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ScheduledThreadPoolExecutor
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 internal fun requireValidMacNearbyEndpoint(endpointId: String) {
     require(
-        endpointId.isNotBlank() && endpointId.toByteArray(Charsets.UTF_8).size <= 128 && endpointId.none { it < ' ' || it == '\u007f' },
+        endpointId.isNotBlank() && endpointId.toByteArray(Charsets.UTF_8).size <= MAX_ENDPOINT_BYTES &&
+            endpointId.none { it < ' ' || it == '\u007f' },
     ) { "Invalid nearby endpoint." }
 }
 
@@ -52,15 +27,16 @@ internal object MacNearbyLineProtocol {
         type: String,
         endpointId: String?,
         bytes: ByteArray?,
-    ): ByteArray =
-        (
+    ): ByteArray {
+        val line =
             json.encodeToString(
                 NativeBridgeRequest(type, endpointId, bytes?.let { Base64.getEncoder().encodeToString(it) }),
             ) + "\n"
-        ).toByteArray(Charsets.UTF_8).also { require(it.size <= MAX_LINE_BYTES) }
+        return line.toByteArray(Charsets.UTF_8).also { require(it.size <= MAX_LINE_BYTES) }
+    }
 
     fun readLine(input: InputStream): ByteArray? {
-        val line = ByteArrayOutputStream(1_024)
+        val line = ByteArrayOutputStream(INITIAL_LINE_CAPACITY)
         while (true) {
             val byte = input.read()
             if (byte < 0) {
@@ -87,8 +63,14 @@ internal object MacNearbyLineProtocol {
             require(response.mode == "ble" && response.revision == SDK_REVISION) { "Incompatible nearby helper." }
             return null
         }
+        return decodeEvent(response)
+    }
+
+    private fun decodeEvent(response: NativeBridgeResponse): NearbyTransportEvent {
         if (response.type == "failure") {
-            return NearbyTransportEvent.Failure(response.message?.take(512)?.takeIf(String::isNotBlank) ?: "Nearby Bluetooth failed.")
+            return NearbyTransportEvent.Failure(
+                response.message?.take(MAX_ERROR_CHARACTERS)?.takeIf(String::isNotBlank) ?: "Nearby Bluetooth failed.",
+            )
         }
         val endpoint = requireNotNull(response.endpoint).also(::requireValidMacNearbyEndpoint)
         return when (response.type) {
@@ -131,7 +113,7 @@ internal object MacNearbyLineProtocol {
         allowEmpty: Boolean,
     ): ByteArray {
         requireNotNull(encoded)
-        require(encoded.length <= ((maximum + 2) / 3) * 4)
+        require(encoded.length <= ((maximum + BASE64_INPUT_BLOCK_BYTES - 1) / BASE64_INPUT_BLOCK_BYTES) * BASE64_OUTPUT_BLOCK_CHARACTERS)
         return Base64.getDecoder().decode(encoded).also {
             require(it.size <= maximum && (allowEmpty || it.isNotEmpty())) { "Invalid nearby payload size." }
         }
@@ -154,3 +136,9 @@ private data class NativeBridgeResponse(
     @SerialName("mode") val mode: String? = null,
     @SerialName("revision") val revision: String? = null,
 )
+
+private const val MAX_ENDPOINT_BYTES = 128
+private const val INITIAL_LINE_CAPACITY = 1_024
+private const val MAX_ERROR_CHARACTERS = 512
+private const val BASE64_INPUT_BLOCK_BYTES = 3
+private const val BASE64_OUTPUT_BLOCK_CHARACTERS = 4
