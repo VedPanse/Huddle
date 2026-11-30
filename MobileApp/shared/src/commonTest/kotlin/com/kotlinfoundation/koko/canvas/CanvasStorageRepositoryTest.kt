@@ -164,6 +164,8 @@ private class MemoryCanvasWorkDao : CanvasSavedWorkDao {
 private class MemoryCanvasAssetDao : CanvasAssetDao {
     val rows = mutableMapOf<String, CanvasAssetEntity>()
 
+    override suspend fun exists(id: String): Boolean = id in rows
+
     override suspend fun getById(id: String) = rows[id]
 
     override suspend fun availableIds(

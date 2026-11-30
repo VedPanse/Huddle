@@ -1,6 +1,7 @@
 package com.kotlinfoundation.koko.domain.model
 
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import com.kotlinfoundation.koko.domain.model.drawing.requireValidDrawingId
 
@@ -61,5 +62,5 @@ object SavedWorkLimits {
     const val MAX_PARTICIPANTS = 48
     const val MAX_DOCUMENT_CHARACTERS = 8 * 1024 * 1024
     const val MAX_REPLAY_CHARACTERS = 8 * 1024 * 1024
-    const val MAX_ASSETS = 256
+    const val MAX_ASSETS = CanvasLimits.MAX_ASSETS
 }

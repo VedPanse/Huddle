@@ -93,6 +93,7 @@ data class CanvasCrop(
 object CanvasLimits {
     const val WORLD_LIMIT = 1_000_000.0
     const val MAX_ELEMENTS = 2_000
+    const val MAX_ASSETS = 256
     const val MAX_POINTS_PER_INK = 2_048
     const val MAX_TOTAL_POINTS = 100_000
     const val MAX_TEXT_LENGTH = 4_096

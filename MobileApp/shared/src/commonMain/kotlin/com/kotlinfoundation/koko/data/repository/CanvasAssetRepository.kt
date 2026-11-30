@@ -7,7 +7,10 @@ import com.kotlinfoundation.koko.data.source.local.entity.toModel
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
 import com.kotlinfoundation.koko.domain.model.CanvasAssetLimits
+import com.kotlinfoundation.koko.domain.model.copyCanvasAssetBytes
 import com.kotlinfoundation.koko.domain.model.drawing.requireValidDrawingId
+import com.kotlinfoundation.koko.domain.model.immutableCanvasAssetBytes
+import com.kotlinfoundation.koko.domain.model.ownedCanvasAssetBytes
 import com.kotlinfoundation.koko.util.canvas.canvasSafeFilename
 import com.kotlinfoundation.koko.util.canvas.canvasSha256
 import com.kotlinfoundation.koko.util.canvas.prepareCanvasImage
@@ -60,7 +63,7 @@ class CanvasAssetRepository(
                     }
                 }
             val hash = canvasSha256(bytes)
-            val asset = CanvasAsset("asset-$hash", name, mime, 0, 0, hash, bytes.toList(), CanvasAssetKind.FILE)
+            val asset = CanvasAsset("asset-$hash", name, mime, 0, 0, hash, ownedCanvasAssetBytes(bytes), CanvasAssetKind.FILE)
             storeReceived(asset).getOrThrow()
             Result.success(asset)
         }
@@ -68,7 +71,7 @@ class CanvasAssetRepository(
     /** Validation completes before the single BLOB upsert, so incomplete transfers never become assets. */
     suspend fun storeReceived(asset: CanvasAsset): Result<Unit> =
         backgroundExecutor.execute {
-            val copy = asset.copy(bytes = asset.bytes.toList())
+            val copy = asset.copy(bytes = asset.bytes.immutableCanvasAssetBytes())
             validateCanvasAsset(copy)
             edits.withLock {
                 val old = dao.getById(copy.id)
@@ -83,6 +86,13 @@ class CanvasAssetRepository(
     suspend fun get(id: String): Result<CanvasAsset?> =
         backgroundExecutor.execute {
             Result.success(dao.getById(id)?.toModel()?.also(::validateCanvasAsset))
+        }
+
+    /** Lightweight durable readiness; no attachment bytes are read for progress polling. */
+    suspend fun exists(id: String): Result<Boolean> =
+        backgroundExecutor.execute {
+            requireValidDrawingId(id)
+            Result.success(dao.exists(id))
         }
 
     /** Resume preparation checks only durable PHOTO metadata; FILE bytes require an explicit save. */
@@ -121,7 +131,7 @@ class CanvasAssetRepository(
             currentCoroutineContext().ensureActive()
             beforeSave()
             currentCoroutineContext().ensureActive()
-            Result.success(saveCanvasBytes(asset.bytes.toByteArray(), asset.name))
+            Result.success(saveCanvasBytes(asset.bytes.copyCanvasAssetBytes(), asset.name))
         }
 
     /**

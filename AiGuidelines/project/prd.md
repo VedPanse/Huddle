@@ -2,13 +2,15 @@
 
 ## Current authoritative scope
 
+Implemented additions are nondestructive photo adjustments/filters, 32 MiB resumable file downloads, Connect Four, graceful foreground host handoff and durable private-copy merge review. Native automated gates and source reviews pass; their new physical-device acceptance remains open. `CONTEST_TODO.md` records ownership and remaining acceptance; `MobileApp/CANVAS.md` defines their exact scope and recovery limits.
+
 Huddle is an accountless, offline creative space with living Orbital identities, explicit nearby activity admission and an expansive shared canvas. Native collaboration needs no internet or common Wi-Fi. The implemented canvas includes typed objects, drawing/selection tools, photos and explicit-download file cards, widgets/templates, Draw & Guess, private drafts, read-only accepted archives, replay and deliberate PNG export.
 
 Current application targets are **Android, iOS and JVM desktop**. The user retired the web application and JS/Wasm targets on November 28, 2026. This supersedes the original web vision, browser-only future proposals and instructions to preserve every original target. Dated browser test observations below remain historical evidence, not current build, launch or acceptance requirements.
 
 `../../MobileApp/CANVAS.md` defines current behavior, architecture and resource budgets. `../../README.md` defines launch instructions and platform capabilities. `../../PROGRESS_FEATURES.md` records implementation evidence; `../../CONTEST_TODO.md` is the active acceptance backlog. `../../MobileApp/IOS_NEARBY.md` distinguishes observed physical iPhone/Mac results from unverified hardware acceptance. Consult those records rather than inferring current status from the historical notes below.
 
-Preserve independent cameras, host authority derived from admitted endpoints, private game clues, conditional per-person undo, bounded previews/transfers and flush-before-leave. Profile exchange and pending/declined invitations grant no document access. Archives open read-only and fork for editing. Database version 4 is unchanged; the immediate-invitation/waiting-room feature uses application protocol HDL4.
+Preserve independent cameras, host authority derived from admitted endpoints, private game clues, conditional per-person undo, bounded previews/transfers and flush-before-leave. Profile exchange and pending/declined invitations grant no document access. Archives open read-only and fork for editing. Database version 5 adds offline-copy provenance through a nondestructive 4→5 migration; the current application protocol is HDL5.
 
 Android, macOS and physical iPhone have native nearby adapters; iOS simulator and other JVM desktops report unsupported nearby capability. Local editing/media capabilities remain separate from sharing. Do not substitute LAN discovery. No cloud/authentication/AI generation/billing/ads/analytics/notifications belong to the current app.
 

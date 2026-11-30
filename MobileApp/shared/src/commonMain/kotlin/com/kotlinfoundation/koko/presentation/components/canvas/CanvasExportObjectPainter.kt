@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasConnectFour
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidget
@@ -131,6 +132,7 @@ internal class CanvasExportObjectPainter(
                         height = ((crop.bottom - crop.top) * bitmap.height).roundToInt().coerceAtLeast(1),
                     ),
                     dstSize = IntSize(width = width.roundToInt().coerceAtLeast(1), height = height.roundToInt().coerceAtLeast(1)),
+                    colorFilter = canvasPhotoColorFilter(content.adjustments),
                 )
             } else {
                 drawRect(Color(MISSING_PHOTO_ARGB), size = extent)
@@ -188,6 +190,10 @@ internal class CanvasExportObjectPainter(
 
                 is CanvasWidget.Sticker -> {
                     text(widget.emoji, fontSize = STICKER_TEXT_SIZE)
+                }
+
+                is CanvasConnectFour -> {
+                    drawConnectFourBoard(widget, extent)
                 }
             }
         }

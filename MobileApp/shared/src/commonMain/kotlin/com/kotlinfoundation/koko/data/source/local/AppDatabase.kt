@@ -5,10 +5,12 @@ import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import com.kotlinfoundation.koko.data.source.local.dao.CanvasAssetDao
+import com.kotlinfoundation.koko.data.source.local.dao.CanvasBranchDao
 import com.kotlinfoundation.koko.data.source.local.dao.CanvasSavedWorkDao
 import com.kotlinfoundation.koko.data.source.local.dao.HuddleHistoryDao
 import com.kotlinfoundation.koko.data.source.local.dao.PeerProfileDao
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasAssetEntity
+import com.kotlinfoundation.koko.data.source.local.entity.CanvasBranchEntity
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasSavedWorkEntity
 import com.kotlinfoundation.koko.data.source.local.entity.CreditTransactionEntity
 import com.kotlinfoundation.koko.data.source.local.entity.ExampleEntity
@@ -20,6 +22,7 @@ import com.kotlinfoundation.koko.data.source.local.entity.PeerProfileEntity
 // Schema changes require a versioned migration; missing migrations fail without deleting data.
 @Database(
     entities = [
+        CanvasBranchEntity::class,
         CanvasAssetEntity::class,
         CanvasSavedWorkEntity::class,
         HuddleHistoryEntity::class,
@@ -28,7 +31,7 @@ import com.kotlinfoundation.koko.data.source.local.entity.PeerProfileEntity
         CreditTransactionEntity::class,
         ExampleEntity::class,
     ],
-    version = 4,
+    version = 5,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -39,6 +42,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun canvasSavedWorkDao(): CanvasSavedWorkDao
 
     abstract fun canvasAssetDao(): CanvasAssetDao
+
+    abstract fun canvasBranchDao(): CanvasBranchDao
     // Add new DAOs above — make_local.sh inserts here.
 }
 

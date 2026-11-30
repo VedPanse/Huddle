@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.domain.model.canvas
 
+import com.kotlinfoundation.koko.domain.model.CanvasAssetLimits
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingBoard
 
 /** Accepted shared content only. Tool selection, camera position, and edit drafts stay local. */
@@ -24,18 +25,11 @@ data class CanvasDocument(
                 (it.content as? CanvasContent.Ink)?.points?.size ?: 0
             } <= CanvasLimits.MAX_TOTAL_POINTS,
         ) { "The canvas contains too much ink." }
+        require(assetIds.size <= CanvasLimits.MAX_ASSETS) { "A canvas supports up to 256 distinct photos and files." }
     }
 
     val assetIds: Set<String>
-        get() =
-            elements
-                .mapNotNull {
-                    when (val content = it.content) {
-                        is CanvasContent.Photo -> content.assetId
-                        is CanvasContent.FileCard -> content.assetId
-                        else -> null
-                    }
-                }.toSet()
+        get() = elements.canvasAssetIds
 
     companion object {
         /** Preserves the original 4:3 coordinate system and line widths without flattening old work. */
@@ -66,6 +60,17 @@ data class CanvasDocument(
             )
     }
 }
+
+/** One media identity counts once even when several objects reuse its durable bytes. */
+internal val List<CanvasElement>.canvasAssetIds: Set<String>
+    get() =
+        mapNotNull { element ->
+            when (val content = element.content) {
+                is CanvasContent.Photo -> content.assetId
+                is CanvasContent.FileCard -> content.assetId
+                else -> null
+            }
+        }.toSet()
 
 /** A bounded, individually revisioned object; IDs survive editing, grouping, undo, and persistence. */
 data class CanvasElement(
@@ -131,6 +136,7 @@ sealed interface CanvasContent {
     data class Photo(
         val assetId: String,
         val crop: CanvasCrop = CanvasCrop(),
+        val adjustments: CanvasPhotoAdjustments = CanvasPhotoAdjustments(),
     ) : CanvasContent {
         init {
             requireCanvasId(assetId)
@@ -149,7 +155,7 @@ sealed interface CanvasContent {
                 name.isNotBlank() && name.length <= MAX_FILE_NAME_LENGTH &&
                     name.none {
                         it < ' '
-                    } && mimeType.length in 1..MAX_FILE_MIME_TYPE_LENGTH && sizeBytes in 1..MAX_FILE_CARD_BYTES,
+                    } && mimeType.length in 1..MAX_FILE_MIME_TYPE_LENGTH && sizeBytes in 1..CanvasAssetLimits.MAX_FILE_BYTES,
             ) { "Invalid shared file." }
         }
     }
@@ -251,7 +257,6 @@ private const val MIN_FONT_SIZE = 4.0
 private const val MAX_FONT_SIZE = 512.0
 private const val MAX_FILE_NAME_LENGTH = 160
 private const val MAX_FILE_MIME_TYPE_LENGTH = 100
-private const val MAX_FILE_CARD_BYTES = 2_097_152
 private const val MAX_SHAPE_OUTLINE_WIDTH = 1_000.0
 private const val MAX_FRAME_TITLE_LENGTH = 160
 private const val MAX_ACTIVITY_KIND_LENGTH = 48

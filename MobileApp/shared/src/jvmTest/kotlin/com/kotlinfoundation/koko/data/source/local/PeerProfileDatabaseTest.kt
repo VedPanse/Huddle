@@ -123,7 +123,7 @@ class PeerProfileDatabaseTest {
         Room
             .databaseBuilder<AppDatabase>(name = path.toString())
             .setDriver(BundledSQLiteDriver())
-            .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration)
+            .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration, canvasBranchMigration)
             .setQueryCoroutineContext(Dispatchers.Default)
             .build()
 }

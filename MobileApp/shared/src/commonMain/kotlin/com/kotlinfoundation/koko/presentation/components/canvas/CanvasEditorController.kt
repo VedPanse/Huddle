@@ -3,11 +3,15 @@ package com.kotlinfoundation.koko.presentation.components.canvas
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasTransform
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameAction
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasHostHandoffPresentation
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiEvent
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPngRenderer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
@@ -45,6 +49,14 @@ class CanvasEditorController(
             fitContent = ::fitContent,
         )
 
+    private val photos =
+        CanvasPhotoEditor(
+            currentState = { mutableState.value },
+            updateState = { mutableState.value = it },
+            commit = ::commit,
+            updateElement = objects::update,
+        )
+
     fun updateShared(shared: CanvasWorkspaceSharedState) {
         val state = mutableState.value
         if (sharedStateInvalidatesGesture(state, shared)) gestures.cancelGesture()
@@ -56,17 +68,28 @@ class CanvasEditorController(
             mutableState.value.copy(
                 error = message,
                 optimistic = if (message == null) mutableState.value.optimistic else emptyMap(),
+                photoPreview = if (message == null) mutableState.value.photoPreview else null,
             )
     }
 
-    /** File effects belong to the runtime; only their bounded presentation state enters this controller. */
-    fun reportFileAction(action: CanvasFileActionUiState?) {
-        change { it.copy(fileAction = action) }
+    /** Local effect status never changes canonical content or gesture/version authority. */
+    fun reportStatus(
+        fileAction: CanvasFileActionUiState? = mutableState.value.fileAction,
+        offline: CanvasOfflineUiState = mutableState.value.offline,
+        hostHandoff: CanvasHostHandoffPresentation? = mutableState.value.hostHandoff,
+    ) = change { it.copy(fileAction = fileAction, offline = offline, hostHandoff = hostHandoff) }
+
+    /** Complete an active gesture before the runtime drains its already queued canonical effects. */
+    fun pauseInput(paused: Boolean) {
+        if (paused && !mutableState.value.inputPaused) onUiEvent(CanvasWorkspaceUiEvent.PointerUp)
+        photos.cancel()
+        change { it.copy(inputPaused = paused) }
     }
 
     private val events = EditorEvents(this)
 
     fun onUiEvent(event: CanvasWorkspaceUiEvent) {
+        if (!event.preservesPhotoPreview) photos.cancel()
         events.dispatch(event)
     }
 
@@ -74,8 +97,15 @@ class CanvasEditorController(
     private class EditorEvents(
         private val owner: CanvasEditorController,
     ) {
+        private val snapshots = EditorSnapshots(owner)
+
         fun dispatch(event: CanvasWorkspaceUiEvent) {
             when (event) {
+                is CanvasWorkspaceUiEvent.HostHandoff -> Unit
+
+                // Consumed by Huddle's lifecycle owner.
+                is CanvasOfflineUiEvent -> owner.onEffect(CanvasWorkspaceEffect.Offline(event))
+
                 is CanvasWorkspaceUiEvent.CancelFileAction, is CanvasWorkspaceUiEvent.RetryFileAction,
                 is CanvasWorkspaceUiEvent.DismissFileAction, is CanvasWorkspaceUiEvent.RendererReady,
                 is CanvasWorkspaceUiEvent.SelectElement, is CanvasWorkspaceUiEvent.SidebarVisibilityChanged,
@@ -100,6 +130,10 @@ class CanvasEditorController(
                 is CanvasWorkspaceUiEvent.TransformSelection, is CanvasWorkspaceUiEvent.ShapeSelected,
                 is CanvasWorkspaceUiEvent.WidgetAction, is CanvasWorkspaceUiEvent.DownloadAsset,
                 -> objectEditing(event)
+
+                is CanvasWorkspaceUiEvent.PhotoAdjustmentsPreviewed, CanvasWorkspaceUiEvent.PhotoAdjustmentFinished,
+                is CanvasWorkspaceUiEvent.PhotoFilterSelected, CanvasWorkspaceUiEvent.ResetPhotoAdjustments,
+                -> owner.photos.handle(event)
 
                 CanvasWorkspaceUiEvent.RequestClear, CanvasWorkspaceUiEvent.ConfirmClear,
                 CanvasWorkspaceUiEvent.DismissClear, CanvasWorkspaceUiEvent.SelectAll,
@@ -178,6 +212,7 @@ class CanvasEditorController(
                     }
 
                     is CanvasWorkspaceUiEvent.PanelSelected -> {
+                        if (!event.panel.canOpenIn(mutableState.value)) return@with true
                         if (event.panel == CanvasPanel.REPLAY) {
                             gestures.cancelGesture()
                             change {
@@ -339,7 +374,7 @@ class CanvasEditorController(
                             commit(
                                 CanvasCommand.WidgetAction(
                                     it.id,
-                                    it.version,
+                                    event.expectedVersion ?: it.version,
                                     event.action,
                                 ),
                             )
@@ -361,11 +396,11 @@ class CanvasEditorController(
             with(owner) {
                 when (event) {
                     CanvasWorkspaceUiEvent.RequestClear -> {
-                        if (canClear()) change { it.copy(clearRequested = true, panel = CanvasPanel.NONE) }
+                        if (canClear) change { it.copy(clearRequested = true, panel = CanvasPanel.NONE) }
                     }
 
                     CanvasWorkspaceUiEvent.ConfirmClear -> {
-                        if (mutableState.value.clearRequested && canClear()) {
+                        if (mutableState.value.clearRequested && canClear) {
                             gestures.cancelGesture()
                             commit(CanvasCommand.Clear)
                         }
@@ -502,22 +537,11 @@ class CanvasEditorController(
             with(owner) {
                 when (event) {
                     is CanvasWorkspaceUiEvent.Export -> {
-                        onEffect(
-                            CanvasWorkspaceEffect.Export(
-                                event.scope,
-                                mutableState.value.selection,
-                                mutableState.value.viewport.bounds,
-                                renderer,
-                                mutableState.value.document,
-                            ),
-                        )
-                        change { it.copy(panel = CanvasPanel.NONE) }
+                        snapshots.export(event)
                     }
 
                     CanvasWorkspaceUiEvent.SavePrivateDraft -> {
-                        val state = mutableState.value
-                        onEffect(CanvasWorkspaceEffect.SavePrivateDraft(state.document.copy(elements = state.elements)))
-                        change { it.copy(panel = CanvasPanel.NONE) }
+                        snapshots.savePrivateDraft()
                     }
 
                     CanvasWorkspaceUiEvent.OpenHistory -> {
@@ -601,6 +625,38 @@ class CanvasEditorController(
         }
     }
 
+    /** Captures one completed local view without discarding pending edits when concurrent acceptance exceeds a budget. */
+    private class EditorSnapshots(
+        private val owner: CanvasEditorController,
+    ) {
+        fun export(event: CanvasWorkspaceUiEvent.Export) =
+            with(owner) {
+                val state = mutableState.value
+                prepare(state)?.let { document ->
+                    onEffect(
+                        CanvasWorkspaceEffect.Export(event.scope, state.selection, state.viewport.bounds, renderer, document),
+                    )
+                    change { it.copy(panel = CanvasPanel.NONE) }
+                }
+            }
+
+        fun savePrivateDraft() =
+            with(owner) {
+                prepare(mutableState.value)?.let { document ->
+                    onEffect(CanvasWorkspaceEffect.SavePrivateDraft(document))
+                    change { it.copy(panel = CanvasPanel.NONE) }
+                }
+            }
+
+        private fun prepare(state: CanvasWorkspaceUiState): CanvasDocument? =
+            try {
+                state.document.copy(elements = state.elements)
+            } catch (error: IllegalArgumentException) {
+                owner.change { it.copy(error = error.message) }
+                null
+            }
+    }
+
     private fun jump(
         personId: String,
         follow: Boolean,
@@ -643,7 +699,7 @@ class CanvasEditorController(
         presence(null)
     }
 
-    private fun canClear(): Boolean = mutableState.value.let { it.shared.isHost && it.canEdit && it.activeGameId == null }
+    private val canClear: Boolean get() = mutableState.value.let { it.shared.isHost && it.canEdit && it.activeGameId == null }
 
     private fun selectionBounds(): CanvasBounds? = unionBounds(mutableState.value.selectedElements.map { it.bounds })
 
@@ -658,6 +714,41 @@ class CanvasEditorController(
     companion object {
         const val MIN_ZOOM = MIN_ZOOM_STEP_FACTOR
         const val MAX_ZOOM = 8.0
+    }
+}
+
+private val CanvasWorkspaceUiEvent.preservesPhotoPreview: Boolean
+    get() =
+        when (this) {
+            is CanvasWorkspaceUiEvent.PhotoAdjustmentsPreviewed, CanvasWorkspaceUiEvent.PhotoAdjustmentFinished,
+            is CanvasWorkspaceUiEvent.PhotoFilterSelected, CanvasWorkspaceUiEvent.ResetPhotoAdjustments,
+            is CanvasWorkspaceUiEvent.Hover, is CanvasWorkspaceUiEvent.RendererReady,
+            -> true
+
+            else -> false
+        }
+
+private fun CanvasPanel.canOpenIn(state: CanvasWorkspaceUiState): Boolean = this != CanvasPanel.PHOTO || editablePhoto(state) != null
+
+private fun CanvasPhotoEditor.handle(event: CanvasWorkspaceUiEvent) {
+    when (event) {
+        is CanvasWorkspaceUiEvent.PhotoAdjustmentsPreviewed -> {
+            preview(event.adjustments)
+        }
+
+        CanvasWorkspaceUiEvent.PhotoAdjustmentFinished -> {
+            finish()
+        }
+
+        is CanvasWorkspaceUiEvent.PhotoFilterSelected -> {
+            filter(event.filter)
+        }
+
+        CanvasWorkspaceUiEvent.ResetPhotoAdjustments -> {
+            reset()
+        }
+
+        else -> {}
     }
 }
 

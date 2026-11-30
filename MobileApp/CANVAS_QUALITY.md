@@ -1,5 +1,7 @@
 # Canvas validation
 
+> Current quality result (November 29, 2026): strict formatting, detekt and Qodana pass with zero findings; 316 JVM and 227 Android host executions (including 50 previews) pass, alongside Android assembly, shared iOS source compilation and desktop packaging. The post-gate manual review and undo correction are complete with no remaining actionable findings. See [the current review](HUDDLE_CODE_REVIEW.md). Dated entries below preserve earlier evidence and limitations.
+
 The final pre-cleanup canvas gate run passed in 57 seconds (`/tmp/huddle-canvas-gates-4.log`).
 
 - Spotless 8.10.0 / ktlint 1.8.0: zero configured violations, with no new rule suppression.
@@ -113,3 +115,38 @@ The entrant explicitly removed web from product scope. Dated JS/Wasm/browser evi
 `/tmp/huddle-native-only-verified.log` passes strict Spotless/ktlint, 288 JVM tests and 165 normal Android host executions, with zero test failures/errors/skips. Android assembly, narrow iOS device/simulator Kotlin source compilation and Mac packaging pass. Separate preview recording completed and actual phone/desktop Huddles together PNGs were inspected. New tests exercise exact stable-ID membership and paging through actual bundled SQLite, deferred invitations, atomic invitation failure/cancellation, consent-gated seeded snapshots, game/media restoration and preservation of the original archive. No new hardware or picker observations are claimed.
 
 The separate detekt scan reports 1,529 findings and remains a failed analysis gate; passing formatting/tests do not imply a clean detekt result. No baseline or rule weakening was applied. Qodana separately completed with 1,021 findings (`/tmp/huddle-native-only-qodana.log`) and remains a failed analysis gate. Its local report is under ignored `build/reports/qodana/`; no cloud upload, baseline or automatic fixes were used.
+
+
+## Completed analyzer triage and manual follow-up — November 29, 2026
+
+The final undo correction passes `/tmp/huddle-undo-quality-gates.log`: strict Spotless, 316 JVM tests,
+227 Android host executions including 50 previews, Android assembly, current iOS source compilation
+and desktop packaging. No failures/errors/skips. Detekt and Qodana both exit 0 with zero findings;
+the completed Qodana report is `/tmp/huddle-undo-quality-qodana.log`. Source hashes match all 355
+maintained Kotlin/KTS inputs. No baseline or finding-threshold relaxation was introduced.
+
+Independent post-gate review found the preexisting same-object undo-chain defect and the correction
+then received fresh source/test reviews after the repeated gates. No actionable findings remain in
+scope. Details, intentional tooling exceptions and hardware limits are in `HUDDLE_CODE_REVIEW.md`.
+
+
+## Selected feature integration — November 29, 2026
+
+The five selected extensions now pass `/tmp/huddle-selected-final-gates.log`: strict Spotless/ktlint,
+520 JVM executions and 377 Android host executions including 62 recorded previews, with zero failures,
+errors or skips. Android debug assembly, shared iOS Arm64 source compilation and Mac packaging pass.
+The package passes deep strict signature verification; the pinned embedded helper's dry run confirms
+SDK linkage and starts no radios. Twelve new actual phone/desktop renders were inspected. No new
+physical-device session, picker/provider observation or GUI launch is claimed for these extensions.
+
+`/tmp/huddle-selected-final-detekt.log` and the final Qodana scan
+`/tmp/huddle-selected-final-qodana.log` both exit 0 with zero findings. All 458 maintained Kotlin/KTS
+files match the frozen analysis snapshot. No baseline, new blanket exception or finding-threshold relaxation
+was introduced. Reports and source-hash metadata remain local under ignored build output.
+
+Manual review corrections cover exact durable native handoff sealing, retryable private captures before
+navigation/close, domain enforcement of the existing 256-asset budget, completed optimistic photo export
+with safe overflow/recovery, delayed game version checks and deferred file delivery after a lost receipt.
+Independent focused follow-up reviews found no further actionable issues. The detailed report is
+[HUDDLE_CODE_REVIEW.md](HUDDLE_CODE_REVIEW.md). Shared Room version 5 migration preserves all old tables
+and records; physical acceptance of the new flows remains in `../CONTEST_ACCEPTANCE.md`.

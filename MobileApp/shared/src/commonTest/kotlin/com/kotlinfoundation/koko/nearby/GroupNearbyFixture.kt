@@ -28,6 +28,9 @@ internal class GroupNearbyFixture(
     val packets = mutableListOf<Packet>()
     var inviteDelivery: (suspend (Packet) -> Unit)? = null
 
+    /** Control-packet loss at the native boundary; a lost final page leaves normal framing incomplete. */
+    var packetDelivery: ((Packet) -> Boolean)? = null
+
     fun node(
         endpoint: String,
         profile: FakePeerProfileDao? = null,
@@ -96,11 +99,13 @@ internal class GroupNearbyFixture(
     ) {
         check(setOf(from, to) in connections)
         val message = inspector.accept("$from-$to", bytes)?.let(NearbyProtocol::decode)
-        nodes.getValue(to).transport.emit(NearbyTransportEvent.BytesReceived(from, bytes.copyOf()))
+        val packet = message?.let { Packet(from, to, it) }
+        if (packet != null) packets += packet
+        if (packet == null || packetDelivery?.invoke(packet) != false) {
+            nodes.getValue(to).transport.emit(NearbyTransportEvent.BytesReceived(from, bytes.copyOf()))
+        }
         if (message != null) {
-            val packet = Packet(from, to, message)
-            packets += packet
-            if (message is ActivityInviteRequest) inviteDelivery?.invoke(packet)
+            if (message is ActivityInviteRequest) inviteDelivery?.invoke(requireNotNull(packet))
         }
     }
 
@@ -186,6 +191,8 @@ internal class GroupAssetDao : CanvasAssetDao {
     private val rows = mutableMapOf<String, CanvasAssetEntity>()
     val reads = mutableListOf<String>()
     var beforeRead: suspend (String) -> Unit = {}
+
+    override suspend fun exists(id: String): Boolean = id in rows
 
     override suspend fun getById(id: String): CanvasAssetEntity? {
         reads += id

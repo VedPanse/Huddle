@@ -2,6 +2,7 @@ package com.kotlinfoundation.koko.presentation.canvas
 
 import com.benasher44.uuid.uuid4
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
+import com.kotlinfoundation.koko.data.repository.CanvasBranchRepository
 import com.kotlinfoundation.koko.data.repository.CanvasStorageRepository
 import com.kotlinfoundation.koko.data.repository.DrawingSession
 import com.kotlinfoundation.koko.data.repository.NearbyRoomRepository
@@ -53,6 +54,7 @@ internal class HuddleCanvasRuntime(
     private val onError: (Throwable) -> Unit,
     private val onHistory: () -> Unit,
     private val onLeave: () -> Unit,
+    private val nowEpochMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val actions = RuntimeEffects(this)
     private val projection = RuntimeProjection(this)
@@ -102,6 +104,10 @@ internal class HuddleCanvasRuntime(
                 when (effect) {
                     is CanvasWorkspaceEffect.Commit -> {
                         actions.commit(effect.command)
+                    }
+
+                    is CanvasWorkspaceEffect.Offline -> {
+                        offline?.handle(effect.event)
                     }
 
                     is CanvasWorkspaceEffect.ImportPhoto,
@@ -162,6 +168,24 @@ internal class HuddleCanvasRuntime(
                     refreshPrivate()
                 } else {
                     requireNotNull(nearby) { "Nearby canvas editing is unavailable." }.submitCanvas(command).getOrThrow()
+                }
+            }
+        }
+
+        /** A successful navigation flush must include the latest editable private authority, even after a dropped autosave. */
+        fun checkpointPrivate(): Result<Unit> =
+            with(owner) {
+                val document = privateHost?.document?.takeIf { privateMode && selectedWork?.kind != CanvasSavedWorkKind.HUDDLE }
+                document?.let { projection.checkpoint(it, CanvasSavedWorkKind.DRAFT) } ?: Result.success(Unit)
+            }
+
+        /** Drain older queued work before retrying a private capture that could not fit in the bounded queue. */
+        suspend fun flushClosed(privateCapture: Result<Unit>) {
+            with(owner) {
+                val flushed = checkpoints.flush()
+                flushed.onFailure(onError)
+                if (flushed.isSuccess && privateCapture.isFailure && checkpointPrivate().isSuccess) {
+                    checkpoints.flush().onFailure(onError)
                 }
             }
         }
@@ -245,9 +269,9 @@ internal class HuddleCanvasRuntime(
         fun checkpoint(
             document: CanvasDocument,
             kind: CanvasSavedWorkKind,
-        ) {
+        ): Result<Unit> =
             with(owner) {
-                if (storage == null) return
+                if (storage == null) return Result.success(Unit)
                 checkpoints.record(document, kind) {
                     val saved = selectedWork?.takeIf { it.id == document.id }
                     val time = projection.now()
@@ -271,7 +295,6 @@ internal class HuddleCanvasRuntime(
                     CanvasCheckpointJournal.Metadata(saved, owner, participants, time, projection.visibleDocumentIds())
                 }
             }
-        }
 
         fun visibleDocumentIds(): Set<String> =
             with(owner) {
@@ -360,7 +383,7 @@ internal class HuddleCanvasRuntime(
                 requireNotNull(storage) { "Canvas storage is unavailable." }
             }
 
-        fun now(): Long = Clock.System.now().toEpochMilliseconds()
+        fun now(): Long = owner.nowEpochMillis()
 
         fun fileContext(): CanvasFileContext {
             with(owner) {
@@ -374,6 +397,26 @@ internal class HuddleCanvasRuntime(
                     gameId = state.activeGameId,
                     replayIndex = state.replayIndex,
                     connectionStatus = if (privateMode) null else session.state.value.status,
+                    activityId =
+                        if (privateMode) {
+                            null
+                        } else {
+                            nearby
+                                ?.peopleState
+                                ?.value
+                                ?.activity
+                                ?.id
+                        },
+                    hostProfileId =
+                        if (privateMode) {
+                            null
+                        } else {
+                            nearby
+                                ?.peopleState
+                                ?.value
+                                ?.activity
+                                ?.hostProfileId
+                        },
                 )
             }
         }
@@ -400,6 +443,7 @@ internal class HuddleCanvasRuntime(
     private var closed = false
     private var fileViewEpoch = 0L
     private var fileActionQueued = false
+    private var offline: CanvasBranchesRuntime? = null
     private val fileOperations =
         CanvasFileOperations(
             assets = assets,
@@ -417,9 +461,19 @@ internal class HuddleCanvasRuntime(
             commit = actions::commit,
         )
     private val fileActions =
-        CanvasFileActions(scope, projection::fileContext, editor::reportFileAction) { effect ->
+        CanvasFileActions(scope, projection::fileContext, { editor.reportStatus(fileAction = it) }) { effect ->
             fileOperations.execute(effect, this)
         }
+    val inputGate = CanvasInputGate(editor, projection::invalidateFileActions)
+    val handoffCheckpoint =
+        CanvasHandoffCheckpoint(
+            nearby,
+            session,
+            checkpoints,
+            { flush() },
+            projection::now,
+            projection::visibleDocumentIds,
+        )
 
     init {
         scope.launch {
@@ -527,6 +581,36 @@ internal class HuddleCanvasRuntime(
         }
     }
 
+    /** Installs local branch effects after lifecycle navigation is available; legacy sessions stay unchanged. */
+    fun enableOfflineCopies(
+        branches: CanvasBranchRepository,
+        onModeChanged: (privateMode: Boolean) -> Unit,
+    ) {
+        val native = nearby ?: return
+        val saved = storage ?: return
+        check(offline == null) { "Offline copies are already configured." }
+        offline =
+            CanvasBranchesRuntime(
+                scope,
+                editor,
+                native,
+                CanvasBranchServices(branches, saved, assets),
+                CanvasBranchNavigation(
+                    isPrivate = { privateMode },
+                    flush = { flush().getOrThrow() },
+                    openWork = { work ->
+                        openPrivate(CanvasDocumentCodec.decode(work.documentJson), work)
+                        onModeChanged(true)
+                    },
+                    openLive = {
+                        openLive()
+                        onModeChanged(false)
+                    },
+                    pause = inputGate::offline,
+                ),
+            )
+    }
+
     /** Switching views never replaces the native host's live document. */
     fun openLive() {
         projection.invalidateFileActions()
@@ -611,12 +695,14 @@ internal class HuddleCanvasRuntime(
             effects.send(QueuedEffect.Barrier(complete))
             complete.await()
         }
-        return checkpoints.flush()
+        val privateCapture = actions.checkpointPrivate()
+        return if (privateCapture.isFailure) privateCapture else checkpoints.flush()
     }
 
     /** The final write uses a short-lived scope because ViewModel's own scope is already cancelled. */
     fun close() {
         if (closed) return
+        val privateCapture = actions.checkpointPrivate()
         nearby?.let { repository ->
             val live = repository.canvasState.value
             val room = session.state.value
@@ -633,6 +719,7 @@ internal class HuddleCanvasRuntime(
             }
         }
         closed = true
+        offline?.close()
         fileActions.close()
         effects.close()
         previews.close()
@@ -641,7 +728,7 @@ internal class HuddleCanvasRuntime(
         val finalScope = CoroutineScope(scope.coroutineContext.minusKey(Job) + SupervisorJob())
         finalScope.launch {
             try {
-                withContext(NonCancellable) { checkpoints.flush().onFailure(onError) }
+                withContext(NonCancellable) { actions.flushClosed(privateCapture) }
             } finally {
                 finalScope.cancel()
             }

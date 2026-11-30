@@ -97,7 +97,7 @@ internal class NearbyStudioMembership(
         val pending = invitations.outgoing.filter { it.activityId == host.id && it.person.profile.id == profileId }
         pending.forEach { invitations.removeOutgoing(it.id) }
         val admittedEndpoint = host.withdraw(profileId)
-        admittedEndpoint?.let { canvas.disconnected(it) }
+        admittedEndpoint?.let { canvas.disconnected(it, revoked = true) }
         (pending.map { it.endpointId } + listOfNotNull(admittedEndpoint)).distinct().forEach {
             send(it, ActivityEndedResponse(host.id))
         }

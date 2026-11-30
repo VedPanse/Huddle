@@ -6,14 +6,14 @@ Method: count nonblank lines, including comments and literal data, in authored r
 
 | Source bucket | Files | Nonblank lines |
 | --- | ---: | ---: |
-| Common Kotlin (all targets) | 232 | 25,790 |
+| Common Kotlin (all targets) | 288 | 33,042 |
 | Android Kotlin | 12 | 973 |
 | JVM Kotlin | 14 | 1,288 |
 | iOS Kotlin | 14 | 822 |
 | iOS Swift wrapper/nearby adapter | 3 | 496 |
 | macOS Swift nearby adapter | 1 | 336 |
 
-Universal `commonMain` Kotlin: **89.3% of authored runtime Kotlin** (25,790/28,873 nonblank lines).
-Including the authored Swift adapters in the denominator: **86.8%** (25,790/29,705).
+Universal `commonMain` Kotlin: **91.5% of authored runtime Kotlin** (33,042/36,125 nonblank lines).
+Including the authored Swift adapters in the denominator: **89.4%** (33,042/36,957).
 
 These are reproducible source-sharing measurements, not a contest score, executable coverage, or proof that native capabilities work on a target. See [CONTEST_TODO.md](CONTEST_TODO.md) for platform implementation and physical acceptance boundaries.

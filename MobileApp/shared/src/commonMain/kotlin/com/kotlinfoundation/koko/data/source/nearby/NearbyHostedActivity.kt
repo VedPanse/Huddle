@@ -9,6 +9,7 @@ import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingStroke
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
+import com.kotlinfoundation.koko.domain.model.drawing.requireValidDrawingId
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityState
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyInvitationStatus
@@ -18,16 +19,23 @@ import com.kotlinfoundation.koko.domain.model.nearby.NearbyLimits
 /** Host-only authority. Public connections never appear in this activity until explicit admission. */
 internal class NearbyHostedActivity(
     private var owner: PeerProfile,
+    val id: String = uuid4().toString(),
 ) {
-    val id: String = uuid4().toString()
     private val drawing = NearbyActivityDrawing(id) { participants }
     val studio = NearbyStudioRoster()
     val presentation: NearbyActivityState get() = NearbyActivityState(id, owner.id, studio.phase, studio.invitees)
     val board: DrawingBoard get() = drawing.board
     private val admitted = linkedMapOf<String, PeerProfile>()
     private val credentials = linkedMapOf<String, String>()
+    private val pendingHandoffResume = mutableSetOf<String>()
     val endpoints: Set<String> get() = admitted.keys.toSet()
     val hasGuests: Boolean get() = admitted.isNotEmpty()
+    val hasDisconnectedMembers: Boolean
+        get() = pendingHandoffResume.isNotEmpty() || credentials.keys != admitted.values.map { it.id }.toSet()
+
+    init {
+        requireValidDrawingId(id)
+    }
 
     fun admit(
         endpointId: String,
@@ -58,6 +66,7 @@ internal class NearbyHostedActivity(
             "This person needs a new activity invitation."
         }
         admit(endpointId, profile)
+        pendingHandoffResume -= profile.id
     }
 
     fun remove(
@@ -66,6 +75,7 @@ internal class NearbyHostedActivity(
     ): Boolean {
         val removed = admitted.remove(endpointId) ?: return false
         if (revoke) credentials.remove(removed.id)
+        if (revoke) pendingHandoffResume -= removed.id
         studio.mark(removed.id, if (revoke) NearbyInvitationStatus.LEFT else NearbyInvitationStatus.UNAVAILABLE)
         return true
     }
@@ -75,6 +85,7 @@ internal class NearbyHostedActivity(
         val endpoint = admitted.entries.firstOrNull { it.value.id == profileId }?.key
         endpoint?.let { admitted.remove(it) }
         credentials.remove(profileId)
+        pendingHandoffResume -= profileId
         studio.remove(profileId)
         return endpoint
     }
@@ -138,6 +149,38 @@ internal class NearbyHostedActivity(
     private val participants: List<Participant>
         get() =
             listOf(Participant(owner.id, owner.displayName)) + admitted.values.map { Participant(it.id, it.displayName) }
+
+    companion object {
+        /** Installs only proof-bound peers after the old host's irreversible promotion decision. */
+        fun fromHandoff(
+            owner: PeerProfile,
+            id: String,
+            members: Map<String, PeerProfile>,
+            credentials: Map<String, String>,
+        ): NearbyHostedActivity {
+            require(
+                members.size < NearbyLimits.MAX_PARTICIPANTS && members.values
+                    .map { it.id }
+                    .distinct()
+                    .size == members.size,
+            )
+            require(members.values.none { it.id == owner.id } && credentials.keys == members.values.map { it.id }.toSet())
+            require(
+                credentials.values.all { value ->
+                    value.length == RESUME_CREDENTIAL_LENGTH && value.all { it in '0'..'9' || it in 'a'..'f' }
+                },
+            ) { "Invalid successor resume credentials." }
+            return NearbyHostedActivity(owner, id).also { activity ->
+                activity.credentials.putAll(credentials)
+                members.forEach { (endpoint, profile) ->
+                    activity.studio.select(profile)
+                    activity.admit(endpoint, profile)
+                    activity.pendingHandoffResume += profile.id
+                }
+                activity.studio.open()
+            }
+        }
+    }
 }
 
 private const val RESUME_CREDENTIAL_LENGTH = 32

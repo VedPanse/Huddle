@@ -40,6 +40,7 @@ internal fun CanvasLiveState.asWorkspace(
         readOnly = room.status != RoomConnectionStatus.CONNECTED || !ready,
         leases = leases,
         canStartGame = room.isHost && room.status == RoomConnectionStatus.CONNECTED,
+        canPassHosting = canPassHosting(room, nearby),
         games =
             games.values.map { game ->
                 CanvasGameUiState(
@@ -68,4 +69,13 @@ internal fun CanvasLiveState.asWorkspace(
                 )
             },
     )
+}
+
+private fun CanvasLiveState.canPassHosting(
+    room: DrawingRoomState,
+    nearby: NearbyPeopleState?,
+): Boolean {
+    val connectedHost = room.isHost && ready && room.status == RoomConnectionStatus.CONNECTED
+    val openNativeCanvas = nearby?.activity?.phase == NearbyActivityPhase.CANVAS && nearby.hostHandoff == null
+    return connectedHost && openNativeCanvas && games.values.none { it.phase == DrawGuessPhase.DRAWING }
 }

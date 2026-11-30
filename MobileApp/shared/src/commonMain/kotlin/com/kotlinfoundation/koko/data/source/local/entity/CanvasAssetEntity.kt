@@ -5,6 +5,8 @@ import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
+import com.kotlinfoundation.koko.domain.model.copyCanvasAssetBytes
+import com.kotlinfoundation.koko.domain.model.ownedCanvasAssetBytes
 
 @Entity(tableName = "canvas_asset")
 data class CanvasAssetEntity(
@@ -21,6 +23,7 @@ data class CanvasAssetEntity(
 )
 
 fun CanvasAssetEntity.toModel(): CanvasAsset =
-    CanvasAsset(id, name, mimeType, width, height, sha256, bytes.toList(), CanvasAssetKind.valueOf(kind))
+    CanvasAsset(id, name, mimeType, width, height, sha256, ownedCanvasAssetBytes(bytes.copyOf()), CanvasAssetKind.valueOf(kind))
 
-fun CanvasAsset.toEntity(): CanvasAssetEntity = CanvasAssetEntity(id, name, mimeType, width, height, sha256, bytes.toByteArray(), kind.name)
+fun CanvasAsset.toEntity(): CanvasAssetEntity =
+    CanvasAssetEntity(id, name, mimeType, width, height, sha256, bytes.copyCanvasAssetBytes(), kind.name)

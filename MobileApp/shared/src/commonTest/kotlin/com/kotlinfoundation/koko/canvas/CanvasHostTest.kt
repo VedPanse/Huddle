@@ -41,14 +41,7 @@ class CanvasHostTest {
             )
         assertFailsWith<IllegalArgumentException> { host.apply(edit, "guest", 4_999) }
         host.apply(edit, "guest", 5_000)
-        assertEquals(
-            "Guest edit",
-            (
-                host.document.elements
-                    .single()
-                    .content as CanvasContent.Note
-            ).text,
-        )
+        assertEquals("Guest edit", noteText(host))
         assertFailsWith<IllegalArgumentException> { host.apply(edit.copy(id = "stale"), "guest", 5_001) }
         assertEquals(2L, host.document.revision)
         assertEquals("guest", host.leases(5_001).single().actorId)
@@ -102,6 +95,100 @@ class CanvasHostTest {
     }
 
     @Test
+    fun `consecutive edits of one object support repeated undo and redo cycles`() {
+        val host = CanvasHost("host")
+        host.apply(operation("add", CanvasCommand.Add(element("note"))), "host", 0)
+        editNote(host, "first-edit", "First")
+        editNote(host, "second-edit", "Second")
+
+        repeat(2) { cycle ->
+            host.apply(operation("undo-second-$cycle", CanvasCommand.Undo), "host", 0)
+            assertEquals("First", noteText(host))
+            assertTrue(host.canUndo("host"))
+            host.apply(operation("undo-first-$cycle", CanvasCommand.Undo), "host", 0)
+            assertEquals("Hello", noteText(host))
+            assertTrue(host.canUndo("host"))
+            host.apply(operation("undo-add-$cycle", CanvasCommand.Undo), "host", 0)
+            assertTrue(host.document.elements.isEmpty())
+            assertFalse(host.canUndo("host"))
+
+            host.apply(operation("redo-add-$cycle", CanvasCommand.Redo), "host", 0)
+            assertEquals("Hello", noteText(host))
+            assertTrue(host.canRedo("host"))
+            host.apply(operation("redo-first-$cycle", CanvasCommand.Redo), "host", 0)
+            assertEquals("First", noteText(host))
+            assertTrue(host.canRedo("host"))
+            host.apply(operation("redo-second-$cycle", CanvasCommand.Redo), "host", 0)
+            assertEquals("Second", noteText(host))
+            assertFalse(host.canRedo("host"))
+        }
+    }
+
+    @Test
+    fun `independent object actions do not interrupt an earlier objects undo and redo chain`() {
+        val host = CanvasHost("host")
+        host.apply(operation("add-note", CanvasCommand.Add(element("note"))), "host", 0)
+        host.apply(operation("add-other", CanvasCommand.Add(element("other"))), "host", 0)
+        editNote(host, "edit-note", "Edited")
+
+        host.apply(operation("undo-edit", CanvasCommand.Undo), "host", 0)
+        assertEquals("Hello", noteText(host))
+        host.apply(operation("undo-other", CanvasCommand.Undo), "host", 0)
+        assertEquals(listOf("note"), host.document.elements.map { it.id })
+        assertTrue(host.canUndo("host"))
+        host.apply(operation("undo-note", CanvasCommand.Undo), "host", 0)
+        assertTrue(host.document.elements.isEmpty())
+
+        host.apply(operation("redo-note", CanvasCommand.Redo), "host", 0)
+        assertEquals("Hello", noteText(host))
+        host.apply(operation("redo-other", CanvasCommand.Redo), "host", 0)
+        assertEquals(listOf("note", "other"), host.document.elements.map { it.id })
+        assertTrue(host.canRedo("host"))
+        host.apply(operation("redo-edit", CanvasCommand.Redo), "host", 0)
+        assertEquals("Edited", noteText(host))
+        assertEquals("Hello", noteText(host, "other"))
+    }
+
+    @Test
+    fun `undoing a later local edit does not revive history across another persons edit`() {
+        val host = CanvasHost("host", participants = setOf("host", "guest"))
+        host.apply(operation("add", CanvasCommand.Add(element("note"))), "host", 0)
+        editNote(host, "first-edit", "First")
+        // Even identical text is another person's accepted revision, not a local history link.
+        editNote(host, "guest-edit", "First", actorId = "guest", nowMillis = 5_000)
+        editNote(host, "later-edit", "Later local edit", nowMillis = 10_000)
+
+        host.apply(operation("undo-later", CanvasCommand.Undo), "host", 10_000)
+        assertEquals("First", noteText(host))
+        assertFalse(host.canUndo("host"))
+        val restored = host.document
+        assertFailsWith<IllegalArgumentException> { host.apply(operation("unsafe-undo", CanvasCommand.Undo), "host", 10_000) }
+        assertEquals(restored, host.document)
+        assertTrue(host.canRedo("host"))
+        host.apply(operation("redo-later", CanvasCommand.Redo), "host", 10_000)
+        assertEquals("Later local edit", noteText(host))
+        host.apply(operation("undo-later-again", CanvasCommand.Undo), "host", 10_000)
+        assertEquals("First", noteText(host))
+        assertFalse(host.canUndo("host"))
+    }
+
+    @Test
+    fun `another persons edit after undo keeps redo unsafe`() {
+        val host = CanvasHost("host", participants = setOf("host", "guest"))
+        host.apply(operation("add", CanvasCommand.Add(element("note"))), "host", 0)
+        editNote(host, "edit", "Local edit")
+        host.apply(operation("undo", CanvasCommand.Undo), "host", 0)
+        assertTrue(host.canRedo("host"))
+        editNote(host, "guest-edit", "Guest contribution", actorId = "guest", nowMillis = 5_000)
+
+        assertFalse(host.canRedo("host"))
+        val accepted = host.document
+        assertFailsWith<IllegalArgumentException> { host.apply(operation("unsafe-redo", CanvasCommand.Redo), "host", 10_000) }
+        assertEquals(accepted, host.document)
+        assertEquals("Guest contribution", noteText(host))
+    }
+
+    @Test
     fun `undo cannot overwrite someone else's later contribution`() {
         val host = CanvasHost("host", participants = setOf("host", "guest"))
         host.apply(operation("add", CanvasCommand.Add(element("a"))), "host", 0)
@@ -113,14 +200,7 @@ class CanvasHostTest {
         )
         assertFalse(host.canUndo("host"))
         assertFailsWith<IllegalArgumentException> { host.apply(operation("unsafe-undo", CanvasCommand.Undo), "host", 10_000) }
-        assertEquals(
-            "Keep this",
-            (
-                host.document.elements
-                    .single()
-                    .content as CanvasContent.Note
-            ).text,
-        )
+        assertEquals("Keep this", noteText(host, "a"))
     }
 
     @Test
@@ -149,13 +229,11 @@ class CanvasHostTest {
             0,
         )
         host.apply(operation("vote", CanvasCommand.WidgetAction("vote", 1, CanvasWidgetAction.Vote(1))), "guest", 50)
-        val vote = (
-            (
-                host.document.elements
-                    .single()
-                    .content as CanvasContent.Widget
-            ).widget as CanvasWidget.Vote
-        )
+        val voteContent =
+            host.document.elements
+                .single()
+                .content as CanvasContent.Widget
+        val vote = voteContent.widget as CanvasWidget.Vote
         assertEquals(mapOf("guest" to 1), vote.votes)
         assertForgedVoteRejected(host, vote)
         host.apply(
@@ -164,13 +242,9 @@ class CanvasHostTest {
             5_000,
         )
         host.apply(operation("start-timer", CanvasCommand.WidgetAction("timer", 1, CanvasWidgetAction.StartTimer)), "guest", 7_000)
-        val timer = (
-            (
-                host.document.elements
-                    .first { it.id == "timer" }
-                    .content as CanvasContent.Widget
-            ).widget as CanvasWidget.Timer
-        )
+        val timerElement = host.document.elements.first { it.id == "timer" }
+        val timerContent = timerElement.content as CanvasContent.Widget
+        val timer = timerContent.widget as CanvasWidget.Timer
         assertEquals(7_000L, timer.startedAtMillis)
         host.apply(
             operation("add-die", CanvasCommand.Add(element("die").copy(content = CanvasContent.Widget(CanvasWidget.Dice())))),
@@ -178,16 +252,10 @@ class CanvasHostTest {
             7_000,
         )
         host.apply(operation("roll", CanvasCommand.WidgetAction("die", 1, CanvasWidgetAction.RollDice)), "guest", 7_000)
-        assertEquals(
-            6,
-            (
-                (
-                    host.document.elements
-                        .first { it.id == "die" }
-                        .content as CanvasContent.Widget
-                ).widget as CanvasWidget.Dice
-            ).value,
-        )
+        val dieElement = host.document.elements.first { it.id == "die" }
+        val dieContent = dieElement.content as CanvasContent.Widget
+        val die = dieContent.widget as CanvasWidget.Dice
+        assertEquals(6, die.value)
     }
 
     @Test
@@ -241,6 +309,30 @@ class CanvasHostTest {
         id: String,
         command: CanvasCommand,
     ) = CanvasOperation(id, 0, command)
+
+    private fun editNote(
+        host: CanvasHost,
+        operationId: String,
+        text: String,
+        actorId: String = "host",
+        nowMillis: Long = 0,
+    ) {
+        val original = host.document.elements.single { it.id == "note" }
+        host.apply(
+            operation(operationId, CanvasCommand.Update(original.id, original.version, original.copy(content = CanvasContent.Note(text)))),
+            actorId,
+            nowMillis,
+        )
+    }
+
+    private fun noteText(
+        host: CanvasHost,
+        id: String = "note",
+    ): String {
+        val element = host.document.elements.single { it.id == id }
+        val note = element.content as CanvasContent.Note
+        return note.text
+    }
 
     private fun element(
         id: String,

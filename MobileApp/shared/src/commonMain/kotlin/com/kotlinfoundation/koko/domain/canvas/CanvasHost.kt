@@ -25,6 +25,9 @@ class CanvasHost(
     private var members = participants + hostId
     private val seen = mutableSetOf<String>()
     private val versions = document.elements.associate { it.id to it.version }.toMutableMap()
+    private val authors = document.elements.associate { it.id to it.authorId }.toMutableMap()
+    private val contentKinds = document.elements.associate { it.id to it.content::class }.toMutableMap()
+    private val deletedGenerations = mutableMapOf<String, Long>()
     private val editLeases = mutableMapOf<String, CanvasLease>()
     private val history =
         CanvasUndoHistory(versions, { id, actor -> editLeases[id]?.actorId.let { it == null || it == actor } }) { changes, actor, now ->
@@ -88,6 +91,12 @@ class CanvasHost(
                 commit(mapOf(element.id to element), actorId, nowMillis, acquireLeases = false)
             }
 
+            is CanvasCommand.Merge -> {
+                val authority = CanvasMergeAuthority(versions, authors, contentKinds, deletedGenerations, editLeases)
+                val changes = CanvasMergePolicy.prepare(command, document, actorId, authority)
+                commit(changes, actorId, nowMillis)
+            }
+
             CanvasCommand.Clear -> {
                 clear(actorId)
             }
@@ -111,6 +120,7 @@ class CanvasHost(
     ) {
         when (command) {
             is CanvasCommand.Add -> {
+                require(versions.size < MAX_TRACKED_CANVAS_IDS) { "Save this board and start a new huddle." }
                 require(command.element.id !in versions) { "This object identifier has already been used." }
                 CanvasWidgetPolicy.validateNew(command.element.content)
                 commit(mapOf(command.element.id to command.element.copy(authorId = actorId)), actorId, nowMillis)
@@ -187,9 +197,13 @@ class CanvasHost(
         versions.putAll(nextVersions)
         changes.keys.forEach { id ->
             if (after[id] == null) {
+                deletedGenerations[id] = document.generation
                 editLeases.remove(id)
-            } else if (acquireLeases) {
-                editLeases[id] = CanvasLease(id, actorId, nowMillis + CanvasLimits.LEASE_MILLIS)
+            } else {
+                authors[id] = requireNotNull(after[id]).authorId
+                contentKinds[id] = requireNotNull(after[id]).content::class
+                deletedGenerations.remove(id)
+                if (acquireLeases) editLeases[id] = CanvasLease(id, actorId, nowMillis + CanvasLimits.LEASE_MILLIS)
             }
         }
         if (record) {
@@ -204,6 +218,7 @@ class CanvasHost(
         validateDocument(cleared)
         document = cleared
         versions.putAll(nextVersions)
+        deletedGenerations.clear()
         editLeases.clear()
         history.clear()
     }

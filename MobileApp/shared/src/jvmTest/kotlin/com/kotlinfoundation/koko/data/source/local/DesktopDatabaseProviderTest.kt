@@ -93,7 +93,7 @@ class DesktopDatabaseProviderTest {
     private fun open(directory: File): AppDatabase =
         DatabaseProviderImpl(directory)
             .provideAppDatabaseBuilder()
-            .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration)
+            .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration, canvasBranchMigration)
             .setQueryCoroutineContext(Dispatchers.Default)
             .build()
 

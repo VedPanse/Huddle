@@ -1,6 +1,7 @@
 package com.kotlinfoundation.koko.domain.canvas
 
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasConnectFour
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidget
@@ -39,6 +40,21 @@ internal object CanvasWidgetPolicy {
                     require(widget is CanvasWidget.Dice) { "This widget is not a die." }
                     widget.copy(value = rollDie().also { require(it in 1..DIE_SIDES) { "Invalid host die result." } })
                 }
+
+                CanvasWidgetAction.JoinConnectFour -> {
+                    require(widget is CanvasConnectFour) { "This widget is not Connect Four." }
+                    widget.join(actorId)
+                }
+
+                is CanvasWidgetAction.PlayConnectFour -> {
+                    require(widget is CanvasConnectFour) { "This widget is not Connect Four." }
+                    widget.play(actorId, action.column)
+                }
+
+                CanvasWidgetAction.ResetConnectFour -> {
+                    require(widget is CanvasConnectFour) { "This widget is not Connect Four." }
+                    widget.restart(actorId)
+                }
             }
         return element.copy(content = CanvasContent.Widget(changed))
     }
@@ -47,6 +63,9 @@ internal object CanvasWidgetPolicy {
         val widget = (content as? CanvasContent.Widget)?.widget
         require(widget !is CanvasWidget.Vote || widget.votes.isEmpty()) { "New votes cannot contain other people's answers." }
         require(widget !is CanvasWidget.Timer || widget.startedAtMillis == null) { "Start timers with the timer action." }
+        require(widget !is CanvasConnectFour || (widget.players.isEmpty() && widget.moves.isEmpty())) {
+            "New Connect Four boards start with empty seats."
+        }
     }
 
     fun validateEdit(
@@ -74,6 +93,10 @@ internal object CanvasWidgetPolicy {
             }
 
             is CanvasWidget.Sticker -> {}
+
+            is CanvasConnectFour -> {
+                require(next == old) { "Use Connect Four actions to join or play." }
+            }
         }
     }
 

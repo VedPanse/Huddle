@@ -13,12 +13,16 @@ The Freeform-inspired workspace has a plain black board, a desktop huddles sideb
 - Independent pan and zoom, with shared world coordinates.
 - Pen, highlighter, whole-stroke eraser, select, hand, undo and redo.
 - Text, sticky notes, photos, rectangles, ellipses, lines, arrows and frames.
-- Move, resize, rotate, group, duplicate and reorder objects; nondestructive photo cropping.
+- Move, resize, rotate, group, duplicate and reorder objects.
+- Nondestructive photo cropping, filters, brightness, contrast, saturation and warmth, with matching PNG export.
 - Drawing, photo annotation and ideas-board templates.
 - Live ink previews, edit reservations, presence, Jump and Follow.
-- Votes, timers, dice, stickers and explicit-download file/PDF cards.
+- Votes, timers, dice, stickers and explicit-download file/PDF cards up to 32 MiB, with byte progress, cancellation and admitted reconnect resume.
 - Draw & Guess with a Join/Watch lobby, private artist clues, timed turns, scoring and completed-round galleries.
+- Connect Four with two explicit seats, validated turns, win/draw detection and rematches.
 - Local private drafts, accepted-huddle archives, editable copies, bounded previews and replay of saved changes.
+- Durable offline copies with explicit three-way merge review in the original continuing room.
+- Consensual hosting transfer to an admitted person while both apps stay open.
 - PNG export of the viewport, selection or whole canvas.
 - File-action stages, cancellation during preparation and safe explicit retry, without blocking drawing.
 
@@ -69,9 +73,13 @@ For iPhone, open `MobileApp/iosApp/iosApp.xcodeproj` in Xcode, select the `iosAp
 
 1. On Android/Mac/iPhone, choose a profile, allow nearby permissions, and keep Bluetooth enabled. Install dependencies and make the test photo available locally before disconnecting external internet. Shared Wi-Fi/hotspot is unnecessary.
 2. Tap nearby people to invite them immediately. Accepting opens the guest waiting room while the inviter chooses **Create huddle**, then **New huddle** or a compatible past board. Everyone admitted enters that canvas automatically; later acceptances join the open board. Declining grants no canvas access. Use **Start a private canvas** to edit alone when no studio is active.
-3. Draw on two devices; pan only one; select/move a note; undo your own accepted change. Add a photo, annotate/crop it, and explicitly export PNG. Fetch a file card only through its **Save file** action.
-4. From Canvas → Add, create Draw & Guess. At least two admitted people must choose Join before the host starts. Show both artist and guesser views; finish a round and view the result.
+3. Draw on two devices; pan only one; select/move a note; undo your own accepted change. Add a photo, annotate/crop/filter it, and explicitly export PNG. Fetch a file card only through its **Save file** action; larger downloads show actual bytes and can resume after an admitted same-room reconnect while both apps stay open.
+4. From Canvas → Add, create Draw & Guess or Connect Four. Draw & Guess needs two joined players before the host starts; Connect Four uses two explicit seats and host-validated turns.
 5. Leave normally to flush saved work. Scroll to Past huddles and reopen a saved result read-only, or edit a copy.
+
+People → **Pass hosting** deliberately transfers a running canvas to an admitted successor who accepts;
+games and undo start fresh. Canvas → **Offline copies** keeps a private fork and offers explicit merge
+review after rejoining the original continuing room. See [the exact recovery and resource limits](MobileApp/CANVAS.md).
 
 The observed physical media results are in [IOS_NEARBY.md](MobileApp/IOS_NEARBY.md). Physical Android/three-device recovery and Windows/Linux host acceptance remain in [CONTEST_TODO.md](CONTEST_TODO.md).
 
@@ -83,16 +91,15 @@ The host derives actor identity from admitted endpoints, validates object versio
 
 Public profile exchange and activity admission are separate. Declining an invitation grants no canvas access. Private drafts are distinct from accepted archives. File cards require a deliberate **Save file** action; imported files are not executed. Current private game clues are excluded from saved-change replay.
 
-The native protocol is versioned `HDL4`; update both applications together. Existing profiles and legacy 4:3 drawing archives migrate without deleting data.
+The native protocol is versioned `HDL5`; update both applications together. Room version 5 adds durable offline-copy provenance; existing profiles, assets, saved canvases and legacy 4:3 drawing archives migrate without deleting data.
 
 ## Validation
 
 From `MobileApp/`:
 
 ```sh
-./gradlew spotlessApply spotlessCheck
-./gradlew :shared:jvmTest :shared:testAndroidHostTest
-./gradlew :androidApp:assembleDebug
+./gradlew spotlessApply
+./gradlew spotlessCheck :shared:jvmTest :shared:testAndroidHostTest :androidApp:assembleDebug
 ./gradlew :desktopApp:createDistributable
 ./gradlew :shared:recordRoborazziAndroidHostTest
 ```

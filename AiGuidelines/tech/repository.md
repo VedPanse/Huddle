@@ -8,7 +8,7 @@ Expose suspend operations and read-only `Flow`/`StateFlow`. Keep mutable collect
 
 ## Stable local data
 
-Room 3 uses `androidx.room3`. The database is version 4 with migrations 1→2→3→4. Preserve the filename, application ID, all stored records, legacy raw tables and generator markers. Never use destructive migration as cleanup. A new stored model requires the sequential `MobileApp/scripts/make_local.sh ModelName` workflow plus a real versioned migration.
+Room 3 uses `androidx.room3`. The database is version 5 with migrations 1→2→3→4→5; the latest migration adds offline-branch provenance. Preserve the filename, application ID, all stored records, legacy raw tables and generator markers. Never use destructive migration as cleanup. A new stored model requires the sequential `MobileApp/scripts/make_local.sh ModelName` workflow plus a real versioned migration.
 
 Private drafts and accepted archives are distinct. Archives reopen read-only and fork for editing. A live native draft must not be privately edited under its active checkpoint ID. Save coalescing belongs to the checkpoint journal; explicit leave awaits a flush and surfaces failure. Abrupt process death cannot guarantee the latest pending write.
 

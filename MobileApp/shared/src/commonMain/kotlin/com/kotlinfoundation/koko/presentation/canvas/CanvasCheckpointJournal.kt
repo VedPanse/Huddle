@@ -8,6 +8,7 @@ import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkKind
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplay
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
+import com.kotlinfoundation.koko.util.canvas.canvasSha256
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -54,10 +55,11 @@ internal class CanvasCheckpointJournal(
     fun record(
         document: CanvasDocument,
         kind: CanvasSavedWorkKind,
+        force: Boolean = false,
         metadata: () -> Metadata,
-    ) {
-        if (storage == null) return
-        try {
+    ): Result<Unit> {
+        if (storage == null) return Result.success(Unit)
+        return try {
             require(document.id in pending || pending.size < MAX_PENDING_CHECKPOINTS) {
                 "Saved canvases are waiting for storage. Free some device space before starting another."
             }
@@ -78,33 +80,96 @@ internal class CanvasCheckpointJournal(
                     currentPeople
                 }
             val signature = CheckpointSignature(document.revision, document.generation, kind, people)
-            if (signatures[document.id] == signature) return
-            val replayJson = encodeReplay(document)
-            val work =
-                CanvasSavedWork(
-                    id = document.id,
-                    title = saved?.title ?: people.take(2).joinToString(" & ") { it.name }.take(MAX_SAVED_TITLE_LENGTH),
-                    kind = kind,
-                    ownerId = ownerId,
-                    participants = people,
-                    documentJson = CanvasDocumentCodec.encode(document),
-                    startedAtEpochMillis = saved?.startedAtEpochMillis ?: startedAt.getOrPut(document.id) { time },
-                    updatedAtEpochMillis = time,
-                    assetIds = document.assetIds.sorted(),
-                    replayJson = replayJson,
-                )
-            val pendingBytes = pending.values.filterNot { it.id == work.id }.sumOf { it.checkpointBytes() }
-            require(pendingBytes + work.checkpointBytes() <= MAX_PENDING_CHECKPOINT_BYTES) {
-                "Saved canvases are waiting for storage. Free some device space before continuing."
+            val previous = signatures[document.id]
+            val notStale = previous == null || (document.revision >= previous.revision && document.generation >= previous.generation)
+            require(!force || notStale) { "A newer native checkpoint was already observed. Refresh before sealing this canvas." }
+            if (notStale && (force || previous != signature)) {
+                val replayJson = encodeReplay(document)
+                val work =
+                    CanvasSavedWork(
+                        id = document.id,
+                        title = saved?.title ?: people.take(2).joinToString(" & ") { it.name }.take(MAX_SAVED_TITLE_LENGTH),
+                        kind = kind,
+                        ownerId = ownerId,
+                        participants = people,
+                        documentJson = CanvasDocumentCodec.encode(document),
+                        startedAtEpochMillis = saved?.startedAtEpochMillis ?: startedAt.getOrPut(document.id) { time },
+                        updatedAtEpochMillis = time,
+                        assetIds = document.assetIds.sorted(),
+                        replayJson = replayJson,
+                    )
+                val pendingBytes = pending.values.filterNot { it.id == work.id }.sumOf { it.checkpointBytes() }
+                require(pendingBytes + work.checkpointBytes() <= MAX_PENDING_CHECKPOINT_BYTES) {
+                    "Saved canvases are waiting for storage. Free some device space before continuing."
+                }
+                pending[document.id] = work
+                signatures[document.id] = signature
+                knownParticipants[document.id] = people
+                retainReplays(visibleDocumentIds)
+                scheduleWrite()
             }
-            pending[document.id] = work
-            signatures[document.id] = signature
-            knownParticipants[document.id] = people
-            retainReplays(visibleDocumentIds)
-            scheduleWrite()
+            Result.success(Unit)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             onError(error)
+            Result.failure(error)
+        }
+    }
+
+    /** Force-records this exact accepted document and verifies its durable readback before authority can move. */
+    suspend fun seal(
+        document: CanvasDocument,
+        metadata: () -> Metadata,
+    ): Result<Unit> {
+        val repository = storage ?: return Result.failure(IllegalStateException("Canvas storage is unavailable."))
+        val recorded = record(document, CanvasSavedWorkKind.HUDDLE, force = true, metadata = metadata)
+        return if (recorded.isFailure) {
+            recorded
+        } else {
+            val expected = requireNotNull(pending[document.id])
+            scheduledWrite?.cancel()
+            scheduledWrite = null
+            mutex.withLock { SealedCheckpoints(this).save(repository, expected) }
+        }
+    }
+
+    private class SealedCheckpoints(
+        private val owner: CanvasCheckpointJournal,
+    ) {
+        // Durable IO/codec failures belong to this checkpoint attempt; a retry records fresh metadata and content.
+        @Suppress("TooGenericExceptionCaught")
+        suspend fun save(
+            repository: CanvasStorageRepository,
+            expected: CanvasSavedWork,
+        ): Result<Unit> =
+            try {
+                repository.save(expected).getOrThrow()
+                val saved =
+                    repository.get(expected.id).getOrThrow()
+                        ?: error("The sealed canvas could not be read back from storage.")
+                requireReadback(expected, saved)
+                if (owner.pending[expected.id] === expected) owner.pending.remove(expected.id)
+                Result.success(Unit)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                Result.failure(error)
+            }
+
+        private fun requireReadback(
+            expected: CanvasSavedWork,
+            saved: CanvasSavedWork,
+        ) {
+            val expectedDocument = CanvasDocumentCodec.decode(expected.documentJson)
+            val savedDocument = CanvasDocumentCodec.decode(saved.documentJson)
+            val sameCheckpoint =
+                expectedDocument.revision == savedDocument.revision && expectedDocument.generation == savedDocument.generation
+            val sameDocument = expected.id == saved.id && expectedDocument.id == savedDocument.id
+            val sameBytes = canvasSha256(expected.documentJson.encodeToByteArray()) == canvasSha256(saved.documentJson.encodeToByteArray())
+            require(sameDocument && sameCheckpoint && sameBytes) { "The saved canvas does not match the sealed checkpoint." }
+            val sameOwner = saved.kind == CanvasSavedWorkKind.HUDDLE && saved.ownerId == expected.ownerId
+            require(sameOwner && saved.participants == expected.participants) {
+                "The saved canvas does not match the sealed activity membership."
+            }
         }
     }
 

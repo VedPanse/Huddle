@@ -38,6 +38,7 @@ internal class NearbyCanvasConfiguration(
             selfId,
             activity.hostEndpoint,
             CanvasDocument.fromLegacy(room.board, activity.id),
+            hostProfileId = activity.hostProfileId,
         )
         canvas.requestSnapshot()
     }

@@ -34,6 +34,7 @@ import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalOrb
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddKind
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasHostHandoffUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTemplate
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
@@ -183,6 +184,14 @@ internal fun PeoplePanel(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
 ) {
+    state.hostHandoff?.let { handoff ->
+        CanvasHostHandoffPanel(
+            state = handoff.state,
+            sourceHostName = handoff.sourceHostName,
+            successorName = handoff.successorName,
+            onEvent = { onEvent(CanvasWorkspaceUiEvent.HostHandoff(it)) },
+        )
+    }
     state.shared.people.forEach { person ->
         val presence = state.shared.presence.firstOrNull { it.personId == person.id }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -212,6 +221,13 @@ internal fun PeoplePanel(
                     selected = state.followPersonId == person.id,
                 )
             }
+            if (state.shared.canPassHosting) {
+                CanvasButton(
+                    canvasText(CanvasCopy.PassHosting),
+                    { onEvent(CanvasWorkspaceUiEvent.HostHandoff(CanvasHostHandoffUiEvent.Request(person.id))) },
+                    enabled = state.canEdit && state.shared.isConnected && !state.offline.isWorking,
+                )
+            }
         }
     }
 }
@@ -229,6 +245,7 @@ internal fun CanvasAddKind.copy(): CanvasCopy =
         CanvasAddKind.DICE,
         CanvasAddKind.STICKER,
         CanvasAddKind.DRAW_GUESS,
+        CanvasAddKind.CONNECT_FOUR,
         -> contentInsertionCopy()
     }
 
@@ -253,6 +270,7 @@ private fun CanvasAddKind.contentInsertionCopy(): CanvasCopy =
         CanvasAddKind.DICE -> CanvasCopy.Dice
         CanvasAddKind.STICKER -> CanvasCopy.Sticker
         CanvasAddKind.DRAW_GUESS -> CanvasCopy.DrawGuess
+        CanvasAddKind.CONNECT_FOUR -> CanvasCopy.ConnectFour
         else -> error("Unsupported insertion label: $this")
     }
 

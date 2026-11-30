@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -72,7 +73,8 @@ internal fun CanvasObject(
         }
 
         is CanvasContent.Photo -> {
-            CanvasPhotoObject(content, modifier, camera.zoom, state)
+            val local = state.photoPreview?.takeIf { it.matches(state, element) }?.adjustments
+            CanvasPhotoObject(if (local == null) content else content.copy(adjustments = local), modifier, camera.zoom, state)
         }
 
         is CanvasContent.FileCard -> {
@@ -127,6 +129,7 @@ private fun CanvasPhotoObject(
     if (bytes == null) {
         AssetPlaceholder(modifier)
     } else {
+        val colorFilter = remember(content.adjustments) { canvasPhotoColorFilter(content.adjustments) }
         Box(modifier.clip(RoundedCornerShape((PHOTO_CORNER_RADIUS * zoom).dp))) {
             val crop = content.crop
             AsyncImage(
@@ -144,6 +147,7 @@ private fun CanvasPhotoObject(
                         translationY = verticalTranslation.toFloat()
                     },
                 contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                colorFilter = colorFilter,
             )
         }
     }

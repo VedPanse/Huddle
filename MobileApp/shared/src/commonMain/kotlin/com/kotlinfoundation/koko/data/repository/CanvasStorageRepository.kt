@@ -65,9 +65,8 @@ class CanvasStorageRepository(
                 dao.getById(id)?.let { row ->
                     val work = row.toModel()
                     val document = CanvasDocumentCodec.decode(work.documentJson)
-                    val metadataMatches =
-                        document.revision == row.documentRevision && document.elements.size == row.elementCount &&
-                            document.assetIds == work.assetIds.toSet()
+                    val countsMatch = document.revision == row.documentRevision && document.elements.size == row.elementCount
+                    val metadataMatches = countsMatch && document.assetIds == work.assetIds.toSet()
                     require(metadataMatches) { "The saved canvas metadata is inconsistent." }
                     if (work.replayJson.isNotEmpty()) {
                         require(

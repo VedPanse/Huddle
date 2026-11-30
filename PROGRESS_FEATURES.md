@@ -675,3 +675,111 @@ inspected again with the shorter caption and no object counts. The refreshed Mac
 retains its saved identity and canvases, and shows the clean history cards. The implementation and
 automated-analysis items are removed from the remaining-work list; final manual review and
 outstanding hardware checks retain their existing owners and limits.
+
+
+## Post-gate manual review: conditional undo correction — November 29, 2026
+
+After the 355-file checkpoint passed Qodana, detekt, Spotless and native application gates,
+independent manual review reproduced a P2 history defect: Add → Update → Undo restored the
+original object but left its earlier undo entry expecting the old version, blocking another
+Undo without any peer edit. The defect predates the history extraction.
+
+`CanvasUndoHistory` now retains private restore-version links and advances only matching
+entries in the same actor's remaining source stack after a successful restore. Reverse links
+use the actual pre-restore versions, so repeated redo and deletion tombstones remain coherent.
+Foreign revisions, including edits with identical visible content, are never rebased away.
+No schema, wire DTO, public API, history limit, canonical order or geometry format changed.
+
+Four focused regressions cover repeated same-object undo/redo with deletion, independent-object
+interleaving, intervening identical-text peer edits, and foreign-edit redo rejection. Two chain
+regressions fail against the old production classes; all 11 focused host tests pass with the fix.
+The full invocation `/tmp/huddle-undo-quality-gates.log` passes Spotless, **316 JVM tests** and
+**227 Android host executions including 50 previews**, with no failures/errors/skips, Android
+assembly, current shared iOS source compilation and desktop packaging. Detekt also passes with
+zero findings (`/tmp/huddle-undo-quality-detekt.log`). The fresh Qodana run is still pending in
+`/tmp/huddle-undo-quality-qodana.log`; the targeted final follow-up review remains pending that gate.
+
+The other final manual scopes found no actionable issues in current UI/lifecycle/gesture/file
+handling, persistence/admission/game/media boundaries or native Android/JVM/iOS transport and
+Swift delivery/backpressure behavior. These reviews do not substitute for remaining physical
+Android, three-device recovery, range or measured-latency acceptance.
+
+
+## Quality audit completed — November 29, 2026
+
+The final Qodana run `/tmp/huddle-undo-quality-qodana.log` completed with exit 0 and zero findings at
+12:44 UTC. Maintained-source detekt also exits 0 with zero findings. Full current validation passes:
+316 JVM and 227 Android host executions including 50 previews, zero failures/errors/skips, strict
+Spotless, Android assembly, shared iOS source compilation and desktop packaging. All 355 maintained
+Kotlin/KTS source hashes match the analyzed snapshot. Reports remain local under ignored build output.
+
+Two independent targeted source/test reviews after those final gates confirmed that the undo fix
+preserves foreign revisions, deletion versions, grouped operations, bounded history and failure
+atomicity. The earlier broad manual reviews of the unchanged data, UI/lifecycle and native scopes
+remain applicable. No outstanding actionable findings remain within the reviewed scope. The current
+report is `MobileApp/HUDDLE_CODE_REVIEW.md`; it distinguishes this conclusion from the historical
+subjective prototype score and from contest judging or incomplete hardware acceptance.
+
+The quality workflow, pinned analyzers, shared IDE defaults and updated guideline mirrors remain in
+place for future requested reviews. No baseline, threshold relaxation, app-version/dependency upgrade,
+cloud upload, remote CI dispatch, publication or cross-chat message was used. Docker and owned awake
+assertions were stopped; its 8-GiB analysis limit could not be reverted to 4 GiB while the Mac was
+locked and its settings file denied access. This environment limitation is recorded in the review.
+
+## Selected feature extensions — November 29, 2026
+
+The entrant approved implementation of the remaining features. Main owns photo adjustments,
+32-MiB resumable explicit file downloads, Connect Four, graceful hosting transfer and offline-copy
+merge review on `huddle/remaining-contest-work`.
+Photo settings extend existing typed JSON content without a new database table; a shared color
+pipeline must render the same accepted settings on screen and in PNG export. Local slider previews
+are transient and one completed adjustment becomes one versioned, undoable command. File downloads
+remain explicit and admitted, use bounded chunks/progress, and resume in process after a same-activity
+admitted reconnect. Restart-persistent transfers are not claimed. Connect Four reuses canonical
+widget commands with identity-derived seats and turn checks. Root integrates resources/navigation/
+protocol and runs the native quality gates after the disjoint implementations are combined.
+
+The shared implementations are integrated on Android, iOS and JVM desktop. Host handoff uses explicit
+successor consent and fresh activity/credentials, seals and verifies the original archive before the
+irreversible decision, and keeps the old authority frozen after an ambiguous commit. It restarts games
+and undo history; it does not elect a replacement after a crash or partition. All successor media must
+already be durable; file downloads remain explicit.
+
+Offline copies keep their own saved IDs and an immutable accepted base/hash in Room version 5.
+Three-way review exposes conflicts and deliberate exclusions, refreshes after live drift and submits
+an atomic host-validated merge. Canonical acceptance is acknowledged before a merge receipt is saved.
+Private copies remain saved. Rejoining the original continuing activity/host is required; restarted or
+transferred rooms do not automatically inherit an old merge authority. Partial file downloads resume
+only while the apps remain running.
+
+Integrated validation now passes **520 JVM tests**, **377 Android host executions including 62
+previews**, strict Spotless/ktlint, zero detekt findings, Android debug assembly, shared iOS Arm64
+source compilation and Mac packaging. Common cases overlap across targets. The 12 new phone/desktop
+preview PNGs were inspected, including full-workspace handoff consent, photo tools, merge review,
+Connect Four and paused byte progress. The packaged app passes deep signature verification and its
+embedded helper's radio-free dry run. **The final Qodana scan exits 0 with zero findings and no
+baseline. All 458 maintained Kotlin/KTS files match the frozen analysis snapshot.** Final logs are
+`/tmp/huddle-selected-final-gates.log`, `/tmp/huddle-selected-final-detekt.log` and
+`/tmp/huddle-selected-final-qodana.log`. The source-sharing report records 91.5% common Kotlin, or
+89.4% when authored Swift adapters are included in the denominator; these are source measurements,
+not contest scores. Independent focused follow-up reviews found no further actionable issues in the
+reviewed handoff, checkpoint, merge/resource and snapshot scopes. The five completed implementation
+entries are removed from `CONTEST_TODO.md`; the Gradle slot is free.
+
+Review fixes include captured board versions for delayed Connect Four callbacks, deferred file
+delivery despite a lost uploader receipt, original content-kind checks for tombstone restoration,
+per-scene cancellation ownership, photo export of completed optimistic adjustments, and an explicit
+sealed native checkpoint with exact durable readback and stale-observer protection. A failed private
+autosave now blocks return/review until the current editable document is captured and saved; close
+also retries its final private capture after draining older queued work. The shared document enforces
+the existing 256-distinct-asset storage budget before accepting edits, including restored hosts and
+atomic merges. Export and private-save snapshots retain completed optimistic edits but report a normal
+preparation error if concurrent acceptance temporarily exceeds a document budget. After host rejection
+or refreshed state, the same actions work again. Their regressions are included in the integrated counts.
+The local quality work neither weakens thresholds nor adds an analyzer baseline.
+
+The Windows/Linux adapter remains owned by the existing transport chat. Existing uncommitted
+undo-review corrections and the editor swap file are preserved. New physical acceptance is still
+required; [CONTEST_ACCEPTANCE.md](CONTEST_ACCEPTANCE.md) now has eight feature-specific device checks.
+No iPhone reinstall, Android installation, public push, remote CI dispatch or contest submission was
+performed during this implementation/validation run.

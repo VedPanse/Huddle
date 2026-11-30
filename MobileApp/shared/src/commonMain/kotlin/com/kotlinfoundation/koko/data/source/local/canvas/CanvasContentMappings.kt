@@ -1,9 +1,11 @@
 package com.kotlinfoundation.koko.data.source.local.canvas
 
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasConnectFour
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCrop
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasPhotoAdjustments
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasShapeKind
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidget
 
@@ -32,7 +34,12 @@ internal fun CanvasContent.asDto(): CanvasContentDto =
         }
 
         is CanvasContent.Photo -> {
-            CanvasContentDto("photo", assetId = assetId, crop = crop.asDto())
+            CanvasContentDto(
+                "photo",
+                assetId = assetId,
+                crop = crop.asDto(),
+                photoAdjustments = adjustments.takeUnless { it == CanvasPhotoAdjustments() }?.asDto(),
+            )
         }
 
         is CanvasContent.FileCard -> {
@@ -77,7 +84,11 @@ internal fun CanvasContentDto.asDomain(): CanvasContent =
         }
 
         "photo" -> {
-            CanvasContent.Photo(requiredCanvasField(assetId), crop?.asDomain() ?: CanvasCrop())
+            CanvasContent.Photo(
+                requiredCanvasField(assetId),
+                crop?.asDomain() ?: CanvasCrop(),
+                photoAdjustments?.asDomain() ?: CanvasPhotoAdjustments(),
+            )
         }
 
         "file" -> {
@@ -121,6 +132,7 @@ internal fun CanvasWidget.asDto(): CanvasWidgetDto =
         is CanvasWidget.Timer -> CanvasWidgetDto("timer", durationSeconds = durationSeconds, startedAtMillis = startedAtMillis)
         is CanvasWidget.Dice -> CanvasWidgetDto("dice", value = value)
         is CanvasWidget.Sticker -> CanvasWidgetDto("sticker", emoji = emoji)
+        is CanvasConnectFour -> CanvasWidgetDto("connect_four", players = players, moves = moves)
     }
 
 internal fun CanvasWidgetDto.asDomain(): CanvasWidget =
@@ -129,6 +141,7 @@ internal fun CanvasWidgetDto.asDomain(): CanvasWidget =
         "timer" -> CanvasWidget.Timer(requiredCanvasField(durationSeconds), startedAtMillis)
         "dice" -> CanvasWidget.Dice(requiredCanvasField(value))
         "sticker" -> CanvasWidget.Sticker(requiredCanvasField(emoji))
+        "connect_four" -> CanvasConnectFour(players, moves)
         else -> error("This widget needs a newer Huddle app.")
     }
 

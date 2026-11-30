@@ -2,6 +2,7 @@ package com.kotlinfoundation.koko.root
 
 import com.kotlinfoundation.koko.data.BackgroundExecutor
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
+import com.kotlinfoundation.koko.data.repository.CanvasBranchRepository
 import com.kotlinfoundation.koko.data.repository.CanvasStorageRepository
 import com.kotlinfoundation.koko.data.repository.HuddleHistoryRepository
 import com.kotlinfoundation.koko.data.repository.NearbyRoomRepository
@@ -25,6 +26,7 @@ private val huddleModule =
         single { HuddleHistoryRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
         single { CanvasStorageRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
         single { CanvasAssetRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
+        single { CanvasBranchRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
         factory { ProfilePhotoLoader(BackgroundExecutor(defaultAsyncDispatcher)) }
         factory {
             NearbyRoomRepository(
@@ -45,6 +47,7 @@ private val huddleModule =
                 get<CanvasStorageRepository>(),
                 get<CanvasAssetRepository>(),
                 showProfileOnLaunch = AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH,
+                branches = get<CanvasBranchRepository>(),
             )
         }
     }

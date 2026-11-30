@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasConnectFour
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidget
@@ -168,6 +169,10 @@ internal fun CanvasWidgetContent(
 
         is CanvasWidget.Sticker -> {
             Text(widget.emoji, fontSize = 40.sp, color = HuddleStyle.colors.ink)
+        }
+
+        is CanvasConnectFour -> {
+            CanvasConnectFourContent(element, widget, state, onEvent, enabled)
         }
     }
 }

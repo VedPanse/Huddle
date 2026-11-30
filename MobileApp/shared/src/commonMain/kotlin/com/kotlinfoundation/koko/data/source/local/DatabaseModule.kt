@@ -10,7 +10,7 @@ val databaseModule =
         single<AppDatabase> {
             get<DatabaseProvider>()
                 .provideAppDatabaseBuilder()
-                .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration)
+                .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration, canvasBranchMigration)
                 .setQueryCoroutineContext(defaultAsyncDispatcher)
                 .build()
         }
@@ -18,5 +18,6 @@ val databaseModule =
         single { get<AppDatabase>().huddleHistoryDao() }
         single { get<AppDatabase>().canvasSavedWorkDao() }
         single { get<AppDatabase>().canvasAssetDao() }
+        single { get<AppDatabase>().canvasBranchDao() }
         // Add new DAO accessors above — make_local.sh inserts here.
     }

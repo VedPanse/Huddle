@@ -9,7 +9,15 @@ data class CanvasFileActionUiState(
     val error: String? = null,
     val canCancel: Boolean = false,
     val canRetry: Boolean = false,
+    val receivedBytes: Int = 0,
+    val totalBytes: Int? = null,
 ) {
+    init {
+        require(receivedBytes >= 0 && (totalBytes == null || (totalBytes > 0 && receivedBytes <= totalBytes))) {
+            "Invalid file progress."
+        }
+    }
+
     val isActive: Boolean
         get() =
             when (stage) {
@@ -21,4 +29,16 @@ data class CanvasFileActionUiState(
 enum class CanvasFileActionKind { IMPORT_PHOTO, IMPORT_FILE, DOWNLOAD, EXPORT }
 
 /** Indeterminate phases reflect real work; platforms without measured byte progress do not invent percentages. */
-enum class CanvasFileActionStage { CHOOSING, PREPARING, WAITING_FOR_PEER, SAVING, CANCELLING, SUCCEEDED, CANCELLED, FAILED }
+enum class CanvasFileActionStage {
+    CHOOSING,
+    PREPARING,
+    WAITING_FOR_PEER,
+    RECEIVING,
+    PAUSED,
+    VERIFYING,
+    SAVING,
+    CANCELLING,
+    SUCCEEDED,
+    CANCELLED,
+    FAILED,
+}

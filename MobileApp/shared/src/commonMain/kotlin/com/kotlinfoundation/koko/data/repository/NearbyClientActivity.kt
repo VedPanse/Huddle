@@ -129,6 +129,19 @@ internal class NearbyClientActivity(
         }
         return members
     }
+
+    companion object {
+        /** A granted successor credential still requires its new host's admission snapshot. */
+        fun fromHandoff(
+            id: String,
+            hostProfileId: String,
+            endpoint: String,
+            credential: String,
+        ): NearbyClientActivity {
+            requireHandoffCredential(credential)
+            return NearbyClientActivity(id, hostProfileId, endpoint).also { it.credential = credential }
+        }
+    }
 }
 
 private const val RESUME_CREDENTIAL_LENGTH = 32

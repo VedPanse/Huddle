@@ -3,6 +3,7 @@ package com.kotlinfoundation.koko.util.canvas
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
 import com.kotlinfoundation.koko.domain.model.CanvasAssetLimits
+import com.kotlinfoundation.koko.domain.model.copyCanvasAssetBytes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.TimeSource
@@ -25,6 +26,7 @@ data class CanvasAssetManifestResponse(
         CanvasAsset(id, name, mimeType, width, height, sha256, listOf(0), parsed)
         val maximumBytes = if (parsed == CanvasAssetKind.PHOTO) CanvasAssetLimits.MAX_PHOTO_BYTES else CanvasAssetLimits.MAX_FILE_BYTES
         require(byteCount in 1..maximumBytes)
+        require(byteCount <= MAX_LEGACY_ASSET_BYTES) { "Large files require the resumable transfer protocol." }
         require(chunkBytes in MIN_CHUNK_BYTES..MAX_CHUNK_BYTES)
     }
 
@@ -148,7 +150,7 @@ class CanvasAssetTransfers(
 }
 
 internal fun validateCanvasAsset(asset: CanvasAsset) {
-    val bytes = asset.bytes.toByteArray()
+    val bytes = asset.bytes.copyCanvasAssetBytes()
     require(canvasSha256(bytes) == asset.sha256) { "The asset digest does not match its bytes." }
     if (asset.kind == CanvasAssetKind.PHOTO) {
         require(canvasJpegDimensions(bytes) == (asset.width to asset.height)) { "The asset dimensions do not match its JPEG." }
@@ -171,3 +173,4 @@ private const val MAX_TRANSFERS = 4
 private const val MAX_TRANSFERS_PER_PEER = 2
 private const val TRANSFER_TTL_MILLIS = 30_000
 private const val PDF_SIGNATURE_LENGTH = 5
+private const val MAX_LEGACY_ASSET_BYTES = 2 * 1024 * 1024

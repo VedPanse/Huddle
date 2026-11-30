@@ -2,11 +2,14 @@ package com.kotlinfoundation.koko.presentation.screens.canvasworkspace
 
 import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasPhotoAdjustments
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplay
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessRoundGallery
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyHostHandoffState
 import kotlin.math.max
 
 /** Private camera measured in logical pixels. It never enters a shared operation. */
@@ -100,14 +103,31 @@ data class CanvasWorkspaceSharedState(
     val leases: Map<String, String> = emptyMap(),
     val games: List<CanvasGameUiState> = emptyList(),
     val canStartGame: Boolean = false,
+    val canPassHosting: Boolean = false,
     val replay: CanvasReplay? = null,
 )
 
 enum class CanvasTool { DRAW, SELECT, HAND, ERASER, HIGHLIGHTER }
 
-enum class CanvasPanel { NONE, DRAW, ADD, SHAPES, MEDIA, PEOPLE, EXPORT, MORE, REPLAY }
+enum class CanvasPanel { NONE, DRAW, ADD, SHAPES, MEDIA, PEOPLE, EXPORT, MORE, REPLAY, PHOTO, OFFLINE }
 
-enum class CanvasAddKind { TEXT, NOTE, PHOTO, FILE, RECTANGLE, ELLIPSE, LINE, ARROW, FRAME, VOTE, TIMER, DICE, STICKER, DRAW_GUESS }
+enum class CanvasAddKind {
+    TEXT,
+    NOTE,
+    PHOTO,
+    FILE,
+    RECTANGLE,
+    ELLIPSE,
+    LINE,
+    ARROW,
+    FRAME,
+    VOTE,
+    TIMER,
+    DICE,
+    STICKER,
+    DRAW_GUESS,
+    CONNECT_FOUR,
+}
 
 enum class CanvasTemplate { DRAWING, PHOTO_ANNOTATION, IDEAS }
 
@@ -156,6 +176,10 @@ data class CanvasWorkspaceUiState(
     val error: String? = null,
     val clearRequested: Boolean = false,
     val fileAction: CanvasFileActionUiState? = null,
+    val photoPreview: CanvasPhotoPreview? = null,
+    val offline: CanvasOfflineUiState = CanvasOfflineUiState(),
+    val inputPaused: Boolean = false,
+    val hostHandoff: CanvasHostHandoffPresentation? = null,
 ) {
     val activeGame: CanvasGameUiState? get() = shared.games.firstOrNull { it.id == activeGameId }
     val document: CanvasDocument
@@ -175,15 +199,27 @@ data class CanvasWorkspaceUiState(
                 visibleElements.sortedBy { it.zIndex }
             }
     val selectedElements: List<CanvasElement> get() = elements.filter { it.id in selection }
+    val selectedPhotoAdjustments: CanvasPhotoAdjustments?
+        get() {
+            val element = selectedElements.singleOrNull() ?: return null
+            val photo = element.content as? CanvasContent.Photo ?: return null
+            return photoPreview?.takeIf { it.matches(this, element) }?.adjustments ?: photo.adjustments
+        }
     val canUndo: Boolean get() = activeGame?.canUndo ?: shared.canUndo
     val canRedo: Boolean get() = activeGame?.canRedo ?: shared.canRedo
     val canEdit: Boolean
         get() {
-            if (shared.readOnly || replayIndex != null) return false
+            if (shared.readOnly || replayIndex != null || inputPaused) return false
             val game = activeGame
             return game == null || (game.artistId == shared.userId && game.isStarted && !game.isFinished)
         }
 }
+
+data class CanvasHostHandoffPresentation(
+    val state: NearbyHostHandoffState,
+    val sourceHostName: String,
+    val successorName: String,
+)
 
 typealias CanvasPngRenderer = suspend (CanvasDocument, Map<String, ByteArray>, CanvasBounds, Int) -> ByteArray
 

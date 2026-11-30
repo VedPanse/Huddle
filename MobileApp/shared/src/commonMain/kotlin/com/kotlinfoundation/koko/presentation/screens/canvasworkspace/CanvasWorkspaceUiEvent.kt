@@ -1,11 +1,18 @@
 package com.kotlinfoundation.koko.presentation.screens.canvasworkspace
 
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasPhotoAdjustments
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasPhotoFilter
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasShapeKind
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidgetAction
 
 /** User input; it carries no transport, persistence or file-picker work. */
 sealed interface CanvasWorkspaceUiEvent {
+    /** Hosting changes are lifecycle actions, routed by HuddleViewModel before editor input. */
+    data class HostHandoff(
+        val event: CanvasHostHandoffUiEvent,
+    ) : CanvasWorkspaceUiEvent
+
     data class RendererReady(
         val renderer: CanvasPngRenderer,
     ) : CanvasWorkspaceUiEvent
@@ -91,6 +98,18 @@ sealed interface CanvasWorkspaceUiEvent {
         val size: Double,
     ) : CanvasWorkspaceUiEvent
 
+    data class PhotoAdjustmentsPreviewed(
+        val adjustments: CanvasPhotoAdjustments,
+    ) : CanvasWorkspaceUiEvent
+
+    data object PhotoAdjustmentFinished : CanvasWorkspaceUiEvent
+
+    data class PhotoFilterSelected(
+        val filter: CanvasPhotoFilter,
+    ) : CanvasWorkspaceUiEvent
+
+    data object ResetPhotoAdjustments : CanvasWorkspaceUiEvent
+
     data class TransformSelection(
         val scale: Double = 1.0,
         val rotationDegrees: Double = 0.0,
@@ -105,6 +124,7 @@ sealed interface CanvasWorkspaceUiEvent {
     data class WidgetAction(
         val elementId: String,
         val action: CanvasWidgetAction,
+        val expectedVersion: Long? = null,
     ) : CanvasWorkspaceUiEvent
 
     data class DownloadAsset(

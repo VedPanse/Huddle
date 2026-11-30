@@ -58,6 +58,22 @@ sealed interface CanvasCommand {
         val action: CanvasWidgetAction,
     ) : CanvasCommand
 
+    /** One reviewed offline merge, accepted atomically and recorded as one conditional undo action. */
+    data class Merge(
+        val documentId: String,
+        val expectedGeneration: Long,
+        val expectedRevision: Long,
+        val changes: List<CanvasMergeChange>,
+    ) : CanvasCommand {
+        init {
+            requireCanvasId(documentId)
+            require(expectedGeneration in 0..expectedRevision) { "Invalid merge checkpoint." }
+            require(changes.size in 1..CanvasLimits.MAX_ELEMENTS && changes.map { it.elementId }.distinct().size == changes.size) {
+                "A merge needs a bounded set of distinct changes."
+            }
+        }
+    }
+
     data object Clear : CanvasCommand
 
     data object Undo : CanvasCommand
@@ -75,6 +91,18 @@ sealed interface CanvasWidgetAction {
     data object ResetTimer : CanvasWidgetAction
 
     data object RollDice : CanvasWidgetAction
+
+    data object JoinConnectFour : CanvasWidgetAction
+
+    data class PlayConnectFour(
+        val column: Int,
+    ) : CanvasWidgetAction {
+        init {
+            require(column in 0 until CanvasConnectFour.COLUMNS) { "Invalid Connect Four column." }
+        }
+    }
+
+    data object ResetConnectFour : CanvasWidgetAction
 }
 
 /** Ephemeral host ownership of an edit focus. Leases never become saved document content. */

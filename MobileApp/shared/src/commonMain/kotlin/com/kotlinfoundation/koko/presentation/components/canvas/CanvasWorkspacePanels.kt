@@ -59,8 +59,16 @@ internal fun BoxScope.CanvasWorkspacePanels(
                     top = topInset,
                     bottom = 84.dp,
                 ).width(if (compact) 360.dp else 350.dp)
-                .heightIn(max = if (compact) 430.dp else 600.dp)
-                .testTag("canvas-panel"),
+                .heightIn(
+                    max =
+                        if (compact) {
+                            430.dp
+                        } else if (state.panel == CanvasPanel.PHOTO) {
+                            680.dp
+                        } else {
+                            600.dp
+                        },
+                ).testTag("canvas-panel"),
         ) {
             CanvasPanelHeader(state, onEvent)
             CanvasPanelBody(state, onEvent, narrow)
@@ -135,6 +143,13 @@ private fun CanvasMorePanel(
         Modifier.fillMaxWidth(),
     )
     CanvasButton(canvasText(CanvasCopy.History), { onEvent(CanvasWorkspaceUiEvent.OpenHistory) }, Modifier.fillMaxWidth())
+    if (state.offline.available) {
+        CanvasButton(
+            canvasText(CanvasCopy.Offline),
+            { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.OFFLINE)) },
+            Modifier.fillMaxWidth(),
+        )
+    }
     if (state.shared.isHost && state.activeGameId == null) {
         CanvasButton(
             canvasText(CanvasCopy.Clear),
@@ -190,6 +205,8 @@ private fun CanvasPanelHeader(
                     CanvasPanel.PEOPLE -> CanvasCopy.People
                     CanvasPanel.EXPORT -> CanvasCopy.Export
                     CanvasPanel.REPLAY -> CanvasCopy.Replay
+                    CanvasPanel.PHOTO -> CanvasCopy.PhotoAdjustments
+                    CanvasPanel.OFFLINE -> CanvasCopy.Offline
                     else -> CanvasCopy.More
                 },
             ),
@@ -252,6 +269,14 @@ private fun CanvasPanelBody(
 
         CanvasPanel.REPLAY -> {
             CanvasReplayPanel(state, onEvent)
+        }
+
+        CanvasPanel.PHOTO -> {
+            CanvasPhotoPanel(state, onEvent)
+        }
+
+        CanvasPanel.OFFLINE -> {
+            CanvasOfflinePanel(state.offline, onEvent)
         }
 
         CanvasPanel.NONE -> {}

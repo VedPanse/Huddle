@@ -14,6 +14,19 @@ sealed interface CanvasWireMessage : NearbyMessage {
 data class CanvasOperationRequest(
     @SerialName("activity_id") override val activityId: String,
     @SerialName("operation") val operation: String,
+    @SerialName("request_ack") val requestAck: Boolean = false,
+) : CanvasWireMessage
+
+/** A canonical host outcome, correlated to the operation's original generation even after Clear. */
+@Serializable
+@SerialName("canvas_operation_ack")
+data class CanvasOperationAckResponse(
+    @SerialName("activity_id") override val activityId: String,
+    @SerialName("operation_id") val operationId: String,
+    @SerialName("generation") val generation: Long,
+    @SerialName("revision") val revision: Long,
+    @SerialName("error") val error: String? = null,
+    @SerialName("request_generation") val requestGeneration: Long = generation,
 ) : CanvasWireMessage
 
 @Serializable

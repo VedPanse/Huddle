@@ -6,6 +6,8 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessPhase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Typed packet handling under the bridge mutex; the bridge performs activity admission before dispatch. */
 internal class CanvasRoomReceiver(
@@ -24,6 +26,7 @@ internal class CanvasRoomReceiver(
     private val broadcast: suspend (CanvasWireMessage, String?) -> Unit,
     private val completeBlob: suspend (String, CanvasBlobAssembler.Completed) -> Unit,
     private val nowMillis: () -> Long,
+    private val confirmOperation: (CanvasOperationAckResponse) -> Unit = {},
 ) {
     suspend fun receive(
         endpoint: String,
@@ -35,6 +38,7 @@ internal class CanvasRoomReceiver(
             is CanvasDeltaResponse,
             is CanvasLeaseResponse,
             is CanvasErrorResponse,
+            is CanvasOperationAckResponse,
             -> receiveDocumentPacket(endpoint, packet)
 
             is CanvasPreviewRequest,
@@ -44,6 +48,10 @@ internal class CanvasRoomReceiver(
             -> receiveTransientPacket(endpoint, packet)
 
             is CanvasAssetRequest, is CanvasBlobResponse -> receiveMediaPacket(endpoint, packet)
+
+            is CanvasFileRequest, is CanvasFileOfferResponse, is CanvasFileChunkRequest,
+            is CanvasFileCompleteResponse, is CanvasFileCancelRequest, is CanvasFileFailureResponse,
+            -> media.files.receive(endpoint, packet)
 
             is CanvasGameRequest, is CanvasGameResponse, is CanvasGameDeltaResponse -> receiveGamePacket(endpoint, packet)
         }
@@ -55,23 +63,12 @@ internal class CanvasRoomReceiver(
     ) {
         when (packet) {
             is CanvasOperationRequest -> {
-                require(context().isHost) { "Only a canvas host accepts edits." }
-                val operation = CanvasDocumentCodec.decodeOperation(packet.operation)
-                // Canonical relay boundary maps any rejected operation/transfer to existing error state; cancellation is rethrown.
-                @Suppress("TooGenericExceptionCaught")
-                try {
-                    apply(operation, context().members.getValue(endpoint).id)
-                } catch (error: Exception) {
-                    if (error is CancellationException) throw error
-                    send(
-                        endpoint,
-                        CanvasErrorResponse(
-                            context().activityId,
-                            operation.id,
-                            error.message?.take(MAX_REJECTION_LENGTH) ?: "This edit could not be applied.",
-                        ),
-                    )
-                }
+                receiveOperation(endpoint, packet)
+            }
+
+            is CanvasOperationAckResponse -> {
+                requireHost(endpoint)
+                confirmOperation(packet)
             }
 
             is CanvasSnapshotRequest -> {
@@ -105,6 +102,44 @@ internal class CanvasRoomReceiver(
                 error("Unexpected packet in receiveDocumentPacket.")
             }
         }
+    }
+
+    // Pure host rejection becomes a correlated receipt; native receipt delivery failures remain ambiguous.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun receiveOperation(
+        endpoint: String,
+        packet: CanvasOperationRequest,
+    ) {
+        require(context().isHost) { "Only a canvas host accepts edits." }
+        val operation = CanvasDocumentCodec.decodeOperation(packet.operation)
+        val failure =
+            try {
+                apply(operation, context().members.getValue(endpoint).id)
+                null
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                error
+            }
+        val rejection =
+            failure?.let {
+                it.message?.take(MAX_REJECTION_LENGTH)?.takeIf(String::isNotBlank)
+                    ?: "This edit could not be applied."
+            }
+        if (packet.requestAck) {
+            val canonical = state.value.document
+            send(
+                endpoint,
+                CanvasOperationAckResponse(
+                    context().activityId,
+                    operation.id,
+                    canonical.generation,
+                    canonical.revision,
+                    rejection,
+                    operation.generation,
+                ),
+            )
+        }
+        if (rejection != null) send(endpoint, CanvasErrorResponse(context().activityId, operation.id, rejection))
     }
 
     private suspend fun receiveTransientPacket(
@@ -150,8 +185,24 @@ internal class CanvasRoomReceiver(
             }
 
             is CanvasBlobResponse -> {
+                if (packet.kind == "file_chunk") {
+                    media.files.receive(endpoint, packet)
+                    return
+                }
                 // Reject guest checkpoints before they can reserve any reassembly memory.
                 if (packet.kind != "asset") requireHost(endpoint)
+                if (packet.kind == "asset") {
+                    require(
+                        canvasRoomMetadataJson
+                            .parseToJsonElement(packet.metadata)
+                            .jsonObject
+                            .getValue("kind")
+                            .jsonPrimitive.content ==
+                            "PHOTO",
+                    ) {
+                        "Files require an explicit resumable transfer."
+                    }
+                }
                 assembler.accept(endpoint, packet)?.let { completeBlob(endpoint, it) }
             }
 

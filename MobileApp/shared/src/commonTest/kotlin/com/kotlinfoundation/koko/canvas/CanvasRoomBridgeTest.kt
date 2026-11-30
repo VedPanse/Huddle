@@ -313,7 +313,8 @@ class CanvasRoomBridgeTest {
                     .get(asset.id)
                     .getOrThrow(),
             )
-            assertTrue(asset.id in network.alice.state.value.assets)
+            assertTrue(asset.id in network.alice.state.value.availableFileIds)
+            assertFalse(asset.id in network.alice.state.value.assets)
             assertNull(
                 network.assets
                     .getValue("bob")
@@ -712,6 +713,8 @@ internal data class BridgeEnvelope(
 
 private class BridgeAssetDao : CanvasAssetDao {
     private val rows = mutableMapOf<String, CanvasAssetEntity>()
+
+    override suspend fun exists(id: String): Boolean = id in rows
 
     override suspend fun getById(id: String): CanvasAssetEntity? = rows[id]
 

@@ -28,6 +28,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import java.io.EOFException
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -129,7 +130,14 @@ class DesktopRoomHostTest {
                 val snapshot = replacement.awaitMessage<RoomSnapshotResponse>()
                 assertEquals(listOf("accepted"), snapshot.board.strokes.map { it.id })
                 assertEquals(listOf("first"), snapshot.participants.map { it.id })
-                withTimeout(5_000) { old.closeReason.await() }
+                withTimeout(5_000) {
+                    try {
+                        old.closeReason.await()
+                    } catch (_: EOFException) {
+                        // Revoking a stale socket may end TCP before its WebSocket close handshake.
+                        assertTrue(old.closeReason.isCompleted)
+                    }
+                }
 
                 replacement.sendRequest(UpdateStrokeRequest(stroke("after-reconnect")))
                 assertEquals(2L, replacement.awaitMessage<StrokeUpdatedResponse>().revision)

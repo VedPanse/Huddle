@@ -22,7 +22,9 @@ internal class CanvasUndoHistory(
         after: Map<String, CanvasElement?>,
         nextVersions: Map<String, Long>,
     ) {
-        push(undo, actorId, HistoryAction(before, after, nextVersions))
+        // Host commits advance each changed object's version once, including deletion tombstones.
+        val beforeVersions = nextVersions.mapValues { (_, version) -> version - 1 }
+        push(undo, actorId, HistoryAction(before, after, beforeVersions, nextVersions))
         redo.remove(actorId)
     }
 
@@ -39,12 +41,30 @@ internal class CanvasUndoHistory(
             require(leaseAvailable(id, actorId)) { "Someone else is editing this object. Try again shortly." }
         }
         commit(action.restore, actorId, nowMillis)
-        source.getValue(actorId).removeAt(source.getValue(actorId).lastIndex)
+        val stack = source.getValue(actorId)
+        stack.removeAt(stack.lastIndex)
+        val committedVersions = action.restore.keys.associateWith { versions.getValue(it) }
+        rebaseRestoredState(stack, action.restoreVersions, committedVersions)
         push(
             destination,
             actorId,
-            HistoryAction(action.reverse, action.restore, action.restore.keys.associateWith { versions.getValue(it) }),
+            HistoryAction(action.reverse, action.restore, action.expectedVersions, committedVersions),
         )
+    }
+
+    /** Reconnects this person's history only at the exact restored revision, including deleted objects. */
+    private fun rebaseRestoredState(
+        stack: MutableList<HistoryAction>,
+        restoredVersions: Map<String, Long>,
+        committedVersions: Map<String, Long>,
+    ) {
+        stack.forEachIndexed { index, earlier ->
+            val expected =
+                earlier.expectedVersions.mapValues { (id, version) ->
+                    if (version == restoredVersions[id]) committedVersions.getValue(id) else version
+                }
+            stack[index] = earlier.copy(expectedVersions = expected)
+        }
     }
 
     fun clear() {
@@ -68,6 +88,7 @@ internal class CanvasUndoHistory(
     private data class HistoryAction(
         val restore: Map<String, CanvasElement?>,
         val reverse: Map<String, CanvasElement?>,
+        val restoreVersions: Map<String, Long>,
         val expectedVersions: Map<String, Long>,
     )
 }

@@ -1,5 +1,7 @@
 package com.kotlinfoundation.koko.presentation.canvas
 
+import com.kotlinfoundation.koko.domain.model.CanvasAssetTransferProgress
+import com.kotlinfoundation.koko.domain.model.CanvasAssetTransferStatus
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionKind
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionStage
@@ -75,11 +77,11 @@ internal class CanvasFileActions(
 
     fun retry(id: Long) {
         val entry = current?.takeIf { it.id == id && it.ui.canRetry && it.job == null } ?: return
-        if (entry.context != currentContext()) {
+        if (!entry.matches(currentContext())) {
             dismiss(id)
             return
         }
-        start(entry.effect, entry.context)
+        start(entry.effect, currentContext())
     }
 
     fun dismiss(id: Long) {
@@ -93,7 +95,7 @@ internal class CanvasFileActions(
     /** A clear, archive switch or game/view change cannot reuse a previous picker result or retry. */
     fun contextChanged() {
         val entry = current ?: return
-        if (entry.context == currentContext()) return
+        if (entry.matches(currentContext())) return
         if (entry.job == null) {
             current = null
             onState(null)
@@ -122,7 +124,7 @@ internal class CanvasFileActions(
     ) {
         if (closed || current !== entry) return
         entry.job = null
-        if (entry.context != currentContext()) {
+        if (!entry.matches(currentContext())) {
             current = null
             onState(null)
             return
@@ -205,6 +207,30 @@ internal class CanvasFileActions(
             onState(entry.ui)
         }
 
+        /** Measured bytes come from the admitted transfer owner, never elapsed-time estimates. */
+        suspend fun transfer(progress: CanvasAssetTransferProgress) =
+            withContext(ownerContext) {
+                val entry = requireCurrent()
+                check(!entry.irreversible) { "This file action was already handed off." }
+                val stage =
+                    when (progress.status) {
+                        CanvasAssetTransferStatus.RECEIVING -> CanvasFileActionStage.RECEIVING
+                        CanvasAssetTransferStatus.PAUSED -> CanvasFileActionStage.PAUSED
+                        CanvasAssetTransferStatus.VERIFYING -> CanvasFileActionStage.VERIFYING
+                        CanvasAssetTransferStatus.COMPLETE -> CanvasFileActionStage.PREPARING
+                        CanvasAssetTransferStatus.FAILED -> error(progress.error ?: "This file could not be received.")
+                    }
+                entry.ui =
+                    entry.ui.copy(
+                        stage = stage,
+                        receivedBytes = progress.receivedBytes,
+                        totalBytes = progress.totalBytes.takeIf { it > 0 },
+                        error = progress.error,
+                        canCancel = true,
+                    )
+                onState(entry.ui)
+            }
+
         /** After a canonical command or external save begins, an ambiguous failure must not retry it. */
         suspend fun beginCommit() =
             withContext(ownerContext) {
@@ -220,7 +246,7 @@ internal class CanvasFileActions(
             if (closed || entry == null) {
                 throw CancellationException("The canvas changed before the file action finished.")
             }
-            if (entry.id != id || entry.cancelRequested || entry.context != currentContext()) {
+            if (entry.id != id || entry.cancelRequested || !entry.matches(currentContext())) {
                 throw CancellationException("The canvas changed before the file action finished.")
             }
             return entry
@@ -238,6 +264,13 @@ internal class CanvasFileActions(
         var failure: Exception? = null
         var cancelRequested = false
         var irreversible = false
+
+        fun matches(current: CanvasFileContext): Boolean {
+            val resumableDownload =
+                ui.kind == CanvasFileActionKind.DOWNLOAD && !context.privateMode &&
+                    context.activityId != null && context.hostProfileId != null
+            return if (resumableDownload) context.copy(connectionStatus = current.connectionStatus) == current else context == current
+        }
     }
 }
 
@@ -251,6 +284,8 @@ internal data class CanvasFileContext(
     val gameId: String?,
     val replayIndex: Int?,
     val connectionStatus: RoomConnectionStatus?,
+    val activityId: String? = null,
+    val hostProfileId: String? = null,
 )
 
 internal enum class CanvasFileOutcome { COMPLETED, CANCELLED }

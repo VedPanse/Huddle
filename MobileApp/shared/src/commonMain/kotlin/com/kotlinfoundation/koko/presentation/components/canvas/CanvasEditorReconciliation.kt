@@ -65,7 +65,15 @@ internal fun reconcileCanvasShared(
     if (next.activeGameId != null && shared.games.none { it.id == next.activeGameId }) {
         next = next.copy(activeGameId = null, selection = emptySet(), optimistic = emptyMap())
     }
-    return next
+    return reconcilePhotoState(next)
+}
+
+private fun reconcilePhotoState(state: CanvasWorkspaceUiState): CanvasWorkspaceUiState {
+    val preview = state.photoPreview
+    val element = preview?.let { state.elements.firstOrNull { element -> element.id == it.elementId } }
+    val validPreview = preview == null || (element != null && preview.matches(state, element))
+    val next = if (validPreview) state else state.copy(photoPreview = null)
+    return if (next.panel == CanvasPanel.PHOTO && editablePhoto(next) == null) next.copy(panel = CanvasPanel.NONE) else next
 }
 
 private fun matchesOptimisticElement(

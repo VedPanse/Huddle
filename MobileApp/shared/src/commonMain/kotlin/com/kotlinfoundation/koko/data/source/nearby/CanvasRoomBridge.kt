@@ -7,14 +7,17 @@ import com.kotlinfoundation.koko.domain.canvas.CanvasHost
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasConnectFour
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperationReceipt
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -37,7 +40,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class CanvasRoomBridge(
     private val scope: CoroutineScope,
     private val send: suspend (String, CanvasWireMessage) -> Unit,
-    assets: CanvasAssetRepository? = null,
+    private val assets: CanvasAssetRepository? = null,
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val mutex = Mutex()
@@ -47,16 +50,18 @@ class CanvasRoomBridge(
     private var selfId = ""
     private var owner = Participant("local", "You")
     private var hostEndpoint: String? = null
+    private var hostProfileId: String? = null
     private var host: CanvasHost? = null
     private var members: Map<String, Participant> = emptyMap()
     private val assembler = CanvasBlobAssembler(nowMillis)
+    private val receipts = CanvasOperationReceipts()
     private val bulk = Channel<CanvasRoomTransfer>(64)
     private val pendingDeltas = mutableListOf<CanvasDeltaResponse>()
     private var queuedBulkBytes = 0L
     private var sessionEpoch = 0L
     private var ticker: Job? = null
     private val transients = CanvasRoomTransients(mutable, ::context, nowMillis, ::validatePreviewActor, ::ensureTicker)
-    private val media = CanvasRoomMedia(mutable, ::context, assets, send, ::queue)
+    private val media = CanvasRoomMedia(mutable, ::context, assets, send, ::queue, nowMillis, ::ensureTicker)
     private val games =
         CanvasRoomGames(
             state = mutable,
@@ -71,24 +76,25 @@ class CanvasRoomBridge(
 
     private val receiver =
         CanvasRoomReceiver(
-            mutable,
-            ::context,
-            games,
-            media,
-            transients,
-            assembler,
-            ::apply,
-            ::snapshot,
-            ::acceptDelta,
-            ::requireHost,
-            ::validatePreviewActor,
-            send,
-            ::broadcast,
-            ::completeBlob,
-            nowMillis,
-        )
+            state = mutable,
+            context = ::context,
+            games = games,
+            media = media,
+            transients = transients,
+            assembler = assembler,
+            apply = ::apply,
+            snapshot = ::snapshot,
+            acceptDelta = ::acceptDelta,
+            requireHost = ::requireHost,
+            validatePreviewActor = ::validatePreviewActor,
+            send = send,
+            broadcast = ::broadcast,
+            completeBlob = ::completeBlob,
+            nowMillis = nowMillis,
+        ) { acknowledgement -> receipts.complete(acknowledgement) }
 
-    private fun context(): CanvasRoomContext = CanvasRoomContext(activityId, selfId, owner, members, hostEndpoint, host != null)
+    private fun context(): CanvasRoomContext =
+        CanvasRoomContext(activityId, selfId, owner, members, hostEndpoint, host != null, hostProfileId, mutable.value.document.generation)
 
     init {
         scope.launch {
@@ -101,7 +107,8 @@ class CanvasRoomBridge(
                     for (packet in CanvasBlobAssembler.split(transfer.activityId, transfer.kind, transfer.metadata, transfer.bytes)) {
                         val allowed =
                             mutex.withLock {
-                                isAllowed(transfer.endpoint) && activityId == transfer.activityId && sessionEpoch == transfer.epoch
+                                isAllowed(transfer.endpoint) && activityId == transfer.activityId && sessionEpoch == transfer.epoch &&
+                                    media.files.canSend(transfer)
                             }
                         if (!allowed) break
                         send(transfer.endpoint, packet)
@@ -130,6 +137,7 @@ class CanvasRoomBridge(
                     mutex.withLock {
                         val now = nowMillis()
                         transients.expire(now)
+                        media.files.tick()
                         host?.let { authority ->
                             val leases = authority.leases(now).associate { it.elementId to it.actorId }
                             if (leases != mutable.value.leases) {
@@ -145,7 +153,7 @@ class CanvasRoomBridge(
 
     private fun needsTicks(): Boolean {
         val activeLeases = host != null && mutable.value.leases.isNotEmpty()
-        return games.hasDrawingGames || activeLeases || transients.hasRemoteActivity
+        return games.hasDrawingGames || activeLeases || transients.hasRemoteActivity || media.files.hasPending
     }
 
     /** Starts/reconfigures a host session using only peers admitted by the invitation layer. */
@@ -168,6 +176,7 @@ class CanvasRoomBridge(
                 )
         }
         this.owner = owner
+        hostProfileId = owner.id
         members = admitted
         games.updateParticipants()
         host?.updateParticipants(admitted.values.map { it.id }.toSet() + owner.id)
@@ -181,12 +190,16 @@ class CanvasRoomBridge(
         ownId: String,
         endpoint: String,
         initial: CanvasDocument,
+        hostProfileId: String = endpoint,
     ) = mutex.withLock {
         if (activityId != id || host != null) {
             reset(id, ownId)
             mutable.value = CanvasLiveState(initial.copy(id = id), ready = false)
         }
+        val changedHost = hostEndpoint != endpoint || this.hostProfileId != hostProfileId
         hostEndpoint = endpoint
+        this.hostProfileId = hostProfileId
+        media.files.synchronize(reconnecting = changedHost)
         media.ensurePhotos()
     }
 
@@ -202,7 +215,7 @@ class CanvasRoomBridge(
 
     suspend fun submit(command: CanvasCommand) =
         mutex.withLock {
-            check(activityId.isNotEmpty()) { "Create a huddle before editing." }
+            check(activityId.isNotEmpty() && mutable.value.ready) { "Refresh the canvas before editing." }
             val operation = CanvasOperation(uuid4().toString(), mutable.value.document.generation, command)
             if (host != null) {
                 apply(operation, selfId)
@@ -211,16 +224,48 @@ class CanvasRoomBridge(
             }
         }
 
+    /** Returns a confirmation handle; its receipt must be awaited outside both session mutexes. */
+    internal suspend fun beginConfirmed(command: CanvasCommand): CanvasPendingOperation =
+        mutex.withLock {
+            check(activityId.isNotEmpty() && mutable.value.ready) { "Refresh the canvas before editing." }
+            val operation = CanvasOperation(uuid4().toString(), mutable.value.document.generation, command)
+            if (host != null) {
+                apply(operation, selfId)
+                val document = requireNotNull(host).document
+                CanvasPendingOperation(
+                    operation.id,
+                    CompletableDeferred(CanvasOperationReceipt(operation.id, document.generation, document.revision)),
+                )
+            } else {
+                val receipt = receipts.begin(activityId, operation.id, operation.generation)
+                // Every failed/cancelled native send releases its bounded receipt before propagating the failure.
+                @Suppress("TooGenericExceptionCaught")
+                try {
+                    send(
+                        requireNotNull(hostEndpoint),
+                        CanvasOperationRequest(activityId, CanvasDocumentCodec.encodeOperation(operation), requestAck = true),
+                    )
+                    CanvasPendingOperation(operation.id, receipt)
+                } catch (error: Exception) {
+                    receipts.forget(operation.id)
+                    throw error
+                }
+            }
+        }
+
+    internal suspend fun forgetConfirmed(operationId: String) = mutex.withLock { receipts.forget(operationId) }
+
     suspend fun restore(document: CanvasDocument) =
         mutex.withLock {
             val authority = requireNotNull(host) { "Only the host can open a document in this huddle." }
             require(authority.document.elements.isEmpty()) { "Start a new huddle before opening a saved copy." }
-            games.validateRestore(document)
-            val missingFiles = media.missingStoredFiles(document)
+            val restored = document.withFreshWidgetGames()
+            games.validateRestore(restored)
+            val missingFiles = media.missingStoredFiles(restored)
             host =
                 CanvasHost(
                     selfId,
-                    document.copy(id = activityId),
+                    restored.copy(id = activityId),
                     members.values.map { it.id }.toSet() + selfId,
                     validateDocument = {
                         CanvasDocumentCodec.encode(it)
@@ -228,7 +273,7 @@ class CanvasRoomBridge(
                 )
             refreshHost()
             media.restored(missingFiles)
-            games.restoreLobbies(document)
+            games.restoreLobbies(restored)
             media.ensurePhotos()
             members.keys.forEach { snapshot(it) }
         }
@@ -267,6 +312,63 @@ class CanvasRoomBridge(
     /** FILE cards call this only after an explicit download action. */
     suspend fun requestAsset(id: String) = mutex.withLock { media.request(id) }
 
+    /** Cancels only local explicit download intent; durable bytes and other recipients are preserved. */
+    suspend fun cancelAsset(id: String) = mutex.withLock { media.files.cancel(id) }
+
+    /** Seals only accepted content; active private rounds and unfinished files cannot change hosts. */
+    internal suspend fun handoffDocument(): CanvasDocument =
+        mutex.withLock {
+            val authority = requireNotNull(host) { "Only the current host can transfer this canvas." }
+            require(mutable.value.ready && !games.hasDrawingGames) { "Finish the current drawing round before transferring hosting." }
+            require(!media.files.hasPending) { "Finish or cancel file transfers before transferring hosting." }
+            authority.document
+        }
+
+    /** Checks durable presence without fetching FILE bytes or relying on the photo display cache. */
+    internal suspend fun validateHandoffDocument(document: CanvasDocument) {
+        mutex.withLock {
+            require(!media.files.hasPending) { "Finish or cancel file transfers before accepting hosting." }
+            games.validateRestore(document)
+        }
+        CanvasDocumentCodec.encode(document)
+        val photos = document.elements.mapNotNull { (it.content as? CanvasContent.Photo)?.assetId }.toSet()
+        val files = document.elements.mapNotNull { (it.content as? CanvasContent.FileCard)?.assetId }.toSet()
+        if (photos.isNotEmpty()) requireNotNull(assets).requirePhotosAvailable(photos).getOrThrow()
+        val available = assets?.availableFileIds(files)?.getOrThrow().orEmpty()
+        require(available.containsAll(files)) { "Download every shared file on this device before accepting hosting." }
+    }
+
+    /** A fresh activity resets undo/leases/transients while retaining canonical object identity and order. */
+    internal suspend fun activateHandoffHost(
+        id: String,
+        person: Participant,
+        admitted: Map<String, Participant>,
+        document: CanvasDocument,
+    ) = mutex.withLock {
+        val initial = document.copy(id = id).withFreshWidgetGames()
+        val replacement =
+            CanvasHost(
+                hostId = person.id,
+                document = initial,
+                participants = admitted.values.map { it.id }.toSet() + person.id,
+            ) { accepted -> CanvasDocumentCodec.encode(accepted) }
+        reset(id, person.id)
+        owner = person
+        hostProfileId = person.id
+        host = replacement
+        // Peers still belong to the old activity. Publish their lobbies only after fresh resume admission.
+        games.restoreLobbies(initial)
+        refreshHost()
+        @Suppress("TooGenericExceptionCaught")
+        try {
+            media.ensurePhotos()
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            mutable.update { it.copy(error = "Hosting transferred, but a photo could not be displayed. Refresh the canvas to retry.") }
+        }
+        members = admitted
+    }
+
     /** Profile identity is already checked by the caller; this independently enforces activity admission. */
     suspend fun receive(
         endpoint: String,
@@ -296,14 +398,17 @@ class CanvasRoomBridge(
         }
     }
 
-    suspend fun disconnected(endpoint: String) =
-        mutex.withLock {
-            assembler.forget(endpoint)
-            val hostDisconnected = host == null && endpoint == hostEndpoint
-            transients.disconnected(members[endpoint]?.id, hostDisconnected)
-            if (hostDisconnected) pendingDeltas.clear()
-            media.disconnected(endpoint, hostDisconnected)
-        }
+    suspend fun disconnected(
+        endpoint: String,
+        revoked: Boolean = false,
+    ) = mutex.withLock {
+        assembler.forget(endpoint)
+        val hostDisconnected = host == null && endpoint == hostEndpoint
+        if (hostDisconnected) receipts.clear()
+        transients.disconnected(members[endpoint]?.id, hostDisconnected)
+        if (hostDisconnected) pendingDeltas.clear()
+        media.disconnected(endpoint, hostDisconnected, revoked)
+    }
 
     suspend fun end() = mutex.withLock { clearSession(retainDocument = true) }
 
@@ -320,8 +425,10 @@ class CanvasRoomBridge(
         ticker = null
         host = null
         hostEndpoint = null
+        hostProfileId = null
         members = emptyMap()
         assembler.clear()
+        receipts.clear()
         games.clear()
         media.clear()
         transients.clear()
@@ -346,6 +453,8 @@ class CanvasRoomBridge(
                     gameCanUndo = emptyMap(),
                     gameCanRedo = emptyMap(),
                     games = accepted.games.mapValues { it.value.copy(secretWord = null) },
+                    availableFileIds = emptySet(),
+                    assetTransfers = emptyMap(),
                 )
             } else {
                 CanvasLiveState()
@@ -386,6 +495,24 @@ class CanvasRoomBridge(
         val previousLeases = mutable.value.leases
         val next = authority.apply(operation, actor, nowMillis())
         refreshHost()
+        // The authority has committed. Delivery failures cannot turn its accepted edit into a rejection.
+        @Suppress("TooGenericExceptionCaught")
+        try {
+            publishAccepted(operation, previous, next, previousLeases)
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            mutable.update { it.copy(error = "The edit was accepted, but delivery stopped. Refresh the canvas to recover.") }
+        }
+        ensureTicker()
+    }
+
+    private suspend fun publishAccepted(
+        operation: CanvasOperation,
+        previous: CanvasDocument,
+        next: CanvasDocument,
+        previousLeases: Map<String, String>,
+    ) {
+        val authority = requireNotNull(host)
         media.ensurePhotos()
         val ids = members.values.map { it.id } + selfId
         if (next != previous) {
@@ -409,7 +536,6 @@ class CanvasRoomBridge(
             }
         }
         if (previousLeases != mutable.value.leases) broadcast(CanvasLeaseResponse(activityId, mutable.value.leases))
-        ensureTicker()
     }
 
     private suspend fun acceptDelta(packet: CanvasDeltaResponse) {
@@ -443,6 +569,7 @@ class CanvasRoomBridge(
         previous: CanvasDocument,
     ) {
         val changed = delta.elements.associateBy { it.id }
+        if (delta.generation != previous.generation) receipts.clearExcept(packet.operationId)
         val existingIds = previous.elements.map { it.id }.toSet()
         val merged =
             delta.copy(
@@ -488,6 +615,7 @@ class CanvasRoomBridge(
                 val doc = CanvasDocumentCodec.decode(blob.bytes.decodeToString(throwOnInvalidSequence = true))
                 require(doc.id == activityId) { "The document belongs to another huddle." }
                 if (doc.revision >= mutable.value.document.revision || !mutable.value.ready) {
+                    if (doc.generation != mutable.value.document.generation) receipts.clear()
                     val metadata = canvasRoomMetadataJson.decodeFromString<CanvasSnapshotMetadataResponse>(blob.metadata)
                     mutable.value =
                         mutable.value.copy(
@@ -501,6 +629,7 @@ class CanvasRoomBridge(
                 val queued = pendingDeltas.toList().sortedBy { CanvasDocumentCodec.decode(it.document).revision }
                 pendingDeltas.clear()
                 queued.forEach { acceptDelta(it) }
+                media.files.synchronize(freshSnapshot = true)
                 media.ensurePhotos()
             }
 
@@ -555,3 +684,12 @@ private const val MAX_INLINE_DELTA_BYTES = 80 * 1024
 private const val MAX_PENDING_DELTAS = 128
 
 private const val BULK_PAGE_YIELD_MILLIS = 2L
+
+private fun CanvasDocument.withFreshWidgetGames(): CanvasDocument =
+    copy(
+        elements =
+            elements.map { element ->
+                val widget = (element.content as? CanvasContent.Widget)?.widget
+                if (widget is CanvasConnectFour) element.copy(content = CanvasContent.Widget(CanvasConnectFour())) else element
+            },
+    )

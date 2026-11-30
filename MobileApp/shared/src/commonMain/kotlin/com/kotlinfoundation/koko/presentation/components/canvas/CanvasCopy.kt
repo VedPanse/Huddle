@@ -10,6 +10,7 @@ import com.kotlinfoundation.koko.generated.resources.canvas_canvas
 import com.kotlinfoundation.koko.generated.resources.canvas_clear_selection
 import com.kotlinfoundation.koko.generated.resources.canvas_close
 import com.kotlinfoundation.koko.generated.resources.canvas_color
+import com.kotlinfoundation.koko.generated.resources.canvas_connect_four
 import com.kotlinfoundation.koko.generated.resources.canvas_connected
 import com.kotlinfoundation.koko.generated.resources.canvas_crop
 import com.kotlinfoundation.koko.generated.resources.canvas_crop_reset
@@ -69,9 +70,23 @@ import com.kotlinfoundation.koko.generated.resources.canvas_media
 import com.kotlinfoundation.koko.generated.resources.canvas_more
 import com.kotlinfoundation.koko.generated.resources.canvas_note
 import com.kotlinfoundation.koko.generated.resources.canvas_note_hint
+import com.kotlinfoundation.koko.generated.resources.canvas_offline_title
+import com.kotlinfoundation.koko.generated.resources.canvas_pass_hosting
 import com.kotlinfoundation.koko.generated.resources.canvas_pen
 import com.kotlinfoundation.koko.generated.resources.canvas_people
 import com.kotlinfoundation.koko.generated.resources.canvas_photo
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_adjustments
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_brightness
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_contrast
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_cool
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_mono
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_original
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_reset
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_saturation
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_sepia
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_vivid
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_warm
+import com.kotlinfoundation.koko.generated.resources.canvas_photo_warmth
 import com.kotlinfoundation.koko.generated.resources.canvas_read_only_badge
 import com.kotlinfoundation.koko.generated.resources.canvas_rectangle
 import com.kotlinfoundation.koko.generated.resources.canvas_redo
@@ -156,6 +171,18 @@ internal enum class CanvasCopy(
     Text(Res.string.canvas_text),
     Note(Res.string.canvas_note),
     Photo(Res.string.canvas_photo),
+    PhotoAdjustments(Res.string.canvas_photo_adjustments),
+    PhotoBrightness(Res.string.canvas_photo_brightness),
+    PhotoContrast(Res.string.canvas_photo_contrast),
+    PhotoSaturation(Res.string.canvas_photo_saturation),
+    PhotoWarmth(Res.string.canvas_photo_warmth),
+    PhotoReset(Res.string.canvas_photo_reset),
+    PhotoOriginal(Res.string.canvas_photo_original),
+    PhotoMono(Res.string.canvas_photo_mono),
+    PhotoSepia(Res.string.canvas_photo_sepia),
+    PhotoVivid(Res.string.canvas_photo_vivid),
+    PhotoCool(Res.string.canvas_photo_cool),
+    PhotoWarm(Res.string.canvas_photo_warm),
     Media(Res.string.canvas_media),
     Shapes(Res.string.canvas_shapes),
     File(Res.string.canvas_file),
@@ -169,6 +196,7 @@ internal enum class CanvasCopy(
     Dice(Res.string.canvas_dice),
     Sticker(Res.string.canvas_sticker),
     DrawGuess(Res.string.canvas_draw_guess),
+    ConnectFour(Res.string.canvas_connect_four),
     Edit(Res.string.canvas_edit),
     Duplicate(Res.string.canvas_duplicate),
     Delete(Res.string.canvas_delete),
@@ -196,6 +224,8 @@ internal enum class CanvasCopy(
     History(Res.string.canvas_history),
     Leave(Res.string.canvas_leave),
     More(Res.string.canvas_more),
+    Offline(Res.string.canvas_offline_title),
+    PassHosting(Res.string.canvas_pass_hosting),
     Close(Res.string.canvas_close),
     Save(Res.string.canvas_save),
     Cancel(Res.string.canvas_cancel),

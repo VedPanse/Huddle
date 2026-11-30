@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasConnectFour
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidget
@@ -88,6 +89,7 @@ internal fun canvasCardIsCompact(
                     is CanvasWidget.Timer -> 135.0
                     is CanvasWidget.Vote -> 120.0 + widget.options.size * 50
                     is CanvasWidget.Sticker -> 100.0
+                    is CanvasConnectFour -> 500.0
                 }
             }
 
@@ -140,6 +142,10 @@ private fun canvasCardSummary(element: CanvasElement): String =
 
                 is CanvasWidget.Sticker -> {
                     widget.emoji
+                }
+
+                is CanvasConnectFour -> {
+                    canvasText(CanvasCopy.ConnectFour)
                 }
             }
         }

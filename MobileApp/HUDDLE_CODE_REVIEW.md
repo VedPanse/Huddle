@@ -1,4 +1,135 @@
-# Huddle code review — historical prototype audit
+# Huddle code review
+
+## Selected feature review — November 29, 2026
+
+The new photo settings, resumable explicit files, Connect Four, graceful host handoff and offline-copy
+merge review pass the native gates and final Qodana scan. **No outstanding actionable findings
+remain in the reviewed scope.** This section supersedes the earlier checkpoint counts below for these
+new features; physical-device acceptance remains separate.
+
+| Gate | Current result |
+| --- | --- |
+| Spotless / ktlint | Passed the existing strict rules. |
+| Maintained-source detekt | Exit 0; zero findings in light analysis. |
+| Qodana Community for Android | Exit 0; zero findings, no baseline or threshold relaxation. All 458 maintained Kotlin/KTS files match the snapshot. |
+| JVM tests | 520 executions; zero failures, errors or skips. |
+| Android host tests | 377 executions including 62 previews; zero failures, errors or skips. |
+| Android / iOS / Mac | Android debug assembly, shared iOS Arm64 source compilation and Mac distributable passed. |
+| Mac package | Deep strict signature verification and embedded-helper dry run passed; dry run starts no radios. |
+| Visual checks | Twelve new actual phone/desktop PNGs inspected for photo settings, Connect Four, byte progress, merge review and handoff. |
+
+Automated tests include actual Room version-5 migration/reopening and branch lineage, canonical
+acknowledgement and atomic merge rejection, three-peer handoff consent/recovery/security, turn/version
+races, bounded transfer cancellation/resume and shared rendering/export. Common cases overlap across
+targets; execution counts are not a distinct-specification total. Logs are
+`/tmp/huddle-selected-final-gates.log`, `/tmp/huddle-selected-final-detekt.log` and
+`/tmp/huddle-selected-final-qodana.log`. Local reports and previews remain ignored artifacts.
+
+### Corrections made during manual review
+
+- **P1: handoff durability.** Final readiness/commit now force an exact native accepted checkpoint,
+  verify its durable document and metadata, and revalidate the current native content after IO.
+  A lagging editor observer or an open private view cannot supply the handoff archive. Metadata,
+  encoding, queue/storage and readback failures block the transition and remain retryable; older
+  normal observations cannot overwrite the sealed revision. Nine focused regressions cover these paths.
+- **P1: private-draft flush.** A failed autosave preparation previously allowed return/review to use an
+  older durable draft. Navigation now retries the latest editable private authority and requires
+  successful capture/flush. Close attempts the same capture and drains/retries a bounded-queue failure.
+  Read-only archives stay unchanged. Four real-Room regressions use an injected clock to reproduce a
+  metadata failure, recovery, final close and a 256-asset save/reopen without reflection.
+- **P2: accepted export snapshot.** Export now freezes completed optimistic settings and the clicked
+  camera/selection, while cancelling unfinished photo previews. A concurrent accepted addition or
+  deletion can temporarily push optimistic content beyond object/asset budgets; export and private
+  save now report a preparation error without throwing or discarding those pending edits. Thirteen
+  snapshot regressions cover completed settings, replay/game scopes, overflow and host-rejection recovery.
+- **Resource and authority boundaries.** Domain documents enforce the existing 256-distinct-photo/file
+  limit, reused bytes consume one slot, restored hosts reject overflow atomically, and merge review
+  exposes a resolvable resource conflict. Delayed Connect Four callbacks carry their rendered version;
+  lost uploader receipts cannot strand deferred downloads; tombstone restoration preserves content kind;
+  cancelled review scenes cannot release another scene's input pause.
+
+Independent follow-up reviews found no further actionable issues in handoff/ACK, private checkpoints,
+asset limits or guarded snapshots. The final analyzer is also clean. No rule threshold,
+baseline, dependency version or persistent identity was weakened.
+
+These are source, automated-protocol, persistence and headless-UI results. No new physical iPhone or
+Android session, file-provider interaction, radio-setting inspection, range or latency measurement was
+performed for these extensions. Graceful handoff requires foreground apps and durable successor media;
+file resume is in-process; old branches merge only into their original continuing activity/host.
+The new physical checks remain in `../CONTEST_ACCEPTANCE.md` and `../CONTEST_TODO.md`.
+
+## Completed quality audit — November 29, 2026
+
+**Final result: no outstanding actionable findings in the reviewed scope.** Automated gates passed,
+then independent manual source/diff review found one P2 conditional-undo defect. The correction passed
+all gates again and received two independent targeted follow-up reviews with no remaining findings.
+This is a code-review conclusion, not a numerical contest grade or a guarantee of full marks.
+
+### Correction found by manual review
+
+Add → Update → Undo restored the original object but advanced its version without reconnecting the
+same person's earlier history entry. A second Undo was incorrectly rejected despite no peer edit.
+`CanvasUndoHistory` now records private restore-version links and rebases only exact matches in the
+same actor's remaining source stack after a successful commit. Reverse links retain actual pre-restore
+versions. Other actors' revisions, including identical-content edits, remain protected. Schema, wire
+DTOs, public APIs, history limits, leases, canonical order and geometry precision are unchanged.
+
+Four regressions in `shared/src/commonTest/kotlin/com/kotlinfoundation/koko/canvas/CanvasHostTest.kt`
+cover repeated undo/redo with tombstones, independent-object interleaving and both foreign-edit
+boundaries. Two chain regressions fail against the old production classes; all 11 focused host tests
+pass with the correction. Earlier triage also corrected host retention of oversized legacy ink previews
+using the existing 16-point/2-KiB codec, without sampling canonical saved geometry.
+
+### Final evidence
+
+| Gate | Result |
+| --- | --- |
+| Spotless / ktlint | Passed with strict naming, explicit imports and the existing 140-column policy. |
+| Maintained-source detekt | Exit 0; zero SARIF findings. Light analysis, not a type-resolution claim. |
+| Qodana Community for Android | Exit 0; zero findings; recommended profile plus IncorrectFormatting; no baseline. |
+| JVM tests | 316 executions; zero failures, errors or skips. |
+| Android host tests | 227 executions including 50 previews; zero failures, errors or skips. |
+| Android debug assembly | Passed. |
+| Current shared iOS source compilation | Passed. No routine iOS tests or reinstall was added by this quality pass. |
+| Desktop distributable | Passed. |
+| Visual checks | Actual phone/desktop canvas, studio and history PNGs inspected. |
+
+Final logs are `/tmp/huddle-undo-quality-gates.log`, `/tmp/huddle-undo-quality-detekt.log` and
+`/tmp/huddle-undo-quality-qodana.log`. The Qodana report completed at 12:44 UTC on November 29.
+Local SARIF/HTML reports and `quality-final-checks.json` are under ignored `MobileApp/build/reports/`.
+All 355 maintained Kotlin/KTS files match the analyzed snapshot's source-hash manifest. Common tests
+execute on multiple targets; these counts are not a unique-test total, and the 50 previews are already
+included in the Android host count.
+
+### Manual scope and limits
+
+Review covered current Shared Studio admission/opening/reconnect, selected-group history and SQLite
+predicates, repositories and queues, Room v4/migrations/legacy tables, actor/generation/version rules,
+game privacy/recovery, media/export budgets, UI/editor/lifecycle/file-context handling, gesture/focus
+regressions, Android/JVM/iOS adapters and both Swift bridges, delivery backpressure, unsupported native
+adapters and GATT groundwork, tests, DI/startup and the quality workflow. The undo correction and tests
+received fresh independent review after their final gates passed.
+
+App dependency/compiler versions remain pinned. No baseline, global inspection disable or raised
+finding threshold was added. The documented local exceptions cover reflective previews/Swift entry
+points, generated Room and SQLite JSON1 handling, existing buffer-identity/public API/IO contracts and
+exact version pins. These are reviewed framework or compatibility boundaries, not 735 application bugs.
+See [the current conventions and workflow](CODING_CONVENTIONS.md) for details and primary sources.
+
+The main chat's Shared Studio and presentation changes are separately recorded in the progress log;
+they are not described as behavior-preserving formatting. The quality refactors preserve that current
+product flow while correcting the documented preview/history invariants. Physical Android, three-device
+recovery, independently verified radio settings, range and measured latency remain separate acceptance
+work in `../CONTEST_TODO.md` and `IOS_NEARBY.md`. Remote CI was not triggered, and no publication or
+cross-chat message was sent by this quality chat.
+
+Docker and task-owned sleep-prevention processes were stopped after analysis. Qodana required an
+8-GiB Docker limit. Restoring the original 4-GiB limit was blocked by macOS settings-file access and the
+locked desktop; the limit remains 8 GiB. Docker is stopped, so that VM is not left consuming memory.
+
+---
+
+# Historical prototype audit — November 28, 2026
 
 > **Historical scope:** This report records an earlier prototype audit and its fixes. It is not the current convention configuration, source-size report, platform acceptance status or a fresh validation of the working tree. See [CODING_CONVENTIONS.md](CODING_CONVENTIONS.md), [CANVAS_QUALITY.md](CANVAS_QUALITY.md), [IOS_NEARBY.md](IOS_NEARBY.md) and [the progress log](../PROGRESS_FEATURES.md) for current policy and later evidence. The 8/10 below is a historical subjective assessment, not a contest grade.
 

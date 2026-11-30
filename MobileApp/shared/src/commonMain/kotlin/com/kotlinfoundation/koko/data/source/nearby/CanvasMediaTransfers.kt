@@ -2,6 +2,7 @@ package com.kotlinfoundation.koko.data.source.nearby
 
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
+import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -32,6 +33,10 @@ internal class CanvasMediaTransfers(
         if (assetId in state.value.document.assetIds) {
             val asset = assets?.get(assetId)?.getOrNull()
             if (asset != null) {
+                if (asset.kind != CanvasAssetKind.PHOTO) {
+                    send(endpoint, CanvasErrorResponse(context().activityId, "", "This photo is unavailable.", refreshRequired = false))
+                    return
+                }
                 queueAsset(endpoint, asset)
             } else {
                 if (assetId in unavailableRestoredFiles()) {
@@ -54,6 +59,7 @@ internal class CanvasMediaTransfers(
         endpoint: String,
         asset: CanvasAsset,
     ) {
+        require(asset.kind == CanvasAssetKind.PHOTO) { "Files use bounded resumable pages." }
         val metadata =
             buildJsonObject {
                 put("id", asset.id)

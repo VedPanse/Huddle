@@ -23,13 +23,10 @@ internal class CanvasMediaDisplay(
         return changed
     }
 
-    fun shouldCache(
-        asset: CanvasAsset,
-        requestedAssets: Set<String>,
-    ): Boolean =
+    fun shouldCache(asset: CanvasAsset): Boolean =
         when (asset.kind) {
             CanvasAssetKind.PHOTO -> asset.id in prioritizedPhotoIds()
-            CanvasAssetKind.FILE -> asset.id in requestedAssets
+            CanvasAssetKind.FILE -> false
         }
 
     fun prioritizedPhotoIds(): List<String> {

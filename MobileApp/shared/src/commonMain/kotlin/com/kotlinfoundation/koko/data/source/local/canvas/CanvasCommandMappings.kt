@@ -38,6 +38,10 @@ internal fun CanvasCommand.asDto(): CanvasCommandDto =
             asWidgetActionDto()
         }
 
+        is CanvasCommand.Merge -> {
+            CanvasCommandDto("merge", merge = asMergeDto())
+        }
+
         CanvasCommand.Clear -> {
             CanvasCommandDto("clear")
         }
@@ -89,6 +93,10 @@ internal fun CanvasCommandDto.asDomain(): CanvasCommand =
             )
         }
 
+        "merge" -> {
+            requiredCanvasField(merge).asDomain()
+        }
+
         "clear" -> {
             CanvasCommand.Clear
         }
@@ -117,8 +125,12 @@ private fun CanvasCommand.WidgetAction.asWidgetActionDto(): CanvasCommandDto =
                 CanvasWidgetAction.StartTimer -> "start_timer"
                 CanvasWidgetAction.ResetTimer -> "reset_timer"
                 CanvasWidgetAction.RollDice -> "roll_dice"
+                CanvasWidgetAction.JoinConnectFour -> "join_connect_four"
+                is CanvasWidgetAction.PlayConnectFour -> "play_connect_four"
+                CanvasWidgetAction.ResetConnectFour -> "reset_connect_four"
             },
         optionIndex = (action as? CanvasWidgetAction.Vote)?.optionIndex,
+        column = (action as? CanvasWidgetAction.PlayConnectFour)?.column,
     )
 
 private fun CanvasCommandDto.widgetActionDomain(): CanvasWidgetAction =
@@ -127,5 +139,8 @@ private fun CanvasCommandDto.widgetActionDomain(): CanvasWidgetAction =
         "start_timer" -> CanvasWidgetAction.StartTimer
         "reset_timer" -> CanvasWidgetAction.ResetTimer
         "roll_dice" -> CanvasWidgetAction.RollDice
+        "join_connect_four" -> CanvasWidgetAction.JoinConnectFour
+        "play_connect_four" -> CanvasWidgetAction.PlayConnectFour(requiredCanvasField(column))
+        "reset_connect_four" -> CanvasWidgetAction.ResetConnectFour
         else -> error("Unsupported widget action.")
     }

@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
+import com.kotlinfoundation.koko.domain.model.CanvasAssetTransferProgress
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
@@ -22,6 +23,8 @@ data class CanvasLiveState(
     val presence: List<CanvasRemotePresence> = emptyList(),
     val previews: List<CanvasElement> = emptyList(),
     val assets: Map<String, ByteArray> = emptyMap(),
+    val availableFileIds: Set<String> = emptySet(),
+    val assetTransfers: Map<String, CanvasAssetTransferProgress> = emptyMap(),
     val games: Map<String, DrawGuessProjection> = emptyMap(),
     val gameDocuments: Map<String, CanvasDocument> = emptyMap(),
     val gamePreviews: Map<String, List<CanvasElement>> = emptyMap(),

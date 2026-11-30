@@ -73,6 +73,7 @@ internal data class CanvasContentDto(
     @SerialName("font_size") val fontSize: Double? = null,
     @SerialName("asset_id") val assetId: String? = null,
     @SerialName("crop") val crop: CanvasCropDto? = null,
+    @SerialName("photo_adjustments") val photoAdjustments: CanvasPhotoAdjustmentsDto? = null,
     @SerialName("shape") val shape: String? = null,
     @SerialName("fill_argb") val fillArgb: Long? = null,
     @SerialName("stroke_argb") val strokeArgb: Long? = null,
@@ -95,6 +96,8 @@ internal data class CanvasWidgetDto(
     @SerialName("started_at_millis") val startedAtMillis: Long? = null,
     @SerialName("value") val value: Int? = null,
     @SerialName("emoji") val emoji: String? = null,
+    @SerialName("players") val players: List<String> = emptyList(),
+    @SerialName("moves") val moves: List<Int> = emptyList(),
 )
 
 @Serializable
@@ -129,6 +132,8 @@ internal data class CanvasCommandDto(
     @SerialName("transform") val transform: CanvasTransformDto? = null,
     @SerialName("widget_action") val widgetAction: String? = null,
     @SerialName("option_index") val optionIndex: Int? = null,
+    @SerialName("column") val column: Int? = null,
+    @SerialName("merge") val merge: CanvasMergeCommandDto? = null,
 )
 
 @Serializable

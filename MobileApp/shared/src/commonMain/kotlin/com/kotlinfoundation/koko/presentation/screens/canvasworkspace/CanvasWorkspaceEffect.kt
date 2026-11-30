@@ -8,6 +8,10 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 
 /** Editor requests executed by the owning runtime, outside composables. */
 sealed interface CanvasWorkspaceEffect {
+    data class Offline(
+        val event: CanvasOfflineUiEvent,
+    ) : CanvasWorkspaceEffect
+
     data class Commit(
         val command: CanvasCommand,
     ) : CanvasWorkspaceEffect

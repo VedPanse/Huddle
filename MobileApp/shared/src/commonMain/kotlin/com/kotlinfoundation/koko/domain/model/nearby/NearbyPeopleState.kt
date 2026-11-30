@@ -25,6 +25,7 @@ data class NearbyPeopleState(
     val isSupported: Boolean = true,
     val outgoingInvitations: Set<String> = emptySet(),
     val activity: NearbyActivityState? = null,
+    val hostHandoff: NearbyHostHandoffState? = null,
 )
 
 /** Bounds shared by native discovery, profile validation, framing, and room admission. */

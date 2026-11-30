@@ -6,6 +6,7 @@ import com.kotlinfoundation.koko.domain.model.drawing.DrawingLimits
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingPoint
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingStroke
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
@@ -28,18 +29,41 @@ internal class HuddleStrokeController(
     private val canDraw: () -> Boolean,
     private val onError: (Throwable) -> Unit,
 ) {
-    private val pendingStrokes = Channel<PendingStroke>(capacity = 64)
+    private val pendingStrokes = Channel<StrokeWork>(capacity = 64)
     private var drawingGeneration = 0L
     private var activeBoardGeneration: Long? = null
     private var lastSentAt: TimeMark? = null
+    private var sendFailure: Throwable? = null
 
     /** Consumed once by the owner after its room and history observers have been launched. */
     suspend fun sendPendingStrokes() {
-        for ((generation, boardGeneration, stroke) in pendingStrokes) {
-            if (generation == drawingGeneration && repository.state.value.status == RoomConnectionStatus.CONNECTED) {
-                repository.sendStroke(stroke, boardGeneration).onFailure(onError)
+        for (work in pendingStrokes) {
+            when (work) {
+                is StrokeWork.Barrier -> {
+                    val failure = sendFailure
+                    sendFailure = null
+                    if (failure == null) work.complete.complete(Unit) else work.complete.completeExceptionally(failure)
+                }
+
+                is StrokeWork.Send -> {
+                    val (generation, boardGeneration, stroke) = work.stroke
+                    if (generation == drawingGeneration && repository.state.value.status == RoomConnectionStatus.CONNECTED) {
+                        repository.sendStroke(stroke, boardGeneration).onFailure {
+                            sendFailure = it
+                            onError(it)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    /** Drains completed legacy ink before a hosting transition seals its source checkpoint. */
+    suspend fun flush() {
+        finishStroke()
+        val complete = CompletableDeferred<Unit>()
+        pendingStrokes.send(StrokeWork.Barrier(complete))
+        complete.await()
     }
 
     fun startStroke(point: DrawingPoint) {
@@ -61,7 +85,7 @@ internal class HuddleStrokeController(
         activeBoardGeneration = repository.state.value.board.generation
         input.update { it.copy(draftStroke = stroke, actionError = null) }
         activeBoardGeneration?.let { boardGeneration ->
-            pendingStrokes.trySend(PendingStroke(drawingGeneration, boardGeneration, stroke))
+            pendingStrokes.trySend(StrokeWork.Send(PendingStroke(drawingGeneration, boardGeneration, stroke)))
             lastSentAt = TimeSource.Monotonic.markNow()
         }
     }
@@ -87,7 +111,7 @@ internal class HuddleStrokeController(
         input.update { it.copy(draftStroke = stroke) }
         if (lastSentAt?.elapsedNow()?.let { it >= 40.milliseconds } != false) {
             activeBoardGeneration?.let { boardGeneration ->
-                if (pendingStrokes.trySend(PendingStroke(drawingGeneration, boardGeneration, stroke)).isSuccess) {
+                if (pendingStrokes.trySend(StrokeWork.Send(PendingStroke(drawingGeneration, boardGeneration, stroke))).isSuccess) {
                     lastSentAt = TimeSource.Monotonic.markNow()
                 }
             }
@@ -99,7 +123,7 @@ internal class HuddleStrokeController(
         val pending = PendingStroke(drawingGeneration, activeBoardGeneration ?: return, stroke)
         // UNDISPATCHED preserves final-update ordering even if a new gesture starts immediately.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            pendingStrokes.send(pending)
+            pendingStrokes.send(StrokeWork.Send(pending))
         }
         input.update { it.copy(draftStroke = null, pendingPreviews = it.pendingPreviews + stroke) }
         activeBoardGeneration = null
@@ -111,6 +135,7 @@ internal class HuddleStrokeController(
         input.update { it.copy(draftStroke = null, pendingPreviews = emptyList()) }
         activeBoardGeneration = null
         lastSentAt = null
+        sendFailure = null
     }
 
     /** Closes admission to the queue; the owning ViewModel scope cancels outstanding sends. */
@@ -123,6 +148,16 @@ internal class HuddleStrokeController(
         val boardGeneration: Long,
         val stroke: DrawingStroke,
     )
+
+    private sealed interface StrokeWork {
+        data class Send(
+            val stroke: PendingStroke,
+        ) : StrokeWork
+
+        data class Barrier(
+            val complete: CompletableDeferred<Unit>,
+        ) : StrokeWork
+    }
 
     private companion object {
         const val MAX_PENDING_STROKES = 32

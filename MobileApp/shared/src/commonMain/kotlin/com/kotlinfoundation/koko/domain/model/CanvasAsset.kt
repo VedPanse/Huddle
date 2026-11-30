@@ -61,6 +61,6 @@ object CanvasAssetLimits {
     const val MAX_SOURCE_BYTES = 20 * 1024 * 1024
     const val MAX_PHOTO_BYTES = 256 * 1024
     const val MAX_PHOTO_DIMENSION = 1024
-    const val MAX_FILE_BYTES = 2 * 1024 * 1024
+    const val MAX_FILE_BYTES = 32 * 1024 * 1024
     const val MAX_EXPORT_BYTES = 16 * 1024 * 1024
 }

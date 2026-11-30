@@ -1,6 +1,6 @@
 # Huddle physical acceptance worksheet
 
-This is a procedure and blank evidence record, not a passed test. Use it with [the remaining checklist](CONTEST_TODO.md), [iPhone observations](MobileApp/IOS_NEARBY.md) and [the demo script](CONTEST_DEMO.md). Existing observations remain valid only within their recorded conditions. Do not reset profiles, delete archives or uninstall apps to prepare a run.
+This is a procedure and blank evidence record, not a passed test. Use it with [the remaining checklist](CONTEST_TODO.md), [iPhone observations](MobileApp/IOS_NEARBY.md) and [the demo script](CONTEST_DEMO.md). Existing observations remain valid only within their recorded conditions. Do not reset profiles, delete archives or uninstall apps to prepare a run. Update every participating app to HDL5 before testing the November 29 extensions.
 
 ## Record the run
 
@@ -47,7 +47,7 @@ Start an uncut 15-minute recording after all three devices' setup is documented.
 | Minutes 10–13 | Interrupt one client's Bluetooth while the host remains foregrounded. Other peers keep editing. Restore/reconnect; confirm catch-up, correct current game turn and no private clue leakage. | Not run |
 | Minutes 13–15+ | Export, leave normally and reopen on each device. Restart apps and verify the saved result and original archives. Continue beyond 15 minutes if required to complete the game or recovery; record actual duration. | Not run |
 
-An edited four-minute screencast can demonstrate these features, but cannot replace this sustained recording. Do not claim host migration, background hosting or disconnected editing/merge support.
+An edited four-minute screencast can demonstrate these features, but cannot replace this sustained recording. This baseline does not verify graceful handoff or offline-copy merging; complete F5–F8 below separately. Background hosting and crash/partition host election remain unsupported.
 
 ## Bidirectional drawing-delay measurement
 
@@ -66,3 +66,19 @@ Repeat in the reverse direction and under simultaneous drawing/photo traffic. Re
 Record each failed or incomplete step, its reproduction and the build used. After fixes, rerun affected steps on the installed corrected build and preserve both results. Transfer a concise factual result into PROGRESS_FEATURES.md and the relevant platform record; remove a TODO only when its full acceptance condition passes. Keep private device logs, personal media and unredacted participant recordings outside the repository.
 
 The actual screencast, physical measurements and entrant declarations remain pending until supplied or observed. Windows/Linux destination-host chooser/export/reopening checks remain separate from native nearby support, which is unsupported on those hosts.
+
+## November 29 feature acceptance — physical devices
+
+These rows require actual devices; automated state/protocol, SQLite and UI tests do not complete them.
+Repeat supported shared UI flows on Android, iPhone and Mac, and record exact build/device/radio settings.
+
+| ID | Procedure | Result |
+| --- | --- | --- |
+| F1 | Adjust a shared photo's brightness, contrast, saturation, warmth and filter. Confirm one completed slider gesture is one undo step; compare the other device, saved archive/replay and exported PNG. | Not run |
+| F2 | Explicitly download a nonpersonal file larger than the former limit. Check measured bytes while drawing on another device; cancel and retry deliberately. Save through the platform picker and compare SHA-256. | Not run |
+| F3 | Interrupt a partial download without closing either app. Reconnect/readmit the same stable profile and verify resumption after the fresh snapshot; clear/revoke instead and verify the partial request cannot resume. | Not run |
+| F4 | Play Connect Four from two devices: seats, rapid clicks, full column, win/draw, restart, late join and saved/replayed board. Confirm another person's later turn cannot be overwritten by a stale action. | Not run |
+| F5 | Pass hosting Mac→iPhone, then iPhone→Mac in a fresh room. Accept explicitly, confirm object placement/authorship/order, fresh game lobbies and new undo history; former host must leave without ending the successor room. | Not run |
+| F6 | Cancel a handoff before commit, then interrupt its final confirmation and retry. Confirm no concurrent old/new authority. Missing successor files and an active Draw & Guess round must block preflight without silently downloading files. | Not run |
+| F7 | Create a private offline copy, disconnect, edit it, then rejoin its original still-running room. Change/delete the same object remotely, review each conflict, refresh after a new remote edit and merge deliberately. Confirm the shared result and that the private copy remains saved. | Not run |
+| F8 | Restart the app while retaining an offline copy; rejoin the original room and review it. After a shared Clear or a new/transferred activity, confirm old content is not silently restored or merged into that other authority. | Not run |

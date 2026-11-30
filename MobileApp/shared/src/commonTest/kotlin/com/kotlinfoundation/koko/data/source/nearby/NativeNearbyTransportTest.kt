@@ -502,7 +502,7 @@ class NativeNearbyTransportTest {
         assertEquals(NearbyTransportEvent.Disconnected(endpointId), events.last())
     }
 
-    private fun announcement() = "HDL4:profile-id".encodeToByteArray()
+    private fun announcement() = "HDL5:profile-id".encodeToByteArray()
 
     private class FakeNativeNearbyDriver(
         private val autoComplete: Boolean = false,

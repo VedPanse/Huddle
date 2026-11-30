@@ -37,7 +37,7 @@ Game projections are recipient-specific. Only the current artist receives the cu
 
 ## Persistence
 
-The database filename, application ID and existing schema are stable. Room 3 uses `androidx.room3`, not Room 2 imports. The database is version 4 with migrations 1→2→3→4. The three raw retired starter entities remain solely to preserve old tables; they have no application DAOs or feature dependencies. Never drop them as a cleanup or enable destructive migration as a convenience.
+The database filename and application ID are stable. Room 3 uses `androidx.room3`, not Room 2 imports. The database is version 5 with migrations 1→2→3→4→5; version 5 adds offline-branch provenance without rewriting saved work. The three raw retired starter entities remain solely to preserve old tables; they have no application DAOs or feature dependencies. Never drop them as a cleanup or enable destructive migration as a convenience.
 
 For a new stored model, run `MobileApp/scripts/make_local.sh ModelName` sequentially, then define real fields and a versioned migration. Preserve generator insertion markers. For a new feature screen, run `scripts/generate_screen.sh FeatureName`; wire it into Huddle's stage/event flow rather than restoring the removed starter Navigation 3 app. Keep modifier optional after required screen inputs.
 

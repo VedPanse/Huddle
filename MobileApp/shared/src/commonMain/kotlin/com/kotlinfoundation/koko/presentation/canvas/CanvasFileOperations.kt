@@ -20,10 +20,8 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
 import io.github.vinceglb.filekit.name
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.milliseconds
 
 /** File pickers/asset IO stay outside editor state; each delayed result is checked before mutation or save. */
 internal class CanvasFileOperations(
@@ -158,23 +156,40 @@ internal class CanvasFileOperations(
         action.ensureCurrent()
         action.phase(CanvasFileActionStage.PREPARING, effect.name)
         val repository = requireAssets()
-        if (repository.get(effect.assetId).getOrThrow() == null) {
+        if (!repository.exists(effect.assetId).getOrThrow()) {
             require(!isPrivate()) { "This file is not available on this device." }
             action.phase(CanvasFileActionStage.WAITING_FOR_PEER)
-            requireNotNull(nearby).requestCanvasAsset(effect.assetId).getOrThrow()
-            val arrived =
-                withTimeoutOrNull(30_000.milliseconds) {
-                    while (repository.get(effect.assetId).getOrThrow() == null) {
-                        action.ensureCurrent()
-                        delay(100.milliseconds)
-                    }
-                    true
-                } ?: false
-            check(arrived) { "This file has not finished arriving. Keep the host nearby and try Download again." }
+            awaitDownload(effect.assetId, action)
         }
         action.ensureCurrent()
         val requested = repository.download(effect.assetId, beforeSave = { action.beginCommit() }).getOrThrow()
         return requested.asOutcome()
+    }
+
+    private suspend fun awaitDownload(
+        assetId: String,
+        action: CanvasFileActions.Action,
+    ) {
+        val room = requireNotNull(nearby)
+        val activityId =
+            requireNotNull(
+                room.peopleState.value.activity
+                    ?.id,
+            ) { "Join a huddle before downloading this file." }
+        val generation = currentState().document.generation
+        try {
+            room.requestCanvasAsset(assetId).getOrThrow()
+            room.canvasState.first { live ->
+                action.ensureCurrent()
+                live.assetTransfers[assetId]?.let { action.transfer(it) }
+                assetId in live.availableFileIds
+            }
+        } finally {
+            // Completion, cancellation and retries release this intent, not another activity's download.
+            withContext(NonCancellable) {
+                room.cancelCanvasAsset(assetId, activityId, generation)
+            }
+        }
     }
 
     private fun requireEditable() {

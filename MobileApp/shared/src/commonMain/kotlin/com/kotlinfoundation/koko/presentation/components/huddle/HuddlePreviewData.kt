@@ -96,18 +96,24 @@ internal object HuddlePreviewData {
             colorArgb = 0xFFA9F4C5,
             width = 0.0028f,
             points =
-                cubic(
-                    DrawingPoint(x = 0.21f, y = 0.73f),
-                    DrawingPoint(x = 0.35f, y = 0.705f),
-                    DrawingPoint(x = 0.45f, y = 0.76f),
-                    DrawingPoint(x = 0.57f, y = 0.73f),
-                ) +
-                    cubic(
-                        DrawingPoint(x = 0.57f, y = 0.73f),
-                        DrawingPoint(x = 0.66f, y = 0.71f),
-                        DrawingPoint(x = 0.73f, y = 0.73f),
-                        DrawingPoint(x = 0.79f, y = 0.715f),
-                    ).drop(1),
+                buildList {
+                    addAll(
+                        cubic(
+                            DrawingPoint(x = 0.21f, y = 0.73f),
+                            DrawingPoint(x = 0.35f, y = 0.705f),
+                            DrawingPoint(x = 0.45f, y = 0.76f),
+                            DrawingPoint(x = 0.57f, y = 0.73f),
+                        ),
+                    )
+                    addAll(
+                        cubic(
+                            DrawingPoint(x = 0.57f, y = 0.73f),
+                            DrawingPoint(x = 0.66f, y = 0.71f),
+                            DrawingPoint(x = 0.73f, y = 0.73f),
+                            DrawingPoint(x = 0.79f, y = 0.715f),
+                        ).drop(1),
+                    )
+                },
         )
 
     private fun cubic(

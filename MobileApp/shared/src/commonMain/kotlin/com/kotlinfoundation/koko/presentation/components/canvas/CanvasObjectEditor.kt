@@ -1,6 +1,7 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasConnectFour
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCrop
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
@@ -176,6 +177,10 @@ internal class CanvasObjectEditor(
 
             CanvasAddKind.DICE -> {
                 operations.addElement(CanvasContent.Widget(CanvasWidget.Dice()), width = 160.0, height = 160.0)
+            }
+
+            CanvasAddKind.CONNECT_FOUR -> {
+                operations.addElement(CanvasContent.Widget(CanvasConnectFour()), width = 420.0, height = 560.0)
             }
 
             else -> {

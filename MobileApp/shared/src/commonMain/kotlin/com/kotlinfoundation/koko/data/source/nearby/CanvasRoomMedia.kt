@@ -18,42 +18,42 @@ internal class CanvasRoomMedia(
     private val assets: CanvasAssetRepository?,
     private val send: suspend (String, CanvasWireMessage) -> Unit,
     queue: (CanvasRoomTransfer) -> Unit,
+    nowMillis: () -> Long,
+    ensureTicker: () -> Unit,
 ) {
     private val requestedAssets = mutableSetOf<String>()
     private val automaticPhotoRequests = mutableSetOf<String>()
-    private val assetOwners = mutableMapOf<String, String>()
-    private var unavailableRestoredFiles = emptySet<String>()
     private val display = CanvasMediaDisplay(state)
-    val transfers = CanvasMediaTransfers(state, context, assets, { unavailableRestoredFiles }, send, queue)
+    private val storage = CanvasRoomAssetStorage(assets, context)
+    val transfers = CanvasMediaTransfers(state, context, assets, { storage.unavailableRestoredFiles }, send, queue)
+    val files = CanvasFileTransfers(state, context, assets, nowMillis, send, queue, storage::acceptFile, ensureTicker)
 
     fun clear() {
         requestedAssets.clear()
         automaticPhotoRequests.clear()
         transfers.clear()
+        files.clear()
         display.clearViewport()
-        assetOwners.clear()
-        unavailableRestoredFiles = emptySet()
+        storage.clear()
     }
 
-    suspend fun missingStoredFiles(document: CanvasDocument): Set<String> {
-        val ids = document.elements.mapNotNull { (it.content as? CanvasContent.FileCard)?.assetId }.toSet()
-        val available = assets?.availableFileIds(ids)?.getOrThrow().orEmpty()
-        return ids - available
-    }
+    suspend fun missingStoredFiles(document: CanvasDocument): Set<String> = storage.missingStoredFiles(document)
 
     fun restored(missingFiles: Set<String>) {
-        unavailableRestoredFiles = missingFiles.toSet()
+        storage.restored(missingFiles)
     }
 
     fun disconnected(
         endpoint: String,
         hostDisconnected: Boolean,
+        revoked: Boolean,
     ) {
         if (hostDisconnected) {
             requestedAssets.clear()
             automaticPhotoRequests.clear()
         }
         transfers.disconnected(endpoint)
+        files.disconnected(endpoint, revoked)
     }
 
     suspend fun updateViewport(viewport: CanvasBounds) {
@@ -67,6 +67,9 @@ internal class CanvasRoomMedia(
         blob: CanvasBlobAssembler.Completed,
     ) {
         val metadata = canvasRoomMetadataJson.parseToJsonElement(blob.metadata).jsonObject
+        require(metadata.getValue("kind").jsonPrimitive.content == CanvasAssetKind.PHOTO.name) {
+            "File bytes require a resumable transfer."
+        }
         val asset =
             CanvasAsset(
                 metadata.getValue("id").jsonPrimitive.content,
@@ -78,19 +81,8 @@ internal class CanvasRoomMedia(
                 blob.bytes.toList(),
                 CanvasAssetKind.valueOf(metadata.getValue("kind").jsonPrimitive.content),
             )
-        require(assetOwners.size < MAX_ASSET_REFERENCES || asset.id in assetOwners) { "This huddle has too many media assets." }
-        if (!context().isHost) {
-            // Photos may finish before their element. FILE bytes always require explicit intent.
-            require(
-                asset.kind == CanvasAssetKind.PHOTO ||
-                    (asset.id in requestedAssets && asset.id !in automaticPhotoRequests && asset.id in state.value.document.assetIds),
-            ) { "Request this file explicitly before downloading it." }
-        }
-        val repository = requireNotNull(assets) { "Media storage is unavailable." }
-        repository.storeReceived(asset).getOrThrow()
-        unavailableRestoredFiles = unavailableRestoredFiles - asset.id
-        assetOwners[asset.id] = endpoint
-        if (display.shouldCache(asset, requestedAssets)) {
+        storage.receive(asset, endpoint)
+        if (display.shouldCache(asset)) {
             display.cacheAsset(asset.id, blob.bytes)
         }
         requestedAssets.remove(asset.id)
@@ -100,16 +92,16 @@ internal class CanvasRoomMedia(
     }
 
     suspend fun register(asset: CanvasAsset) {
-        require(context().activityId.isNotEmpty()) { "Create a huddle before sharing media." }
-        require(assetOwners.size < MAX_ASSET_REFERENCES || asset.id in assetOwners) { "This huddle has too many media assets." }
-        assets?.storeReceived(asset)?.getOrThrow()
-        unavailableRestoredFiles = unavailableRestoredFiles - asset.id
-        assetOwners[asset.id] = context().selfId
+        storage.register(asset)
         if (asset.kind == CanvasAssetKind.PHOTO) display.cacheAsset(asset.id, asset.bytes.toByteArray())
         // Registering an attachment is the sender's explicit share action. FILE bytes are never
         // pushed onward to other recipients; they request them after an explicit download action.
-        context().hostEndpoint?.let { transfers.queueAsset(it, asset) }
-        transfers.serveAssetRequests(asset)
+        if (asset.kind == CanvasAssetKind.FILE) {
+            files.register(asset)
+        } else {
+            context().hostEndpoint?.let { transfers.queueAsset(it, asset) }
+            transfers.serveAssetRequests(asset)
+        }
     }
 
     suspend fun ensure(viewport: CanvasBounds? = null) {
@@ -119,6 +111,7 @@ internal class CanvasRoomMedia(
 
     /** Called only from document/camera/transfer events under the room mutex, never a state collector. */
     suspend fun ensurePhotos() {
+        files.synchronize()
         val photoIds = display.prioritizedPhotoIds()
         val allPhotoIds =
             state.value.document.elements
@@ -141,16 +134,23 @@ internal class CanvasRoomMedia(
         id: String,
         automaticPhoto: Boolean = false,
     ) {
+        if (!automaticPhoto &&
+            state.value.document.elements
+                .any { (it.content as? CanvasContent.FileCard)?.assetId == id }
+        ) {
+            files.request(id)
+            return
+        }
         val stored = assets?.get(id)?.getOrNull()
         if (stored != null) {
-            if (!automaticPhoto || stored.kind == CanvasAssetKind.PHOTO) display.cacheAsset(id, stored.bytes.toByteArray())
+            if (stored.kind == CanvasAssetKind.PHOTO) display.cacheAsset(id, stored.bytes.toByteArray())
         } else if (id !in requestedAssets) {
             check(automaticPhoto || context().hostEndpoint != null) {
                 UNAVAILABLE_MEDIA_MESSAGE
             }
             context().hostEndpoint?.let {
                 if (automaticPhoto && automaticPhotoRequests.size >= MAX_AUTOMATIC_PHOTO_REQUESTS) return
-                require(requestedAssets.size < MAX_ASSET_REFERENCES) { "Too many requested assets." }
+                require(requestedAssets.size < MAX_ROOM_MEDIA_REFERENCES) { "Too many requested assets." }
                 requestedAssets += id
                 if (automaticPhoto) automaticPhotoRequests += id
                 // A failed media request must release request slots for every transport exception, then rethrow unchanged.
@@ -171,4 +171,4 @@ internal class CanvasRoomMedia(
     }
 }
 
-private const val MAX_ASSET_REFERENCES = 256
+internal const val MAX_ROOM_MEDIA_REFERENCES = 256

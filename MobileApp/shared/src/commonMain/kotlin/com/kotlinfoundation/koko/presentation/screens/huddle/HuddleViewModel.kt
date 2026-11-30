@@ -3,6 +3,7 @@ package com.kotlinfoundation.koko.presentation.screens.huddle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
+import com.kotlinfoundation.koko.data.repository.CanvasBranchRepository
 import com.kotlinfoundation.koko.data.repository.CanvasStorageRepository
 import com.kotlinfoundation.koko.data.repository.DrawingRoomRepository
 import com.kotlinfoundation.koko.data.repository.DrawingSession
@@ -13,6 +14,7 @@ import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkPage
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import com.kotlinfoundation.koko.presentation.canvas.HuddleCanvasRuntime
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.huddlegroup.HuddleGroupCoordinator
 import com.kotlinfoundation.koko.presentation.screens.huddlegroup.HuddleGroupPresentation
 import com.kotlinfoundation.koko.presentation.screens.huddlegroup.HuddleGroupUiEvent
@@ -44,6 +46,7 @@ class HuddleViewModel private constructor(
     private val storage: CanvasStorageRepository?,
     assets: CanvasAssetRepository?,
     showProfileOnLaunch: Boolean,
+    branches: CanvasBranchRepository?,
 ) : ViewModel() {
     constructor(repository: DrawingRoomRepository) : this(
         repository = repository,
@@ -54,6 +57,7 @@ class HuddleViewModel private constructor(
         storage = null,
         assets = null,
         showProfileOnLaunch = false,
+        branches = null,
     )
 
     constructor(
@@ -63,6 +67,7 @@ class HuddleViewModel private constructor(
         storage: CanvasStorageRepository? = null,
         assets: CanvasAssetRepository? = null,
         showProfileOnLaunch: Boolean = false,
+        branches: CanvasBranchRepository? = null,
     ) : this(
         repository = repository,
         invitations = null,
@@ -72,6 +77,7 @@ class HuddleViewModel private constructor(
         storage = storage,
         assets = assets,
         showProfileOnLaunch = showProfileOnLaunch,
+        branches = branches,
     )
 
     internal constructor(repository: DrawingSession) : this(
@@ -83,6 +89,7 @@ class HuddleViewModel private constructor(
         storage = null,
         assets = null,
         showProfileOnLaunch = false,
+        branches = null,
     )
 
     private val homeStage = if (nearby == null) HuddleStage.ENTRY else HuddleStage.NEARBY
@@ -175,8 +182,24 @@ class HuddleViewModel private constructor(
             ::goBack,
         )
     private val connectionActions = HuddleConnectionActions(input, uiState, repository, invitations, nearby, canvas, homeStage, ::runAction)
+    private val handoffActions =
+        nearby?.let {
+            HuddleHostHandoffActions(
+                scope = viewModelScope,
+                nearby = it,
+                canvas = canvas,
+                strokes = strokes,
+                onShow = { input.update { local -> local.copy(stage = HuddleStage.CANVAS, selectedHistory = null) } },
+                onError = ::showError,
+            )
+        }
 
     init {
+        branches?.let { localBranches ->
+            canvas.enableOfflineCopies(localBranches) { privateMode ->
+                input.update { it.copy(isPrivateCanvas = privateMode, selectedHistory = null, stage = HuddleStage.CANVAS) }
+            }
+        }
         nearby?.let { HuddleStudioNavigation(it.peopleState, input, canvas).observe(viewModelScope) }
         if (nearby != null) {
             viewModelScope.launch {
@@ -300,7 +323,12 @@ class HuddleViewModel private constructor(
             }
 
             is HuddleUiEvent.Workspace -> {
-                canvas.onUiEvent(event.event)
+                val workspaceEvent = event.event
+                if (workspaceEvent is CanvasWorkspaceUiEvent.HostHandoff) {
+                    handoffActions?.handle(workspaceEvent.event)
+                } else {
+                    canvas.onUiEvent(workspaceEvent)
+                }
                 true
             }
 

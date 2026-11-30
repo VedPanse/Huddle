@@ -50,7 +50,10 @@ data class HuddleUiState(
     val isWaitingStudio: Boolean get() = nearby?.activity?.phase == NearbyActivityPhase.WAITING
     val isStudioHost: Boolean get() = nearby?.activity?.let { it.hostProfileId == nearby.profile?.id } == true
     val canOpenCanvas: Boolean get() = hasRoom && (nearby == null || nearby.activity?.phase == NearbyActivityPhase.CANVAS)
-    val canDraw: Boolean get() = stage == HuddleStage.CANVAS && isConnected && !isWorking && !isWaitingStudio
+    val canDraw: Boolean
+        get() =
+            stage == HuddleStage.CANVAS && isConnected && !isWorking && !isWaitingStudio && !workspace.inputPaused &&
+                (nearby == null || (workspace.shared.isConnected && workspace.canEdit))
     val canJoin: Boolean get() = nearby == null && canStartRoom && displayName.isNotBlank() && connectionText.isNotBlank() && !isWorking
     val canCreate: Boolean get() = nearby == null && canStartRoom && canHost && displayName.isNotBlank() && !isWorking
     val canCreateHuddle: Boolean

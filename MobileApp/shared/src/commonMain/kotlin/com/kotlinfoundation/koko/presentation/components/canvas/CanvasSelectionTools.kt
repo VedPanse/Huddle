@@ -21,6 +21,7 @@ import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasEditAction
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 
@@ -103,6 +104,15 @@ private fun CanvasSelectedContent(
                             it.id ==
                                 content.activityId
                         },
+                )
+            }
+
+            is CanvasContent.Photo -> {
+                CanvasButton(
+                    canvasText(CanvasCopy.PhotoAdjustments),
+                    { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.PHOTO)) },
+                    Modifier.fillMaxWidth().testTag("canvas-photo-adjust"),
+                    enabled = editablePhoto(state) != null,
                 )
             }
 

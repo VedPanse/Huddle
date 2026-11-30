@@ -226,6 +226,7 @@ private fun HuddleUiState.createDemoHuddle(people: NearbyPeopleState): HuddleUiS
             val profile = people.profile ?: return this
             copy(
                 stage = HuddleStage.CANVAS,
+                workspace = workspace.copy(shared = workspace.shared.copy(isConnected = true)),
                 nearby = people.copy(activity = NearbyActivityState("demo-canvas", profile.id, NearbyActivityPhase.CANVAS)),
                 room =
                     DrawingRoomState(

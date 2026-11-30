@@ -10,14 +10,14 @@ import kotlin.time.TimeSource
 object NearbyProtocol {
     fun announcement(profileId: String): ByteArray {
         requireValidDrawingId(profileId)
-        return "HDL4:$profileId".encodeToByteArray().also { require(it.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) }
+        return "HDL5:$profileId".encodeToByteArray().also { require(it.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) }
     }
 
     fun announcedProfileId(bytes: ByteArray): String {
         require(bytes.size in MIN_ANNOUNCEMENT_BYTES..NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) { "Invalid nearby announcement." }
         val text = bytes.decodeToString(throwOnInvalidSequence = true)
-        require(text.startsWith("HDL4:")) { "Unsupported nearby version." }
-        return text.removePrefix("HDL4:").also(::requireValidDrawingId)
+        require(text.startsWith("HDL5:")) { "Unsupported nearby version." }
+        return text.removePrefix("HDL5:").also(::requireValidDrawingId)
     }
 
     fun encode(message: NearbyMessage): ByteArray =

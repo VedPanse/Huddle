@@ -9,6 +9,7 @@ import com.kotlinfoundation.koko.data.source.nearby.ActivityPhaseResponse
 import com.kotlinfoundation.koko.data.source.nearby.ActivityResumeRequest
 import com.kotlinfoundation.koko.data.source.nearby.ActivityStrokeRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasWireMessage
+import com.kotlinfoundation.koko.data.source.nearby.HostHandoffMessage
 import com.kotlinfoundation.koko.data.source.nearby.InvitationCancelledResponse
 import com.kotlinfoundation.koko.data.source.nearby.NearbyMessage
 import com.kotlinfoundation.koko.data.source.nearby.PublicProfileResponse
@@ -29,6 +30,7 @@ internal class NearbyMessageRouter(
     private val guestLeft: suspend (String, ActivityLeaveRequest) -> Unit,
     private val hostEnded: suspend (NearbyPerson, ActivityEndedResponse) -> Unit,
     private val canvas: suspend (String, CanvasWireMessage) -> Unit,
+    private val handoff: suspend (NearbyPerson, HostHandoffMessage) -> Unit,
 ) {
     suspend fun receive(
         endpointId: String,
@@ -51,6 +53,7 @@ internal class NearbyMessageRouter(
             is ActivityEndedResponse -> hostEnded(person, message)
             is PublicProfileResponse -> Unit
             is CanvasWireMessage -> canvas(endpointId, message)
+            is HostHandoffMessage -> handoff(person, message)
         }
     }
 }

@@ -343,8 +343,10 @@ class NearbyRoomRepositoryTest {
         runCurrent()
         assertEquals(RoomConnectionStatus.DISCONNECTED, first.state.value.status)
         first.reconnect().getOrThrow()
+        advanceTimeBy(20)
         runCurrent()
         assertEquals(RoomConnectionStatus.CONNECTED, first.state.value.status)
+        assertTrue(first.canvasState.value.ready)
         assertEquals(host.state.value.board, first.state.value.board)
     }
 

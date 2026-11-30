@@ -10,10 +10,14 @@ internal data class CanvasRoomContext(
     val members: Map<String, Participant>,
     val hostEndpoint: String?,
     val isHost: Boolean,
+    val hostProfileId: String? = null,
+    val generation: Long = 0,
 ) {
     fun participant(actor: String): Participant = if (actor == selfId) owner else members.values.first { it.id == actor }
 
     fun isAllowed(endpoint: String): Boolean = if (isHost) endpoint in members else endpoint == hostEndpoint
+
+    fun peerId(endpoint: String): String? = if (isHost) members[endpoint]?.id else hostProfileId?.takeIf { endpoint == hostEndpoint }
 }
 
 /** A bounded, session-tagged logical transfer queued by the bridge after admission checks. */
@@ -26,4 +30,5 @@ internal data class CanvasRoomTransfer(
     @Suppress("ArrayInDataClass")
     val bytes: ByteArray,
     val epoch: Long = 0,
+    val fileTransferId: String? = null,
 )
