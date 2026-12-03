@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,6 +20,14 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.SliderDefaults
+import com.kotlinfoundation.koko.generated.resources.Res
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_activities
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,10 +54,10 @@ internal fun CanvasInspector(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     MaterialTheme(typography = Typography()) {
-        CanvasGlassSurface(modifier, cornerRadius = 24.dp) {
+        CanvasGlassSurface(modifier, cornerRadius = 18.dp) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.fillMaxWidth().background(Color(0xED202022)).verticalScroll(rememberScrollState()).padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 content = content,
             )
         }
@@ -62,15 +70,14 @@ internal fun InsertionPanel(
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
     kinds: List<CanvasAddKind>,
 ) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        kinds.forEach { kind ->
-            CanvasButton(
-                canvasText(kind.copy()),
-                { onEvent(CanvasWorkspaceUiEvent.Add(kind)) },
-                enabled =
-                    state.canEdit && state.shared.isConnected && state.activeGame == null,
-            )
-        }
+    kinds.forEach { kind ->
+        CanvasMenuRow(
+            canvasText(kind.copy()),
+            kind.menuIcon(),
+            { onEvent(CanvasWorkspaceUiEvent.Add(kind)) },
+            enabled = state.canEdit && state.shared.isConnected && state.activeGame == null &&
+                (kind != CanvasAddKind.DRAW_GUESS || state.shared.canStartGame),
+        )
     }
 }
 
@@ -80,38 +87,37 @@ internal fun DrawPanel(
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
 ) {
     CanvasBrushPicker(state, onEvent)
-    CanvasColors(state, onEvent)
+    CanvasMenuDivider()
     val widthLabel = canvasText(CanvasCopy.Width)
-    Text(widthLabel, color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelSmall)
-    Slider(
-        state.strokeWidth.toFloat(),
-        { onEvent(CanvasWorkspaceUiEvent.WidthSelected(it.toDouble())) },
-        valueRange = 1f..32f,
-        enabled =
-            state.canEdit && state.shared.isConnected,
-        modifier =
-            Modifier.huddlePointer(state.canEdit && state.shared.isConnected).semantics {
-                contentDescription =
-                    widthLabel
-            },
-    )
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(widthLabel, color = HuddleStyle.colors.ink, style = MaterialTheme.typography.bodyMedium)
+        Slider(
+            state.strokeWidth.toFloat(),
+            { onEvent(CanvasWorkspaceUiEvent.WidthSelected(it.toDouble())) },
+            valueRange = 1f..32f,
+            enabled = state.canEdit && state.shared.isConnected,
+            modifier = Modifier.weight(1f).padding(start = 12.dp).huddlePointer(state.canEdit && state.shared.isConnected)
+                .semantics { contentDescription = widthLabel },
+            colors = SliderDefaults.colors(thumbColor = HuddleStyle.colors.ink, activeTrackColor = HuddleStyle.colors.accent),
+        )
+    }
+    CanvasMenuDivider()
+    CanvasColors(state, onEvent)
 }
 
 @Composable
 internal fun CanvasColors(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    compact: Boolean = false,
 ) {
     val label = canvasText(CanvasCopy.Color)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.padding(vertical = 8.dp),
-    ) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         drawingColorChoices.forEach { color ->
             Box(
                 Modifier
-                    .size(44.dp)
+                    .weight(1f)
+                    .height(44.dp)
                     .clip(CircleShape)
                     .clickable(enabled = state.canEdit && state.shared.isConnected, role = Role.Button) {
                         onEvent(CanvasWorkspaceUiEvent.ColorSelected(color))
@@ -124,7 +130,7 @@ internal fun CanvasColors(
             ) {
                 Box(
                     Modifier
-                        .size(30.dp)
+                        .size(if (compact) 25.dp else 30.dp)
                         .border(
                             if (state.colorArgb ==
                                 color
@@ -149,31 +155,32 @@ internal fun AddPanel(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
 ) {
-    Text(canvasText(CanvasCopy.Templates), color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelSmall)
-    FlowRow {
-        listOf(
-            CanvasTemplate.DRAWING to CanvasCopy.TemplateDrawing,
-            CanvasTemplate.PHOTO_ANNOTATION to CanvasCopy.TemplatePhoto,
-            CanvasTemplate.IDEAS to CanvasCopy.TemplateIdeas,
-        ).forEach { (template, copy) ->
+    var section by remember { mutableStateOf<InsertSection?>(null) }
+    val activitiesLabel = stringResource(Res.string.canvas_menu_activities)
+    if (section != null) {
+        CanvasMenuRow(canvasText(CanvasCopy.Add), CanvasChromeIcon.BACK, { section = null })
+        CanvasMenuDivider()
+    }
+    when (section) {
+        null -> {
+            InsertionPanel(state, onEvent, listOf(CanvasAddKind.TEXT, CanvasAddKind.NOTE, CanvasAddKind.STICKER))
+            CanvasMenuDivider()
+            CanvasMenuRow(canvasText(CanvasCopy.Shapes), CanvasChromeIcon.SHAPES, { section = InsertSection.SHAPES }, trailing = true)
+            CanvasMenuRow(canvasText(CanvasCopy.Media), CanvasChromeIcon.PHOTO, { section = InsertSection.MEDIA }, trailing = true)
+            CanvasMenuRow(activitiesLabel, CanvasChromeIcon.PEOPLE, { section = InsertSection.ACTIVITIES }, trailing = true)
+            CanvasMenuRow(canvasText(CanvasCopy.Templates), CanvasChromeIcon.SIDEBAR, { section = InsertSection.TEMPLATES }, trailing = true)
+        }
+        InsertSection.SHAPES -> InsertionPanel(state, onEvent, shapeKinds)
+        InsertSection.MEDIA -> InsertionPanel(state, onEvent, mediaKinds)
+        InsertSection.ACTIVITIES -> InsertionPanel(state, onEvent, activityKinds)
+        InsertSection.TEMPLATES -> templateChoices.forEach { (template, copy) ->
             val title = canvasText(copy)
             val caption = canvasText(if (template == CanvasTemplate.DRAWING) CanvasCopy.TemplateCaption else CanvasCopy.TemplateNote)
-            CanvasButton(
+            CanvasMenuRow(
                 title,
+                CanvasChromeIcon.SIDEBAR,
                 { onEvent(CanvasWorkspaceUiEvent.AddTemplate(template, title, caption)) },
-                enabled =
-                    state.canEdit && state.shared.isConnected,
-            )
-        }
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        CanvasAddKind.entries.forEach { kind ->
-            CanvasButton(
-                canvasText(kind.copy()),
-                { onEvent(CanvasWorkspaceUiEvent.Add(kind)) },
-                enabled =
-                    state.canEdit && state.shared.isConnected && state.activeGame == null &&
-                        (kind != CanvasAddKind.DRAW_GUESS || state.shared.canStartGame),
+                enabled = state.canEdit && state.shared.isConnected,
             )
         }
     }
@@ -192,42 +199,43 @@ internal fun PeoplePanel(
             onEvent = { onEvent(CanvasWorkspaceUiEvent.HostHandoff(it)) },
         )
     }
+    var expandedPerson by remember { mutableStateOf<String?>(null) }
     state.shared.people.forEach { person ->
-        val presence = state.shared.presence.firstOrNull { it.personId == person.id }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val self = person.id == state.shared.userId
+        val expanded = person.id == expandedPerson
+        Row(
+            Modifier.fillMaxWidth().clip(CircleShape)
+                .clickable(enabled = !self, role = Role.Button) { expandedPerson = if (expanded) null else person.id }
+                .huddlePointer(!self).padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             OrbitalOrb(Modifier.size(32.dp), color = person.orbColor, animateSmall = true)
             Text(
-                person.name,
-                color = HuddleStyle.colors.ink,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                person.name, color = HuddleStyle.colors.ink, style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            if (!self) CanvasChromeGlyph(CanvasChromeIcon.CHEVRON_DOWN, HuddleStyle.colors.muted, Modifier.size(16.dp))
         }
-        if (person.id != state.shared.userId) {
-            Row {
-                CanvasButton(
-                    canvasText(CanvasCopy.Jump),
-                    { onEvent(CanvasWorkspaceUiEvent.JumpToPerson(person.id)) },
-                    enabled =
-                        presence?.viewport != null || presence?.cursor != null,
-                )
-                CanvasButton(
-                    canvasText(CanvasCopy.Follow),
-                    { onEvent(CanvasWorkspaceUiEvent.FollowPerson(person.id)) },
-                    enabled =
-                        presence?.viewport != null,
-                    selected = state.followPersonId == person.id,
-                )
-            }
+        if (expanded && !self) {
+            val presence = state.shared.presence.firstOrNull { it.personId == person.id }
+            CanvasMenuRow(
+                canvasText(CanvasCopy.Jump), CanvasChromeIcon.FIT,
+                { onEvent(CanvasWorkspaceUiEvent.JumpToPerson(person.id)) }, enabled = presence?.viewport != null || presence?.cursor != null,
+            )
+            CanvasMenuRow(
+                canvasText(CanvasCopy.Follow), CanvasChromeIcon.SELECT,
+                { onEvent(CanvasWorkspaceUiEvent.FollowPerson(person.id)) },
+                modifier = Modifier.semantics { selected = state.followPersonId == person.id }, enabled = presence?.viewport != null,
+            )
             if (state.shared.canPassHosting) {
-                CanvasButton(
-                    canvasText(CanvasCopy.PassHosting),
+                CanvasMenuRow(
+                    canvasText(CanvasCopy.PassHosting), CanvasChromeIcon.PEOPLE,
                     { onEvent(CanvasWorkspaceUiEvent.HostHandoff(CanvasHostHandoffUiEvent.Request(person.id))) },
                     enabled = state.canEdit && state.shared.isConnected && !state.offline.isWorking,
                 )
             }
+            CanvasMenuDivider()
         }
     }
 }
@@ -272,6 +280,36 @@ private fun CanvasAddKind.contentInsertionCopy(): CanvasCopy =
         CanvasAddKind.DRAW_GUESS -> CanvasCopy.DrawGuess
         CanvasAddKind.CONNECT_FOUR -> CanvasCopy.ConnectFour
         else -> error("Unsupported insertion label: $this")
+    }
+
+private enum class InsertSection { SHAPES, MEDIA, ACTIVITIES, TEMPLATES }
+
+internal val shapeKinds = listOf(CanvasAddKind.RECTANGLE, CanvasAddKind.ELLIPSE, CanvasAddKind.LINE, CanvasAddKind.ARROW, CanvasAddKind.FRAME)
+internal val mediaKinds = listOf(CanvasAddKind.PHOTO, CanvasAddKind.FILE)
+private val activityKinds = listOf(CanvasAddKind.VOTE, CanvasAddKind.TIMER, CanvasAddKind.DICE, CanvasAddKind.DRAW_GUESS, CanvasAddKind.CONNECT_FOUR)
+private val templateChoices = listOf(
+    CanvasTemplate.DRAWING to CanvasCopy.TemplateDrawing,
+    CanvasTemplate.PHOTO_ANNOTATION to CanvasCopy.TemplatePhoto,
+    CanvasTemplate.IDEAS to CanvasCopy.TemplateIdeas,
+)
+
+private fun CanvasAddKind.menuIcon(): CanvasChromeIcon =
+    when (this) {
+        CanvasAddKind.TEXT -> CanvasChromeIcon.TEXT
+        CanvasAddKind.NOTE -> CanvasChromeIcon.NOTE
+        CanvasAddKind.FILE -> CanvasChromeIcon.ATTACH
+        CanvasAddKind.STICKER -> CanvasChromeIcon.STICKER
+        CanvasAddKind.PHOTO -> CanvasChromeIcon.PHOTO
+        CanvasAddKind.DRAW_GUESS -> CanvasChromeIcon.DRAW
+        CanvasAddKind.TIMER -> CanvasChromeIcon.HISTORY
+        CanvasAddKind.DICE -> CanvasChromeIcon.DICE
+        CanvasAddKind.VOTE -> CanvasChromeIcon.VOTE
+        CanvasAddKind.CONNECT_FOUR -> CanvasChromeIcon.CONNECT_FOUR
+        CanvasAddKind.RECTANGLE -> CanvasChromeIcon.RECTANGLE
+        CanvasAddKind.ELLIPSE -> CanvasChromeIcon.ELLIPSE
+        CanvasAddKind.LINE -> CanvasChromeIcon.LINE
+        CanvasAddKind.ARROW -> CanvasChromeIcon.ARROW
+        CanvasAddKind.FRAME -> CanvasChromeIcon.FRAME
     }
 
 private val drawingColorChoices = listOf(0xFFF2F1EB, 0xFFA9F4C5, 0xFF93ACFF, 0xFFFF8E91, 0xFFF7D28C, 0xFF080D0B)

@@ -415,4 +415,10 @@
     <string name="problem_generic_title">We couldn’t finish that</string>
     <string name="problem_generic_body">Please try again in a moment.</string>
     <string name="canvas_opening_huddle">Opening huddle…</string>
+    <string name="canvas_menu_size">Size</string>
+    <string name="canvas_menu_rotate">Rotate</string>
+    <string name="canvas_menu_arrange">Arrange</string>
+    <string name="canvas_menu_done">Done</string>
+    <string name="canvas_menu_rename">Rename huddle</string>
+    <string name="canvas_menu_huddle_name">Huddle name</string>
 </resources>

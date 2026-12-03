@@ -92,7 +92,7 @@ class CanvasBranchRepository(
                     canvasSha256(baseJson.encodeToByteArray()),
                     now,
                 )
-            val document = source.local.copy(id = draftId)
+            val document = source.draftDocument(draftId)
             val draft =
                 CanvasSavedWork(
                     id = draftId,

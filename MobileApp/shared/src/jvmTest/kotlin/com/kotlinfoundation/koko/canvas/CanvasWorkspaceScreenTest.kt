@@ -29,6 +29,8 @@ import com.kotlinfoundation.koko.presentation.components.canvas.CanvasEditorCont
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasWidgetCard
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasZoomCard
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleTheme
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasEditAction
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameAction
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
@@ -48,6 +50,23 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class CanvasWorkspaceScreenTest {
     @Test
+    fun `selection menu exposes size actions on a board spanning selection`() =
+        runComposeUiTest {
+            val events = mutableListOf<CanvasWorkspaceUiEvent>()
+            val element = CanvasElement("art", "host", CanvasBounds(-1024.0, -1024.0, 4096.0, 4096.0), CanvasContent.Text("Artwork"))
+            val state = CanvasWorkspaceUiState(
+                shared = CanvasWorkspaceSharedState(document = CanvasDocument(elements = listOf(element)), isConnected = true),
+                viewport = CanvasViewport(width = 390.0, height = 844.0),
+                tool = CanvasTool.SELECT,
+                selection = setOf(element.id),
+            )
+            setContent { CanvasWorkspaceScreen(state, events::add, Modifier.size(390.dp, 844.dp)) }
+            onNodeWithText("Size").performScrollTo().performClick()
+            onNodeWithText("Larger").assertIsDisplayed().performClick()
+            runOnIdle { assertTrue(CanvasWorkspaceUiEvent.EditSelection(CanvasEditAction.GROW) in events) }
+        }
+
+    @Test
     fun `add text editor creates an actual editable world object`() =
         runComposeUiTest {
             mainClock.autoAdvance = false
@@ -62,7 +81,7 @@ class CanvasWorkspaceScreenTest {
             onNodeWithTag("canvas-add-text").performClick()
             mainClock.advanceTimeBy(100)
             onNodeWithTag("canvas-text-input").performTextInput("A thought from everyone")
-            onNodeWithText("Save").performClick()
+            onNodeWithText("Done").performClick()
             mainClock.advanceTimeBy(400)
             onNodeWithText("A thought from everyone").assertIsDisplayed()
             runOnIdle {
@@ -253,6 +272,8 @@ class CanvasWorkspaceScreenTest {
             mainClock.advanceTimeBy(100)
             onNodeWithTag("canvas-tool-add").performClick()
             mainClock.advanceTimeBy(100)
+            onNodeWithText("Activities").performScrollTo().performClick()
+            mainClock.advanceTimeByFrame()
             onNodeWithText("Draw & guess").performScrollTo().assertIsDisplayed()
             runOnIdle { assertEquals(CanvasPanel.ADD, editor.uiState.value.panel) }
         }

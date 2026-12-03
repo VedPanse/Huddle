@@ -90,7 +90,9 @@ internal class CanvasCheckpointJournal(
                 val work =
                     CanvasSavedWork(
                         id = document.id,
-                        title = saved?.title ?: people.take(2).joinToString(" & ") { it.name }.take(MAX_SAVED_TITLE_LENGTH),
+                        title = document.title.ifEmpty {
+                            saved?.title ?: people.take(2).joinToString(" & ") { it.name }.take(MAX_SAVED_TITLE_LENGTH)
+                        },
                         kind = kind,
                         ownerId = ownerId,
                         participants = people,

@@ -1,5 +1,9 @@
 # Huddle — Implementation Progress
 
+## December 3 canvas menus and shared names
+
+The canvas has a camera-aligned dot grid, contextual object menus and inline text entry. The title menu accepts a shared huddle name. HDL10 carries accepted names to admitted peers, checkpoints, replay and reconnect snapshots. Conflicting renames cannot silently overwrite the accepted name. Verified with the JVM suite, Android host tests and screenshot rendering, Android debug assembly, macOS packaging and iOS arm64 compilation. Physical cross-device rename and sustained Pencil latency remain unmeasured on this build.
+
 ## December 2 HDL9 reconnect retest
 
 Apple adapters now correlate failed outgoing transfers with the active payload and endpoint, ignore duplicate disconnect callbacks and scope connection errors to their peer. A previously admitted guest can resume with its retained credential on host rediscovery. Ending a room normally clears its state without setting an error. Desktop packaging tracks the native helper as an input. The full JVM suite passed (882 tests), followed by focused graceful-end assertions.

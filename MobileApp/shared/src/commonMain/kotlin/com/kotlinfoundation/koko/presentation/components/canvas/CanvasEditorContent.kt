@@ -145,4 +145,6 @@ private const val PHOTO_NOTE_LEFT = 730
 private const val PHOTO_NOTE_TOP = 120
 private const val PHOTO_NOTE_WIDTH = 230.0
 private const val PHOTO_NOTE_HEIGHT = 320.0
-private const val DEFAULT_TEXT_FONT_SIZE = 28.0
+internal const val DEFAULT_TEXT_FONT_SIZE = 28.0
+internal const val TEXT_BOX_WIDTH = 360.0
+internal const val TEXT_BOX_HEIGHT = 120.0

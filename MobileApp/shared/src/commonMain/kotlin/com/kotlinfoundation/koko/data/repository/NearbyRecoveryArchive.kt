@@ -61,7 +61,7 @@ internal class NearbyRecoveryArchive(
         val work =
             CanvasSavedWork(
                 document.id,
-                previous?.title ?: "Recovered huddle",
+                document.title.ifEmpty { previous?.title ?: "Recovered huddle" },
                 kind,
                 own,
                 participants,

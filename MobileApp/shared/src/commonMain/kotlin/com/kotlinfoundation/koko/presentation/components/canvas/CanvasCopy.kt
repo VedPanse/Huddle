@@ -3,6 +3,12 @@ package com.kotlinfoundation.koko.presentation.components.canvas
 import androidx.compose.runtime.Composable
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.canvas_add
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_huddle_name
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_rename
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_done
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_arrange
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_rotate
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_size
 import com.kotlinfoundation.koko.generated.resources.canvas_arrow
 import com.kotlinfoundation.koko.generated.resources.canvas_back
 import com.kotlinfoundation.koko.generated.resources.canvas_cancel
@@ -220,6 +226,12 @@ internal enum class CanvasCopy(
     ExportView(Res.string.canvas_export_view),
     ExportSelection(Res.string.canvas_export_selection),
     ExportAll(Res.string.canvas_export_all),
+    Size(Res.string.canvas_menu_size),
+    Rotate(Res.string.canvas_menu_rotate),
+    Arrange(Res.string.canvas_menu_arrange),
+    Done(Res.string.canvas_menu_done),
+    Rename(Res.string.canvas_menu_rename),
+    HuddleName(Res.string.canvas_menu_huddle_name),
     SaveDraft(Res.string.canvas_save_draft),
     History(Res.string.canvas_history),
     Leave(Res.string.canvas_leave),

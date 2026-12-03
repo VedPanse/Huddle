@@ -25,7 +25,7 @@ object CanvasReplayCodec {
             response.steps.map { step ->
                 val changes = CanvasDocumentCodec.decode(step.changes)
                 require(changes.id == base.id && changes.revision == step.revision && changes.generation == step.generation)
-                CanvasReplayStep(step.revision, step.generation, changes.elements, step.deleted.toSet())
+                CanvasReplayStep(step.revision, step.generation, changes.elements, step.deleted.toSet(), step.title)
             }
         return CanvasReplay(base, steps).also { it.frame(it.frameCount - 1) }
     }
@@ -57,6 +57,7 @@ object CanvasReplayCodec {
                         step.generation,
                         CanvasDocumentCodec.encode(CanvasDocument(base.id, step.revision, step.generation, step.changed)),
                         step.deleted.sorted(),
+                        step.title,
                     )
                 },
         )
@@ -75,4 +76,5 @@ private data class CanvasReplayStepResponse(
     @SerialName("generation") val generation: Long,
     @SerialName("changes") val changes: String,
     @SerialName("deleted") val deleted: List<String>,
+    @SerialName("title") val title: String? = null,
 )

@@ -138,7 +138,7 @@ class CanvasEditorController(
                 is CanvasWorkspaceUiEvent.PhotoFilterSelected, CanvasWorkspaceUiEvent.ResetPhotoAdjustments,
                 -> owner.photos.handle(event)
 
-                CanvasWorkspaceUiEvent.RequestClear, CanvasWorkspaceUiEvent.ConfirmClear,
+                is CanvasWorkspaceUiEvent.RenameHuddle, CanvasWorkspaceUiEvent.RequestClear, CanvasWorkspaceUiEvent.ConfirmClear,
                 CanvasWorkspaceUiEvent.DismissClear, CanvasWorkspaceUiEvent.SelectAll,
                 CanvasWorkspaceUiEvent.Escape, is CanvasWorkspaceUiEvent.SpacePressed,
                 -> history(event)
@@ -402,6 +402,16 @@ class CanvasEditorController(
         private fun history(event: CanvasWorkspaceUiEvent): Boolean =
             with(owner) {
                 when (event) {
+                    is CanvasWorkspaceUiEvent.RenameHuddle -> {
+                        val state = mutableState.value
+                        val title = event.title.trim()
+                        val canRename = state.canEdit && state.activeGameId == null && title != state.document.title
+                        if (canRename && CanvasDocument.isValidTitle(title)) {
+                            commit(CanvasCommand.Rename(event.expectedTitle ?: state.document.title, title))
+                            change { it.copy(panel = CanvasPanel.NONE) }
+                        }
+                    }
+
                     CanvasWorkspaceUiEvent.RequestClear -> {
                         if (canClear) change { it.copy(clearRequested = true, panel = CanvasPanel.NONE) }
                     }

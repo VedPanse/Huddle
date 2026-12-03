@@ -16,9 +16,16 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.kotlinfoundation.koko.generated.resources.Res
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_filters
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +45,6 @@ import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
-import kotlin.math.roundToInt
 
 /** Photo controls emit private previews and explicit commit boundaries; pixels and transport stay outside the UI. */
 @Composable
@@ -49,7 +55,7 @@ internal fun CanvasPhotoPanel(
     val photo = state.selectedElements.singleOrNull()?.content as? CanvasContent.Photo ?: return
     val adjustments = state.selectedPhotoAdjustments ?: photo.adjustments
     val enabled = editablePhoto(state) != null
-    CanvasPhotoFilters(state.shared.assets[photo.assetId], adjustments, enabled, onEvent)
+    var showFilters by remember(photo.assetId) { mutableStateOf(false) }
     PhotoAdjustmentSlider(
         copy = CanvasCopy.PhotoBrightness,
         value = adjustments.brightness,
@@ -82,8 +88,18 @@ internal fun CanvasPhotoPanel(
         onValue = { onEvent(CanvasWorkspaceUiEvent.PhotoAdjustmentsPreviewed(adjustments.copy(warmth = it))) },
         onFinished = { onEvent(CanvasWorkspaceUiEvent.PhotoAdjustmentFinished) },
     )
-    CanvasButton(
+    CanvasMenuDivider()
+    CanvasMenuRow(
+        stringResource(Res.string.canvas_menu_filters),
+        CanvasChromeIcon.PHOTO,
+        { showFilters = !showFilters },
+        modifier = Modifier.testTag("canvas-photo-filters"),
+        trailing = !showFilters,
+    )
+    if (showFilters) CanvasPhotoFilters(state.shared.assets[photo.assetId], adjustments, enabled, onEvent)
+    CanvasMenuRow(
         canvasText(CanvasCopy.PhotoReset),
+        CanvasChromeIcon.UNDO,
         { onEvent(CanvasWorkspaceUiEvent.ResetPhotoAdjustments) },
         Modifier.fillMaxWidth().testTag("canvas-photo-reset"),
         enabled = enabled && adjustments != CanvasPhotoAdjustments(),
@@ -163,22 +179,20 @@ private fun PhotoAdjustmentSlider(
     onFinished: () -> Unit,
 ) {
     val label = canvasText(copy)
-    Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = HuddleStyle.colors.ink, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-            Text(
-                canvasText(CanvasCopy.ZoomPercent, (value * PERCENT_SCALE).roundToInt()),
-                color = HuddleStyle.colors.muted,
-                style = MaterialTheme.typography.labelSmall,
-            )
-        }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = HuddleStyle.colors.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Slider(
             value.toFloat(),
             { onValue(it.toDouble()) },
-            modifier = Modifier.fillMaxWidth().huddlePointer(enabled).semantics { contentDescription = label },
+            modifier = Modifier.weight(1.3f).huddlePointer(enabled).semantics { contentDescription = label },
             enabled = enabled,
             valueRange = range,
             onValueChangeFinished = onFinished,
+            colors = SliderDefaults.colors(thumbColor = HuddleStyle.colors.ink, activeTrackColor = HuddleStyle.colors.accent),
         )
     }
 }
@@ -192,5 +206,3 @@ private fun CanvasPhotoFilter.copy(): CanvasCopy =
         CanvasPhotoFilter.COOL -> CanvasCopy.PhotoCool
         CanvasPhotoFilter.WARM -> CanvasCopy.PhotoWarm
     }
-
-private const val PERCENT_SCALE = 100

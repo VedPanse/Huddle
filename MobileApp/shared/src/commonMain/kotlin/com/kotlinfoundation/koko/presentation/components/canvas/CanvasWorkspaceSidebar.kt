@@ -68,7 +68,7 @@ internal fun CanvasWorkspaceSidebar(
         ) {
             CanvasSidebarSectionLabel(canvasText(CanvasCopy.CurrentHuddle))
             CanvasSidebarRow(
-                label = canvasText(CanvasCopy.Canvas),
+                label = state.shared.document.title.ifBlank { canvasText(CanvasCopy.Canvas) },
                 onClick = { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MORE)) },
                 leading = { CanvasChromeGlyph(CanvasChromeIcon.DRAW, SidebarInk, Modifier.size(20.dp)) },
                 modifier = Modifier.testTag("canvas-sidebar-current"),

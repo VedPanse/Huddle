@@ -17,11 +17,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasEditorController
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
@@ -42,6 +44,8 @@ class CanvasBoardDropdownUiTest {
             onNodeWithTag("canvas-tool-add").performClick()
             mainClock.advanceTimeByFrame()
             onNodeWithTag("canvas-board-dropdown").assertDoesNotExist()
+            onNodeWithText("Activities").performScrollTo().performClick()
+            mainClock.advanceTimeByFrame()
             onNodeWithText("Draw & guess").performScrollTo().assertIsDisplayed()
             runOnIdle { assertEquals(CanvasPanel.ADD, editor.uiState.value.panel) }
         }
@@ -95,6 +99,25 @@ class CanvasBoardDropdownUiTest {
             runOnIdle { assertEquals(1, effects.count { it == CanvasWorkspaceEffect.Leave }) }
             val menu = onNodeWithTag("canvas-board-dropdown").fetchSemanticsNode().boundsInWindow
             assertTrue(menu.bottom <= 320f)
+        }
+
+    @Test
+    fun `rename submits one trimmed title and closes the board menu`() =
+        runSkikoComposeUiTest(size = Size(390f, 844f)) {
+            val effects = mutableListOf<CanvasWorkspaceEffect>()
+            showWorkspace(effects::add)
+            assertAnchoredMenu()
+            onNodeWithTag("canvas-rename").performClick()
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("canvas-name-input").performTextReplacement("  Night sketches  ")
+            mainClock.advanceTimeByFrame()
+            onNodeWithText("Save").performClick()
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("canvas-board-dropdown").assertDoesNotExist()
+            runOnIdle {
+                val rename = effects.filterIsInstance<CanvasWorkspaceEffect.Commit>().single().command
+                assertEquals(CanvasCommand.Rename("", "Night sketches"), rename)
+            }
         }
 
     private fun ComposeUiTest.showWorkspace(onEffect: (CanvasWorkspaceEffect) -> Unit = {}): CanvasEditorController {

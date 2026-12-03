@@ -43,6 +43,7 @@ data class CanvasReplay(
                 document.generation,
                 document.elements.filter { previousById[it.id] != it },
                 previousById.keys - nextIds,
+                document.title.takeIf { it != previous.title },
             )
         return if (steps.size < MAX_STEPS) copy(steps = steps + step) else CanvasReplay(steps.first().applyTo(base), steps.drop(1) + step)
     }
@@ -60,6 +61,7 @@ data class CanvasReplayStep(
     val generation: Long,
     val changed: List<CanvasElement>,
     val deleted: Set<String>,
+    val title: String? = null,
 ) {
     fun applyTo(document: CanvasDocument): CanvasDocument {
         require(revision > document.revision && generation >= document.generation && generation <= revision) { "Invalid replay revision." }
@@ -69,6 +71,7 @@ data class CanvasReplayStep(
         return document.copy(
             revision = revision,
             generation = generation,
+            title = title ?: document.title,
             elements =
                 document.elements.mapNotNull { element -> if (element.id in deleted) null else byId[element.id] ?: element } +
                     changed.filterNot { it.id in existing },

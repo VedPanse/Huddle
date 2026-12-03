@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,7 +87,7 @@ internal fun CanvasBoardMenu(
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val title = canvasText(CanvasCopy.Canvas)
+    val title = state.document.title.ifBlank { canvasText(CanvasCopy.Canvas) }
     val more = canvasText(CanvasCopy.More)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         CanvasGlassSurface(cornerRadius = 22.dp) {
@@ -113,7 +114,7 @@ internal fun CanvasBoardMenu(
             CanvasChromeTapTarget(
                 label = "$title, $more",
                 onClick = { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MORE)) },
-                modifier = Modifier.testTag("canvas-board-menu"),
+                modifier = Modifier.canvasMenuAnchor(CanvasPanel.MORE).testTag("canvas-board-menu"),
                 enabled = !state.shared.isOpening,
                 selected = state.panel == CanvasPanel.MORE,
                 shape = RoundedCornerShape(12.dp),
@@ -132,7 +133,7 @@ private fun CanvasBoardTitle(state: CanvasWorkspaceUiState, title: String) {
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        Column(Modifier.widthIn(max = 128.dp).weight(1f, fill = false)) {
             Text(
                 title,
                 color = chromeInk,
@@ -230,7 +231,7 @@ internal fun CanvasInsertToolbar(
                 CanvasChromeIcon.SHAPES,
                 canvasText(CanvasCopy.Shapes),
                 { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.SHAPES)) },
-                Modifier.testTag("canvas-panel-shapes"),
+                Modifier.canvasMenuAnchor(CanvasPanel.SHAPES).testTag("canvas-panel-shapes"),
                 enabled = canInsert,
                 selected = state.panel == CanvasPanel.SHAPES,
             )
@@ -245,7 +246,7 @@ internal fun CanvasInsertToolbar(
                 CanvasChromeIcon.PHOTO,
                 canvasText(CanvasCopy.Photo),
                 { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MEDIA)) },
-                Modifier.testTag("canvas-panel-media"),
+                Modifier.canvasMenuAnchor(CanvasPanel.MEDIA).testTag("canvas-panel-media"),
                 enabled = canInsert,
                 selected = state.panel == CanvasPanel.MEDIA,
             )
@@ -274,7 +275,7 @@ internal fun CanvasSessionToolbar(
             CanvasChromeTapTarget(
                 peopleLabel,
                 { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.PEOPLE)) },
-                Modifier.testTag("canvas-panel-people"),
+                Modifier.canvasMenuAnchor(CanvasPanel.PEOPLE).testTag("canvas-panel-people"),
                 selected = state.panel == CanvasPanel.PEOPLE,
                 shape = RoundedCornerShape(22.dp),
             ) {
@@ -285,7 +286,7 @@ internal fun CanvasSessionToolbar(
                     CanvasChromeIcon.SHARE,
                     canvasText(CanvasCopy.Export),
                     { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.EXPORT)) },
-                    Modifier.testTag("canvas-panel-export"),
+                    Modifier.canvasMenuAnchor(CanvasPanel.EXPORT).testTag("canvas-panel-export"),
                     selected = state.panel == CanvasPanel.EXPORT,
                 )
                 CanvasChromeIconButton(
@@ -309,7 +310,6 @@ internal fun CanvasViewportControls(
     compact: Boolean = false,
 ) {
     val percent = canvasText(CanvasCopy.ZoomPercent, (state.viewport.zoom * 100).roundToInt())
-    val fit = canvasText(CanvasCopy.Fit)
     CanvasGlassSurface(modifier, cornerRadius = 18.dp) {
         Row(Modifier.padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!compact) {
@@ -319,20 +319,24 @@ internal fun CanvasViewportControls(
                     { onEvent(CanvasWorkspaceUiEvent.Navigate(zoomFactor = 0.8)) },
                 )
             }
-            CanvasChromeTapTarget(
-                "$percent, $fit",
-                { onEvent(CanvasWorkspaceUiEvent.FitContent) },
-                Modifier.testTag("canvas-fit"),
-                shape = RoundedCornerShape(15.dp),
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 11.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            Box {
+                var expanded by remember { mutableStateOf(false) }
+                CanvasChromeTapTarget(
+                    percent,
+                    { expanded = true },
+                    Modifier.testTag("canvas-fit"),
+                    shape = RoundedCornerShape(15.dp),
                 ) {
-                    Text(percent, color = chromeInk, fontFamily = FontFamily.SansSerif, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    CanvasChromeGlyph(CanvasChromeIcon.CHEVRON_DOWN, chromeInk.copy(alpha = 0.55f), Modifier.size(12.dp))
+                    Row(
+                        Modifier.padding(horizontal = 11.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(percent, color = chromeInk, fontFamily = FontFamily.SansSerif, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        CanvasChromeGlyph(CanvasChromeIcon.CHEVRON_DOWN, chromeInk.copy(alpha = 0.55f), Modifier.size(12.dp))
+                    }
                 }
+                if (expanded) CanvasZoomMenu(state, onEvent) { expanded = false }
             }
             if (!compact) {
                 CanvasChromeIconButton(

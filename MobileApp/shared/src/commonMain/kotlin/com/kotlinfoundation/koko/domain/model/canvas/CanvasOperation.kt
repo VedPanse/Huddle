@@ -24,6 +24,14 @@ data class CanvasVersion(
 }
 
 sealed interface CanvasCommand {
+    /** Compare titles independently of concurrent drawing revisions. */
+    data class Rename(val expectedTitle: String, val title: String) : CanvasCommand {
+        init {
+            require(expectedTitle.isEmpty() || CanvasDocument.isValidTitle(expectedTitle)) { "Invalid previous huddle name." }
+            require(CanvasDocument.isValidTitle(title)) { "Invalid huddle name." }
+        }
+    }
+
     data class Add(
         val element: CanvasElement,
     ) : CanvasCommand

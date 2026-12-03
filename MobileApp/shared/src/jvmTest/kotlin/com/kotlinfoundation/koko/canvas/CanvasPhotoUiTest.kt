@@ -67,7 +67,8 @@ class CanvasPhotoUiTest {
                 val state by editor.uiState.collectAsState()
                 CanvasWorkspaceScreen(state, editor::onUiEvent, Modifier.size(390.dp, 844.dp))
             }
-            onNodeWithTag("canvas-photo-filter-mono").assertIsDisplayed().performClick()
+            onNodeWithTag("canvas-photo-filters").performScrollTo().performClick()
+            onNodeWithTag("canvas-photo-filter-mono").performScrollTo().assertIsDisplayed().performClick()
             runOnIdle {
                 assertEquals(
                     CanvasPhotoFilter.MONO,
@@ -115,7 +116,8 @@ class CanvasPhotoUiTest {
             val initial = canvasPhotoPreviewState(compact = true, bytes = canvasPhotoPreviewBytes())
             val readonly = initial.copy(shared = initial.shared.copy(readOnly = true))
             setContent { CanvasWorkspaceScreen(readonly, {}, Modifier.size(390.dp, 844.dp)) }
-            onNodeWithTag("canvas-photo-filter-mono").assertIsNotEnabled()
+            onNodeWithTag("canvas-photo-filters").performScrollTo().performClick()
+            onNodeWithTag("canvas-photo-filter-mono").performScrollTo().assertIsNotEnabled()
             onNodeWithContentDescription("Brightness").assertIsNotEnabled()
             onNodeWithContentDescription("Warmth").performScrollTo().assertIsNotEnabled()
             onNodeWithTag("canvas-photo-reset").performScrollTo().assertIsNotEnabled()

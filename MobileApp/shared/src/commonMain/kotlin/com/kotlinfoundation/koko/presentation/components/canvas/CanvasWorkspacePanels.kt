@@ -42,40 +42,37 @@ internal fun BoxScope.CanvasWorkspacePanels(
     topInset: Dp,
 ) {
     if (state.panel != CanvasPanel.NONE && state.panel != CanvasPanel.MORE) {
-        CanvasInspector(
-            Modifier
-                .align(if (compact || state.panel == CanvasPanel.DRAW) Alignment.BottomCenter else Alignment.TopEnd)
-                .padding(
-                    start = 12.dp,
-                    end =
-                        if (compact ||
-                            state.panel == CanvasPanel.DRAW
-                        ) {
-                            12.dp
-                        } else {
-                            20.dp
-                        },
-                    top = topInset,
-                    bottom = 84.dp,
-                ).width(if (compact) 360.dp else 350.dp)
-                .heightIn(
-                    max =
-                        if (compact) {
-                            430.dp
-                        } else if (state.panel == CanvasPanel.PHOTO) {
-                            680.dp
-                        } else {
-                            600.dp
-                        },
-                ).testTag("canvas-panel"),
-        ) {
+        val anchors = LocalCanvasMenuAnchors.current
+        val anchor = when (state.panel) {
+            CanvasPanel.PHOTO -> anchors[CanvasPanel.PHOTO]
+            else -> anchors[state.panel] ?: anchors[CanvasPanel.MORE]
+        }
+        val width = if (state.panel == CanvasPanel.PHOTO || state.panel == CanvasPanel.OFFLINE) 320.dp else 264.dp
+        val content: @Composable () -> Unit = {
             CanvasPanelHeader(state, onEvent)
             CanvasPanelBody(state, onEvent)
+        }
+        if (anchor != null) {
+            CanvasAnchoredInspector(
+                anchor, width, preferAbove = state.panel == CanvasPanel.DRAW,
+                onDismiss = { onEvent(CanvasWorkspaceUiEvent.PanelSelected(state.panel)) },
+                content = content,
+            )
+        } else {
+            CanvasInspector(
+                Modifier.align(if (compact) Alignment.BottomCenter else Alignment.TopEnd)
+                    .padding(start = 12.dp, end = 12.dp, top = topInset, bottom = 84.dp)
+                    .width(width).heightIn(max = if (compact) 430.dp else 600.dp).testTag("canvas-panel"),
+            ) { content() }
         }
     }
     CanvasClearDialog(state, onEvent)
     CanvasGalleryDialog(state, onEvent)
-    CanvasEditorDialog(state, onEvent)
+    if (state.editor?.kind == CanvasAddKind.TEXT) {
+        CanvasInlineTextEditor(state, onEvent, topInset)
+    } else {
+        CanvasEditorDialog(state, onEvent)
+    }
 }
 
 private const val PANEL_CONTAINER_ARGB = 0xFF111718
@@ -85,79 +82,15 @@ private fun CanvasExportPanel(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
 ) {
-    CanvasButton(
-        canvasText(CanvasCopy.ExportView),
-        {
-            onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.VIEWPORT))
-        },
-        Modifier.fillMaxWidth(),
-    )
-    CanvasButton(
-        canvasText(CanvasCopy.ExportSelection),
-        {
-            onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.SELECTION))
-        },
-        Modifier.fillMaxWidth(),
+    CanvasMenuRow(canvasText(CanvasCopy.ExportView), CanvasChromeIcon.FIT, { onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.VIEWPORT)) })
+    CanvasMenuRow(
+        canvasText(CanvasCopy.ExportSelection), CanvasChromeIcon.SELECT, { onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.SELECTION)) },
         enabled = state.selection.isNotEmpty(),
     )
-    CanvasButton(
-        canvasText(CanvasCopy.ExportAll),
-        {
-            onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.ALL))
-        },
-        Modifier.fillMaxWidth(),
+    CanvasMenuRow(
+        canvasText(CanvasCopy.ExportAll), CanvasChromeIcon.SHARE, { onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.ALL)) },
         enabled = state.elements.isNotEmpty(),
     )
-}
-
-@Composable
-internal fun CanvasMorePanel(
-    state: CanvasWorkspaceUiState,
-    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
-    narrow: Boolean,
-) {
-    if (narrow) CanvasUndoRedoToolbar(state, onEvent)
-    CanvasButton(
-        canvasText(CanvasCopy.Add),
-        { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.ADD)) },
-        Modifier.fillMaxWidth().testTag("canvas-tool-add"),
-        enabled = state.canEdit && state.shared.isConnected && state.activeGame == null,
-    )
-    CanvasButton(
-        canvasText(CanvasCopy.Export),
-        { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.EXPORT)) },
-        Modifier.fillMaxWidth(),
-    )
-    CanvasButton(
-        canvasText(CanvasCopy.Replay),
-        { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.REPLAY)) },
-        Modifier.fillMaxWidth(),
-        enabled =
-            (state.shared.replay?.frameCount ?: 0) > 1,
-    )
-    CanvasButton(canvasText(CanvasCopy.Fit), { onEvent(CanvasWorkspaceUiEvent.FitContent) }, Modifier.fillMaxWidth())
-    CanvasButton(
-        canvasText(CanvasCopy.SaveDraft),
-        { onEvent(CanvasWorkspaceUiEvent.SavePrivateDraft) },
-        Modifier.fillMaxWidth(),
-    )
-    CanvasButton(canvasText(CanvasCopy.History), { onEvent(CanvasWorkspaceUiEvent.OpenHistory) }, Modifier.fillMaxWidth())
-    if (state.offline.available) {
-        CanvasButton(
-            canvasText(CanvasCopy.Offline),
-            { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.OFFLINE)) },
-            Modifier.fillMaxWidth(),
-        )
-    }
-    if (state.shared.isHost && state.activeGameId == null) {
-        CanvasButton(
-            canvasText(CanvasCopy.Clear),
-            { onEvent(CanvasWorkspaceUiEvent.RequestClear) },
-            Modifier.fillMaxWidth(),
-            enabled = state.canEdit && state.shared.isConnected,
-        )
-    }
-    CanvasButton(canvasText(CanvasCopy.Leave), { onEvent(CanvasWorkspaceUiEvent.Leave) }, Modifier.fillMaxWidth())
 }
 
 @Composable
@@ -236,21 +169,11 @@ private fun CanvasPanelBody(
         }
 
         CanvasPanel.SHAPES -> {
-            InsertionPanel(
-                state,
-                onEvent,
-                listOf(
-                    CanvasAddKind.RECTANGLE,
-                    CanvasAddKind.ELLIPSE,
-                    CanvasAddKind.LINE,
-                    CanvasAddKind.ARROW,
-                    CanvasAddKind.FRAME,
-                ),
-            )
+            InsertionPanel(state, onEvent, shapeKinds)
         }
 
         CanvasPanel.MEDIA -> {
-            InsertionPanel(state, onEvent, listOf(CanvasAddKind.PHOTO, CanvasAddKind.FILE))
+            InsertionPanel(state, onEvent, mediaKinds)
         }
 
         CanvasPanel.PEOPLE -> {

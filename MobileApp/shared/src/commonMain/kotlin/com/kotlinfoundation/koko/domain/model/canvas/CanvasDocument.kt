@@ -9,9 +9,11 @@ data class CanvasDocument(
     val revision: Long = 0,
     val generation: Long = 0,
     val elements: List<CanvasElement> = emptyList(),
+    val title: String = "",
 ) {
     init {
         requireCanvasId(id)
+        require(title.isEmpty() || isValidTitle(title)) { "Invalid huddle name." }
         require(revision >= 0 && generation in 0..revision) { "Invalid canvas revision." }
         require(
             elements.size <= CanvasLimits.MAX_ELEMENTS && elements
@@ -32,6 +34,12 @@ data class CanvasDocument(
         get() = elements.canvasAssetIds
 
     companion object {
+        const val MAX_TITLE_LENGTH = 80
+
+        fun isValidTitle(title: String): Boolean =
+            title.isNotBlank() && title.length <= MAX_TITLE_LENGTH && title == title.trim() &&
+                title.none { it.isISOControl() || it == '\u2028' || it == '\u2029' }
+
         /** Preserves the original 4:3 coordinate system and line widths without flattening old work. */
         fun fromLegacy(
             board: DrawingBoard,

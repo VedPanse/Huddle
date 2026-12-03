@@ -26,6 +26,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasViewport
@@ -84,7 +85,8 @@ internal fun CanvasObject(
 
         is CanvasContent.Photo -> {
             val local = state.photoPreview?.takeIf { it.matches(state, element) }?.adjustments
-            CanvasPhotoObject(if (local == null) content else content.copy(adjustments = local), modifier, camera.zoom, state)
+            val anchor = if (state.panel == CanvasPanel.PHOTO && element.id in state.selection) modifier.canvasMenuAnchor(CanvasPanel.PHOTO) else modifier
+            CanvasPhotoObject(if (local == null) content else content.copy(adjustments = local), anchor, camera.zoom, state)
         }
 
         is CanvasContent.FileCard -> {

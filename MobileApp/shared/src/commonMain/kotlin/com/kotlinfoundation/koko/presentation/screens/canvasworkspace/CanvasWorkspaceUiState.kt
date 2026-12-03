@@ -154,6 +154,7 @@ data class CanvasTextEditor(
     val kind: CanvasAddKind,
     val text: String = "",
     val elementId: String? = null,
+    val insertionCenter: CanvasPoint? = null,
 )
 
 data class CanvasWorkspaceUiState(

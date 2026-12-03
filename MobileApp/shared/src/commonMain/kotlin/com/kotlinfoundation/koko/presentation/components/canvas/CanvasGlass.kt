@@ -8,6 +8,9 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.unit.IntRect
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,7 +36,8 @@ private val GlassBorder = Color.White.copy(alpha = 0.09f)
 @Composable
 internal fun CanvasGlassScene(content: @Composable () -> Unit) {
     val liquidState = rememberLiquidState()
-    CompositionLocalProvider(LocalCanvasLiquidState provides liquidState, content = content)
+    val anchors = remember { mutableStateMapOf<CanvasPanel, IntRect>() }
+    CompositionLocalProvider(LocalCanvasLiquidState provides liquidState, LocalCanvasMenuAnchors provides anchors, content = content)
 }
 
 /**

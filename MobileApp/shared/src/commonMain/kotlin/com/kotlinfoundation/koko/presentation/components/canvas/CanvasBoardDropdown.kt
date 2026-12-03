@@ -44,7 +44,7 @@ internal fun CanvasBoardDropdown(
     val placement =
         remember(density) {
             with(density) {
-                CanvasBoardMenuPlacement(8.dp.roundToPx(), 8.dp.roundToPx(), IntSize(280.dp.roundToPx(), 520.dp.roundToPx()))
+                CanvasBoardMenuPlacement(8.dp.roundToPx(), 8.dp.roundToPx(), IntSize(248.dp.roundToPx(), 560.dp.roundToPx()))
             }
         }
     val available = placement.availableSize(anchorBounds, window, direction)

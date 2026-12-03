@@ -1,0 +1,163 @@
+package com.kotlinfoundation.koko.presentation.components.canvas
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
+import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
+
+/** An uncommitted text object stays local until Done, at the position captured when insertion began. */
+@Composable
+internal fun CanvasInlineTextEditor(
+    state: CanvasWorkspaceUiState,
+    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    topInset: Dp,
+) {
+    val editor = state.editor ?: return
+    val element = editor.elementId?.let { id -> state.elements.firstOrNull { it.id == id } }
+    val content = element?.content as? CanvasContent.Text
+    val camera = state.viewport
+    val center = editor.insertionCenter ?: camera.center
+    val bounds = element?.bounds ?: safeBounds(center.x - TEXT_BOX_WIDTH / 2, center.y - TEXT_BOX_HEIGHT / 2, TEXT_BOX_WIDTH, TEXT_BOX_HEIGHT)
+    val origin = camera.screenAt(CanvasPoint(bounds.x, bounds.y))
+    val accent = HuddlePalette.orbital.accent
+    val focus = remember(editor.elementId) { FocusRequester() }
+    val editableTarget = editor.elementId == null || (
+        content != null && state.shared.leases[editor.elementId].let { owner -> owner == null || owner == state.shared.userId }
+    )
+    val canSave = state.canEdit && state.shared.isConnected && editableTarget && editor.text.isNotBlank()
+    val label = canvasText(CanvasCopy.Text)
+    val textSize = ((content?.fontSize ?: DEFAULT_TEXT_FONT_SIZE) * camera.zoom).coerceIn(12.0, 120.0)
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(
+        color = Color(content?.colorArgb ?: state.colorArgb),
+        fontSize = textSize.sp,
+        lineHeight = (textSize * 1.35).sp,
+    )
+    if (LocalNavigationEventDispatcherOwner.current != null) {
+        NavigationBackHandler(
+            state = rememberNavigationEventState(NavigationEventInfo.None),
+            onBackCompleted = { onEvent(CanvasWorkspaceUiEvent.DismissEditor) },
+        )
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+        // Consume board taps beneath the editor so they cannot draw or move the selected object.
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
+        val edge = 8.dp
+        val width = (bounds.width * camera.zoom).dp.coerceIn(160.dp, (maxWidth - edge * 2).coerceAtLeast(160.dp))
+        val availableHeight = (maxHeight - 64.dp).coerceAtLeast(32.dp)
+        val height = (bounds.height * camera.zoom).dp.coerceIn(32.dp, availableHeight)
+        val maxX = (maxWidth - width - edge).coerceAtLeast(0.dp)
+        val maxY = (maxHeight - height - 56.dp).coerceAtLeast(0.dp)
+        val x = origin.x.dp.coerceIn(minOf(edge, maxX), maxX)
+        val y = origin.y.dp.coerceIn(minOf(topInset, maxY), maxY)
+        Column(
+            Modifier.absoluteOffset(x, y).width(width),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            BasicTextField(
+                value = editor.text,
+                onValueChange = { onEvent(CanvasWorkspaceUiEvent.EditorTextChanged(it)) },
+                textStyle = textStyle,
+                cursorBrush = SolidColor(accent),
+                modifier = Modifier.fillMaxWidth().heightIn(min = minOf(44.dp, height), max = height)
+                    .graphicsLayer { rotationZ = element?.rotationDegrees?.toFloat() ?: 0f }
+                    .border(1.dp, accent)
+                    .focusRequester(focus)
+                    .semantics { contentDescription = label }
+                    .testTag("canvas-text-input")
+                    .onPreviewKeyEvent { event ->
+                        when {
+                            event.type != KeyEventType.KeyDown -> false
+                            event.key == Key.Escape -> {
+                                onEvent(CanvasWorkspaceUiEvent.DismissEditor)
+                                true
+                            }
+                            event.key == Key.Enter && (event.isMetaPressed || event.isCtrlPressed) -> {
+                                if (canSave) onEvent(CanvasWorkspaceUiEvent.SaveEditor)
+                                true
+                            }
+                            else -> false
+                        }
+                    },
+            )
+            CanvasGlassSurface(cornerRadius = 24.dp) {
+                Row(Modifier.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    InlineTextAction(canvasText(CanvasCopy.Cancel), { onEvent(CanvasWorkspaceUiEvent.DismissEditor) })
+                    InlineTextAction(canvasText(CanvasCopy.Done), { onEvent(CanvasWorkspaceUiEvent.SaveEditor) }, canSave, accent)
+                }
+            }
+        }
+    }
+    LaunchedEffect(focus) { focus.requestFocus() }
+}
+
+@Composable
+private fun InlineTextAction(label: String, onClick: () -> Unit, enabled: Boolean = true, fill: Color = Color.Transparent) {
+    Box(
+        Modifier.heightIn(min = 44.dp).clip(CircleShape)
+            .background(if (enabled) fill else fill.copy(alpha = 0.32f))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .huddlePointer(enabled).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (fill == Color.Transparent) Color.White else Color.Black,
+            fontFamily = FontFamily.SansSerif,
+            fontSize = 14.sp,
+        )
+    }
+}

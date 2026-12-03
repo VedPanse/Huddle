@@ -57,7 +57,8 @@ internal class CanvasRoomDocuments(
             val previousById = previous.elements.associateBy { it.id }
             val changed = next.elements.filter { it != previousById[it.id] }
             val deleted = previous.elements.map { it.id }.filter { id -> next.elements.none { it.id == id } }
-            val encoded = CanvasDocumentCodec.encode(next.copy(elements = changed))
+            val titleChange = next.title.takeUnless { it == previous.title }.orEmpty()
+            val encoded = CanvasDocumentCodec.encode(next.copy(elements = changed, title = titleChange))
             if (encoded.encodeToByteArray().size > MAX_INLINE_DELTA_BYTES) {
                 room.members.keys.forEach { snapshot(it) }
             } else {
@@ -113,6 +114,7 @@ internal class CanvasRoomDocuments(
         val existingIds = previous.elements.map { it.id }.toSet()
         val merged =
             delta.copy(
+                title = delta.title.ifEmpty { previous.title },
                 elements =
                     previous.elements.mapNotNull { old ->
                         if (old.id in packet.deleted) null else changed[old.id] ?: old

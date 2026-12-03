@@ -61,7 +61,7 @@ internal fun CanvasDrawingToolbar(
     modifier: Modifier = Modifier,
 ) {
     val canDraw = state.canEdit && state.shared.isConnected
-    CanvasGlassSurface(modifier.testTag("canvas-dock"), cornerRadius = 27.dp) {
+    CanvasGlassSurface(modifier.canvasMenuAnchor(CanvasPanel.DRAW).testTag("canvas-dock"), cornerRadius = 27.dp) {
         Row(
             Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -141,25 +141,24 @@ internal fun CanvasBrushPicker(
     modifier: Modifier = Modifier,
 ) {
     val canDraw = state.canEdit && state.shared.isConnected
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.fillMaxWidth()) {
         drawingTools.forEach { tool ->
+            val label = canvasText(if (tool == CanvasTool.DRAW) CanvasCopy.Pen else tool.copy())
             PaletteTapTarget(
-                label = canvasText(tool.copy()),
+                label = label,
                 onClick = { onEvent(CanvasWorkspaceUiEvent.ToolSelected(tool)) },
-                modifier = Modifier.weight(1f).height(68.dp).testTag("canvas-brush-${tool.name.lowercase()}"),
+                modifier = Modifier.fillMaxWidth().testTag("canvas-brush-${tool.name.lowercase()}"),
                 enabled = canDraw,
                 selected = state.tool == tool,
             ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    PaletteInstrument(tool, Color(state.colorArgb), Modifier.fillMaxWidth().height(38.dp))
-                    Text(
-                        canvasText(if (tool == CanvasTool.DRAW) CanvasCopy.Pen else tool.copy()),
-                        color = Color(BRUSH_LABEL_ARGB),
-                        fontFamily = FontFamily.SansSerif,
-                        fontSize = 11.sp,
-                        fontWeight = if (state.tool == tool) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                    )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PaletteInstrument(tool, Color(state.colorArgb), Modifier.width(38.dp).height(22.dp))
+                    Text(label, Modifier.weight(1f), color = Color(BRUSH_LABEL_ARGB), fontFamily = FontFamily.SansSerif, fontSize = 15.sp)
+                    if (state.tool == tool) Text("✓", color = HuddlePalette.orbital.accent)
                 }
             }
         }

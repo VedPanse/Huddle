@@ -5,6 +5,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddKind
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTextEditor
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameScoreUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPersonUiState
@@ -78,6 +80,21 @@ private fun CanvasWorkspacePhonePreview() {
 @Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CanvasWorkspaceSelectionPreview() {
     CanvasWorkspaceScreen(uiState = canvasWorkspacePreviewState().copy(tool = CanvasTool.SELECT, selection = setOf("note")), onUiEvent = {})
+}
+
+@Preview(device = "spec:width=390dp,height=844dp,dpi=160")
+@Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
+private fun CanvasWorkspaceInlineTextPhonePreview() {
+    val state = canvasWorkspacePreviewState(true)
+    CanvasWorkspaceScreen(
+        state.copy(
+            shared = state.shared.copy(document = CanvasDocument()),
+            viewport = state.viewport.copy(zoom = 1.0),
+            editor = CanvasTextEditor(CanvasAddKind.TEXT, "Meet here"),
+        ),
+        {},
+    )
 }
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=160")

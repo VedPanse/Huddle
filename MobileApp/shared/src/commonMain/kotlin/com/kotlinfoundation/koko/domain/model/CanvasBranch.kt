@@ -71,4 +71,8 @@ data class CanvasBranchSource(
         }
         require(participants.any { it.id == ownerId }) { "Offline work must belong to its local participant." }
     }
+
+    /** A private copy has its own name; the shared name stays in the immutable merge base. */
+    internal fun draftDocument(id: String): CanvasDocument =
+        local.copy(id = id, title = if (local.title.isNotEmpty() && CanvasDocument.isValidTitle(title)) title else "")
 }

@@ -113,6 +113,15 @@ class CanvasHost(
                 commit(changes, actorId, nowMillis)
             }
 
+            is CanvasCommand.Rename -> {
+                require(document.title == command.expectedTitle) { "Someone renamed this huddle. Open its name and try again." }
+                if (document.title != command.title) {
+                    val next = document.copy(title = command.title, revision = nextCanvasVersion(document.revision))
+                    validateDocument(next)
+                    document = next
+                }
+            }
+
             CanvasCommand.Clear -> {
                 clear(actorId)
             }

@@ -27,6 +27,7 @@ internal data class CanvasDocumentDto(
     @SerialName("revision") val revision: Long,
     @SerialName("generation") val generation: Long,
     @SerialName("elements") val elements: List<CanvasElementDto>,
+    @SerialName("title") val title: String = "",
 )
 
 @Serializable
@@ -134,6 +135,8 @@ internal data class CanvasCommandDto(
     @SerialName("option_index") val optionIndex: Int? = null,
     @SerialName("column") val column: Int? = null,
     @SerialName("merge") val merge: CanvasMergeCommandDto? = null,
+    @SerialName("expected_title") val expectedTitle: String? = null,
+    @SerialName("title") val title: String? = null,
 )
 
 @Serializable

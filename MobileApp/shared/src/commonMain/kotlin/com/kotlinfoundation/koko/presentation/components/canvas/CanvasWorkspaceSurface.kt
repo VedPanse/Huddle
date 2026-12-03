@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddKind
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 import kotlin.math.roundToInt
@@ -60,7 +61,7 @@ internal fun CanvasWorkspaceSurface(
                 { currentEvent(it) },
             ).canvasGestureInput(density, { currentState }, { currentEvent(it) }),
     ) {
-        Canvas(Modifier.fillMaxSize()) { drawRect(CanvasWorkspaceBackground) }
+        CanvasDotGrid(state.viewport)
         CanvasWorkspaceObjects(state, onEvent, density)
         CanvasSelectionOverlay(state, density)
         CanvasPresenceLabels(state, density)
@@ -77,7 +78,10 @@ private fun CanvasWorkspaceObjects(
     density: Float,
 ) {
     val elements = remember(state.document, state.optimistic, state.replayIndex) { state.elements }
-    elements.forEach { element -> key(element.id) { CanvasObject(element, state, onEvent, density) } }
+    val editingTextId = state.editor?.takeIf { it.kind == CanvasAddKind.TEXT }?.elementId
+    elements.forEach { element ->
+        if (element.id != editingTextId) key(element.id) { CanvasObject(element, state, onEvent, density) }
+    }
     if (state.replayIndex ==
         null
     ) {

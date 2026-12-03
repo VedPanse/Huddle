@@ -9,9 +9,9 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasPhotoAdjustments
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasShapeKind
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidget
 
-internal fun CanvasDocument.asDto() = CanvasDocumentDto(id, revision, generation, elements.map { it.asDto() })
+internal fun CanvasDocument.asDto() = CanvasDocumentDto(id, revision, generation, elements.map { it.asDto() }, title)
 
-internal fun CanvasDocumentDto.asDomain() = CanvasDocument(id, revision, generation, elements.map { it.asDomain() })
+internal fun CanvasDocumentDto.asDomain() = CanvasDocument(id, revision, generation, elements.map { it.asDomain() }, title)
 
 internal fun CanvasElement.asDto() =
     CanvasElementDto(id, authorId, bounds.asDto(), content.asDto(), rotationDegrees, zIndex, version, groupId)

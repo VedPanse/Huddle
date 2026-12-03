@@ -10,14 +10,14 @@ import kotlin.time.TimeSource
 object NearbyProtocol {
     fun announcement(profileId: String): ByteArray {
         requireValidDrawingId(profileId)
-        return "HDL9:$profileId".encodeToByteArray().also { require(it.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) }
+        return "HDL10:$profileId".encodeToByteArray().also { require(it.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) }
     }
 
     fun announcedProfileId(bytes: ByteArray): String {
         require(bytes.size in MIN_ANNOUNCEMENT_BYTES..NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) { "Invalid nearby announcement." }
         val text = bytes.decodeToString(throwOnInvalidSequence = true)
-        require(text.startsWith("HDL9:")) { "Unsupported nearby version. Update Huddle on both devices." }
-        return text.removePrefix("HDL9:").also(::requireValidDrawingId)
+        require(text.startsWith("HDL10:")) { "Unsupported nearby version. Update Huddle on both devices." }
+        return text.removePrefix("HDL10:").also(::requireValidDrawingId)
     }
 
     fun encode(message: NearbyMessage): ByteArray =
@@ -220,7 +220,7 @@ private fun monotonicClock(): () -> Long {
     return { origin.elapsedNow().inWholeMilliseconds }
 }
 
-private const val MIN_ANNOUNCEMENT_BYTES = 6
+private const val MIN_ANNOUNCEMENT_BYTES = 7
 private const val TRANSFER_ID_OFFSET = 4
 private const val CHUNK_INDEX_OFFSET = 20
 private const val CHUNK_COUNT_OFFSET = 22

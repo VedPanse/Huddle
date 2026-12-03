@@ -57,7 +57,7 @@ internal class CanvasRecoveryDrafts(
                 branch.sourceActivityId == origin.sourceActivityId && branch.sourceHostProfileId == origin.sourceHostProfileId &&
                     branch.baseDocumentJson == CanvasDocumentCodec.encode(origin.base) &&
                     saved.ownerId == origin.ownerId && saved.kind == CanvasSavedWorkKind.DRAFT &&
-                    CanvasDocumentCodec.decode(saved.documentJson) == origin.local.copy(id = id) &&
+                    CanvasDocumentCodec.decode(saved.documentJson) == origin.draftDocument(id) &&
                     saved.participants.map { it.id }.sorted() == origin.participants.map { it.id }.sorted(),
             ) { "The recovered local copy changed before this recovery retry." }
         }

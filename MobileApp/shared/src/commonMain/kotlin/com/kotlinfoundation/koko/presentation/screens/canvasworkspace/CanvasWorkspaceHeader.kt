@@ -77,15 +77,15 @@ private fun CanvasWorkspaceWideHeader(
             }
             CanvasBoardMenu(uiState, onUiEvent)
         }
+        CanvasInsertToolbar(uiState, onUiEvent, modifier = Modifier.align(Alignment.Center))
         Row(
-            Modifier.align(Alignment.Center),
+            Modifier.align(Alignment.CenterEnd),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CanvasUndoRedoToolbar(uiState, onUiEvent)
-            CanvasInsertToolbar(uiState, onUiEvent)
+            CanvasSessionToolbar(uiState, onUiEvent)
         }
-        CanvasSessionToolbar(uiState, onUiEvent, modifier = Modifier.align(Alignment.CenterEnd))
     }
 }
 

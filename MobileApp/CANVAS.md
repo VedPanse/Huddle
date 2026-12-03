@@ -2,7 +2,9 @@
 
 ## Product behavior
 
-**Current extension status:** HDL9 retains resilient discovery and scoped ink, adding frame-level priority scheduling, bounded lossless wire compression and one lower canvas notice slot. Restart-persistent downloads, descendant merge review and majority recovery remain implemented with Room version 6 and existing migrations. Functional validation is recorded in `../PROGRESS_FEATURES.md`; physical radio/latency acceptance is separate. Code-quality maintenance remains deferred until the remaining feature work is complete.
+An editor can rename an editable huddle from its board menu. The host accepts a rename against the previous name, independently of drawing revisions. Everyone sees the accepted name, including after reopening or restarting the saved huddle. Earlier unnamed checkpoints retain their original encoding and history labels.
+
+**Current extension status:** HDL10 adds shared board names. HDL9 introduced resilient discovery and scoped ink, with frame-level priority scheduling, bounded lossless wire compression and one lower canvas notice slot. Restart-persistent downloads, descendant merge review and majority recovery remain implemented with Room version 6 and existing migrations. Functional validation is recorded in `../PROGRESS_FEATURES.md`; physical radio/latency acceptance is separate. Code-quality maintenance remains deferred until the remaining feature work is complete.
 
 Current application targets are Android, iOS and JVM desktop. Native nearby sharing retains the no-internet/no-common-Wi-Fi requirement; the former web application is retired.
 
@@ -28,6 +30,10 @@ The active gesture is still finished before recovery captures completed local wo
 Frosted controls capture only the underlying Compose canvas, never an ancestor containing the controls themselves. Liquid 1.1.1 provides cached backdrop blur and tint with refraction, dispersion and lens lighting disabled. The border is uniform and faint. Android 31+ supports backdrop blur; Android 24–30 uses the tinted fallback. These effects do not change saved objects, transport messages or exported chrome-free compositions.
 
 Clear is available to the host in More and requires confirmation. Leaving or opening history flushes pending editor intentions and local checkpoints. A missing connection pauses shared editing while keeping accepted work visible.
+
+## Board controls
+
+The local dot grid moves with the camera. Drawing stays freehand and exports contain only board content. The title menu includes Rename huddle for an editable board. Text insertion creates a local inline draft until Done, with Cancel and Escape available. Object selection groups sizing, rotation and layer commands beside the selection. The insertion, media and drawing menus open at their invoking controls.
 
 ## Discovery and live ink — HDL9
 
@@ -68,7 +74,7 @@ Tapping a nearby person immediately sends an explicit invitation into a fresh/re
 
 **New huddle**, or tapping a past-board card, opens the current studio’s canvas. Required photos and archive membership are checked before publication. Preparation failure leaves guests waiting and preserves the selected group. The original archive remains unchanged; restored games use fresh lobbies and former extra participants are not invited automatically. Existing accepted guests enter automatically, and pending invitees join the open canvas after accepting. Full snapshots must finish before editing is ready. Back returns to inviting without ending the studio; Cancel huddle closes it. Removing a waiting member revokes that admission.
 
-The application announcement is **HDL9**; participating apps must be updated together. Native BLE transport is retained; application messages require compatible HDL9 peers. Guests cannot send canvas/media/game operations while waiting, and phase updates must come from their admitted host for the current activity. Delayed or duplicate updates cannot reopen another activity or regress its phase.
+The application announcement is **HDL10**; participating apps must be updated together. Native BLE transport is retained; application messages require compatible HDL10 peers. Guests cannot send canvas/media/game operations while waiting, and phase updates must come from their admitted host for the current activity. Delayed or duplicate updates cannot reopen another activity or regress its phase.
 
 Replay shows observed accepted checkpoints in order, including object edits, removals and clears. It retains at most 256 recent transitions and an exact starting checkpoint within an 8 MiB journal budget. It does not invent intermediate states skipped by a conflated observation. Private artist clues are never journaled. Playback does not edit the saved current document.
 

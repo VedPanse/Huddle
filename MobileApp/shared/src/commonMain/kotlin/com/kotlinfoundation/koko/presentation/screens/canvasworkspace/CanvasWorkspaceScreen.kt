@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -135,13 +135,6 @@ private fun BoxWithConstraintsScope.CanvasWorkspaceContent(
         uiState.tool == CanvasTool.SELECT && uiState.selection.isNotEmpty() && uiState.panel == CanvasPanel.NONE &&
             uiState.editor == null
     CanvasWorkspaceSurface(uiState, onUiEvent, Modifier.canvasGlassSource())
-    Box(
-        Modifier
-            .align(Alignment.TopCenter)
-            .fillMaxWidth()
-            .height(headerBottom)
-            .background(Color(WORKSPACE_HEADER_ARGB)),
-    )
     CanvasWorkspaceHeader(uiState, onUiEvent, compact, singleRow, narrow, edge, sidebarAvailable, sidebarShown)
     if (uiState.activeGame != null) {
         CanvasWorkspaceGame(uiState, onUiEvent, compact, headerBottom, edge, maxHeight) { gameHeaderHeight = it }
@@ -224,32 +217,50 @@ private fun BoxScope.CanvasWorkspaceInspector(
     maxWidth: Dp,
     maxHeight: Dp,
 ) {
-    if (compact) {
-        Box(Modifier.align(Alignment.BottomCenter).padding(start = edge, end = edge, bottom = 84.dp)) {
-            CanvasSelectionTools(uiState, onUiEvent, compact = true)
+    val bounds = unionBounds(uiState.selectedElements.map { it.bounds }) ?: return
+    val camera = uiState.viewport
+    val topLeft = camera.screenAt(CanvasPoint(bounds.x, bounds.y))
+    val bottomLeft = camera.screenAt(CanvasPoint(bounds.x, bounds.y + bounds.height))
+    val menuWidth = minOf(276.dp, (maxWidth - edge * 2).coerceAtLeast(1.dp))
+    val topLimit = minOf(headerBottom, (maxHeight - 44.dp).coerceAtLeast(0.dp))
+    val bottomLimit = (maxHeight - 84.dp).coerceAtLeast(topLimit + 1.dp)
+    val below = (bottomLeft.y.dp + 8.dp).coerceIn(topLimit, bottomLimit)
+    val above = (topLeft.y.dp - 8.dp).coerceIn(topLimit, bottomLimit)
+    val right = topLeft.x.dp + (bounds.width * camera.zoom).dp + 8.dp
+    val left = topLeft.x.dp - menuWidth - 8.dp
+    val maxX = (maxWidth - edge - menuWidth).coerceAtLeast(edge)
+    val roomBelow = bottomLimit - below
+    val roomAbove = above - topLimit
+    val side = if (!compact && maxOf(roomAbove, roomBelow) < 344.dp) {
+        when {
+            right in edge..maxX -> right
+            left in edge..maxX -> left
+            else -> null
         }
     } else {
-        val bounds = unionBounds(uiState.selectedElements.map { it.bounds })
-        val anchor = bounds?.let { uiState.viewport.screenAt(CanvasPoint(it.x + it.width, it.y)) }
-        val contextX =
-            ((anchor?.x ?: 0.0) + 20).coerceIn(
-                edge.value.toDouble(),
-                (maxWidth.value - INSPECTOR_WIDTH).coerceAtLeast(edge.value).toDouble(),
-            )
-        val maximumContextY = maxHeight.value - INSPECTOR_HEIGHT
-        val contextY =
-            (anchor?.y ?: headerBottom.value.toDouble()).coerceIn(
-                headerBottom.value.toDouble(),
-                maximumContextY.coerceAtLeast(headerBottom.value).toDouble(),
-            )
-        val availableHeight = maxHeight - contextY.dp - 84.dp
-        Box(
-            Modifier.align(Alignment.TopStart).offset(contextX.dp, contextY.dp).heightIn(
-                max = availableHeight.coerceAtLeast(44.dp),
-            ),
-        ) {
-            CanvasSelectionTools(uiState, onUiEvent, compact = false)
-        }
+        null
+    }
+    val x = side ?: topLeft.x.dp.coerceIn(edge, maxX)
+    val openAbove = side == null && roomBelow < 344.dp && roomAbove > roomBelow
+    val availableHeight = when {
+        side != null -> bottomLimit - topLimit
+        openAbove -> roomAbove
+        else -> roomBelow
+    }
+    // An oversized selection can span the whole view. Keep its commands reachable along the bottom edge.
+    val overlapSelection = availableHeight < 132.dp
+    val regionTop = when {
+        side != null -> topLeft.y.dp.coerceIn(topLimit, (bottomLimit - 344.dp).coerceAtLeast(topLimit))
+        overlapSelection -> bottomLimit - minOf(280.dp, bottomLimit - topLimit)
+        openAbove -> topLimit
+        else -> below
+    }
+    val regionHeight = if (openAbove && !overlapSelection) roomAbove else bottomLimit - regionTop
+    Box(
+        Modifier.absoluteOffset(x, regionTop).width(menuWidth).height(regionHeight.coerceAtLeast(1.dp)),
+        contentAlignment = if (openAbove) Alignment.BottomStart else Alignment.TopStart,
+    ) {
+        CanvasSelectionTools(uiState, onUiEvent, compact)
     }
 }
 
@@ -351,7 +362,4 @@ private fun CanvasOpeningStatus(modifier: Modifier = Modifier) {
     }
 }
 
-private const val WORKSPACE_HEADER_ARGB = 0xFF101010
 private const val OBSOLETE_OPENING_ERROR = "Wait for the shared canvas to finish opening."
-private const val INSPECTOR_WIDTH = 320
-private const val INSPECTOR_HEIGHT = 440

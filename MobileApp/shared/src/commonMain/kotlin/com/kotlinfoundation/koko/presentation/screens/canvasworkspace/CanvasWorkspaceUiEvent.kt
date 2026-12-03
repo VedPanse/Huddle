@@ -149,6 +149,8 @@ sealed interface CanvasWorkspaceUiEvent {
         val id: Long,
     ) : CanvasWorkspaceUiEvent
 
+    data class RenameHuddle(val title: String, val expectedTitle: String? = null) : CanvasWorkspaceUiEvent
+
     data object RequestClear : CanvasWorkspaceUiEvent
 
     data object ConfirmClear : CanvasWorkspaceUiEvent

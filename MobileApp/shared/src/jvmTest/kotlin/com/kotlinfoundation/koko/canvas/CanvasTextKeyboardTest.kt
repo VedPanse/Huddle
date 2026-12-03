@@ -28,6 +28,25 @@ import kotlin.test.assertIs
 @OptIn(ExperimentalTestApi::class)
 class CanvasTextKeyboardTest {
     @Test
+    fun `escape cancels inline text without emitting a shared edit`() =
+        runComposeUiTest {
+            val effects = mutableListOf<CanvasWorkspaceEffect>()
+            val editor = CanvasEditorController(effects::add)
+            editor.updateShared(CanvasWorkspaceSharedState(userId = "author", isConnected = true))
+            setContent {
+                val state by editor.uiState.collectAsState()
+                CanvasWorkspaceScreen(state, editor::onUiEvent)
+            }
+            onNodeWithTag("canvas-add-text").performClick()
+            onNodeWithTag("canvas-text-input").assertIsFocused().performTextInput("Local draft")
+            onNodeWithTag("canvas-text-input").performKeyInput { pressKey(Key.Escape) }
+            onNodeWithTag("canvas-text-input").assertDoesNotExist()
+            runOnIdle {
+                assertFalse(effects.any { it is CanvasWorkspaceEffect.Commit })
+            }
+        }
+
+    @Test
     fun `opening a note focuses its input and typing does not activate canvas navigation`() =
         runComposeUiTest {
             val effects = mutableListOf<CanvasWorkspaceEffect>()

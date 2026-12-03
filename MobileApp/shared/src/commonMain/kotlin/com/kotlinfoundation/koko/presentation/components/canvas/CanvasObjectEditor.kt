@@ -44,6 +44,7 @@ internal class CanvasObjectEditor(
             content: CanvasContent,
             width: Double,
             height: Double,
+            center: CanvasPoint? = null,
         ) = with(owner) {
             val state = currentState()
             if (state.elements.size >= CanvasLimits.MAX_ELEMENTS) return@with
@@ -52,8 +53,8 @@ internal class CanvasObjectEditor(
                     Uuid.random().toString(),
                     state.shared.userId,
                     safeBounds(
-                        state.viewport.center.x - width / 2,
-                        state.viewport.center.y - height / 2,
+                        (center ?: state.viewport.center).x - width / 2,
+                        (center ?: state.viewport.center).y - height / 2,
                         width,
                         height,
                     ),
@@ -162,7 +163,7 @@ internal class CanvasObjectEditor(
             CanvasAddKind.VOTE,
             CanvasAddKind.STICKER,
             -> {
-                operations.change { it.copy(editor = CanvasTextEditor(kind)) }
+                operations.change { it.copy(editor = CanvasTextEditor(kind, insertionCenter = it.viewport.center)) }
             }
 
             CanvasAddKind.DRAW_GUESS -> {
@@ -193,6 +194,7 @@ internal class CanvasObjectEditor(
         val state = currentState()
         val editor = state.editor ?: return
         val existing = state.elements.firstOrNull { it.id == editor.elementId }
+        if (editor.elementId != null && (existing == null || operations.locked(editor.elementId))) return
         val content = canvasTextContent(editor, existing, state.colorArgb) ?: return
         if (existing != null) {
             update(existing.copy(content = content))
@@ -202,7 +204,7 @@ internal class CanvasObjectEditor(
                 CanvasAddKind.STICKER -> operations.addElement(content, width = 120.0, height = 120.0)
                 CanvasAddKind.VOTE -> operations.addElement(content, width = 320.0, height = 280.0)
                 CanvasAddKind.NOTE -> operations.addElement(content, width = 240.0, height = 220.0)
-                else -> operations.addElement(content, width = 360.0, height = 120.0)
+                else -> operations.addElement(content, width = TEXT_BOX_WIDTH, height = TEXT_BOX_HEIGHT, center = editor.insertionCenter)
             }
         }
         releaseSelection()
