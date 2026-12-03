@@ -1,6 +1,7 @@
 package com.kotlinfoundation.koko.presentation.screens.huddle
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +14,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleTheme
+import com.kotlinfoundation.koko.presentation.components.alerts.LocalHuddleSystemAlertPresenter
+import com.kotlinfoundation.koko.presentation.components.alerts.rememberHuddleSystemAlertPresenter
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalPeerInvitation
 import com.kotlinfoundation.koko.presentation.screens.huddlegroup.HuddleGroupScreen
 import com.kotlinfoundation.koko.presentation.screens.huddleprofile.HuddleProfileScreen
@@ -42,6 +45,8 @@ fun HuddleScreen(
     val foreground = rememberHuddleForeground()
     HuddleDiscoveryLifecycle(state, foreground, permission, viewModel)
     HuddleBackHandler(state, viewModel::onUiEvent)
+    val alerts = rememberHuddleSystemAlertPresenter()
+    CompositionLocalProvider(LocalHuddleSystemAlertPresenter provides alerts) {
     HuddleScreen(
         uiState = state,
         onUiEvent = { event ->
@@ -57,7 +62,10 @@ fun HuddleScreen(
         needsNetworkPermission = !permission.isGranted,
         onRequestNetworkPermission = permission::request,
         onOpenNetworkSettings = permission::openSettings,
+        onOpenBluetoothSettings = permission::openBluetoothSettings,
+        permissionRequiresSettings = permission.shouldShowRationale,
     )
+    }
 }
 
 /** Visibility follows START/STOP; pausing discovery preserves the admitted activity channels. */
@@ -90,6 +98,8 @@ fun HuddleScreen(
     needsNetworkPermission: Boolean = false,
     onRequestNetworkPermission: () -> Unit = {},
     onOpenNetworkSettings: () -> Unit = {},
+    onOpenBluetoothSettings: () -> Unit = onOpenNetworkSettings,
+    permissionRequiresSettings: Boolean = false,
 ) {
     var confirmClear by remember { mutableStateOf(false) }
     var showInvite by remember { mutableStateOf(false) }
@@ -125,6 +135,8 @@ fun HuddleScreen(
             needsNetworkPermission,
             onRequestNetworkPermission,
             onOpenNetworkSettings,
+            onOpenBluetoothSettings,
+            permissionRequiresSettings,
             onCreate = { showCreate = true },
             onClear = { confirmClear = true },
             onInvite = invite,

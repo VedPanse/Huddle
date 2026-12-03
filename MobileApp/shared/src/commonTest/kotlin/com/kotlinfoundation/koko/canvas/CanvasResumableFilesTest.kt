@@ -37,10 +37,9 @@ class CanvasResumableFilesTest {
 
             network.guest.requestAsset(asset.id)
             network.deliver {
-                (
-                    network.guest.state.value.assetTransfers[asset.id]
-                        ?.receivedBytes ?: 0
-                ) > 0
+                val progress = network.guest.state.value.assetTransfers[asset.id]
+                val receivedBytes = progress?.receivedBytes ?: 0
+                receivedBytes > 0
             }
             val note =
                 CanvasElement(
@@ -98,10 +97,9 @@ class CanvasResumableFilesTest {
             network.share(asset)
             network.guest.requestAsset(asset.id)
             network.deliver {
-                (
-                    network.guest.state.value.assetTransfers[asset.id]
-                        ?.receivedBytes ?: 0
-                ) > 0
+                val progress = network.guest.state.value.assetTransfers[asset.id]
+                val receivedBytes = progress?.receivedBytes ?: 0
+                receivedBytes > 0
             }
             val previous =
                 network.sent
@@ -176,10 +174,9 @@ class CanvasResumableFilesTest {
             network.share(asset)
             network.guest.requestAsset(asset.id)
             network.deliver {
-                (
-                    network.guest.state.value.assetTransfers[asset.id]
-                        ?.receivedBytes ?: 0
-                ) > 0
+                val progress = network.guest.state.value.assetTransfers[asset.id]
+                val receivedBytes = progress?.receivedBytes ?: 0
+                receivedBytes > 0
             }
             val old = network.sent.first { (it.packet as? CanvasBlobResponse)?.kind == "file_chunk" }.packet
             network.host.submit(CanvasCommand.Clear)
@@ -201,10 +198,9 @@ class CanvasResumableFilesTest {
             network.share(asset)
             network.guest.requestAsset(asset.id)
             network.deliver {
-                (
-                    network.guest.state.value.assetTransfers[asset.id]
-                        ?.receivedBytes ?: 0
-                ) > 0
+                val progress = network.guest.state.value.assetTransfers[asset.id]
+                val receivedBytes = progress?.receivedBytes ?: 0
+                receivedBytes > 0
             }
             network.disconnect(revoked = true)
             val resumedAt = network.sent.size
@@ -223,10 +219,9 @@ class CanvasResumableFilesTest {
             network.share(asset)
             network.guest.requestAsset(asset.id)
             network.deliver {
-                (
-                    network.guest.state.value.assetTransfers[asset.id]
-                        ?.receivedBytes ?: 0
-                ) > 0
+                val progress = network.guest.state.value.assetTransfers[asset.id]
+                val receivedBytes = progress?.receivedBytes ?: 0
+                receivedBytes > 0
             }
             network.disconnect()
             advanceTimeBy(121_000)

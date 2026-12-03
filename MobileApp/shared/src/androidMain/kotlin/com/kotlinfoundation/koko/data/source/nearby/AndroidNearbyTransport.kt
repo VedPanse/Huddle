@@ -1,7 +1,12 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.content.pm.PackageManager
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
@@ -26,14 +31,19 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.UUID
 
 /**
  * Google Nearby's low-power native data channel. Discovery does not require a shared Wi-Fi network.
@@ -51,12 +61,21 @@ class AndroidNearbyTransport(
     private val operations = Mutex()
     private val closed = AtomicBoolean(false)
     private val overloaded = AtomicBoolean(false)
+    override val canRestartDiscovery: Boolean get() = !closed.get()
+    override val awaitsDiscoveryReady = true
+    override val maximumConcurrentSends = 1
+    private val scannerEpoch = AtomicLong()
+    private val startupEpoch = AtomicLong()
+    private val receiverRegistered = AtomicBoolean(false)
+    @Volatile private var discoveryRequest: DiscoveryRequest? = null
+    private var startupJob: Job? = null
     private val callbackQueue = Channel<NearbyTransportEvent>(CALLBACK_CAPACITY)
     private val connectedEndpoints = ConcurrentHashMap.newKeySet<String>()
     private val connectingEndpoints = ConcurrentHashMap.newKeySet<String>()
     private val waitingTasks = ConcurrentHashMap.newKeySet<CancellableContinuation<Unit>>()
     private var overflowJob: Job? = null
     private val taskAwaiter = AndroidNearbyTaskAwaiter(waitingTasks, closed)
+    private val deliveries = AndroidNearbyPayloadDeliveries({ client.cancelPayload(it) })
 
     @Volatile
     private var advertising = false
@@ -99,7 +118,8 @@ class AndroidNearbyTransport(
                     publish(NearbyTransportEvent.Connected(endpointId))
                 } else {
                     connectedEndpoints.remove(endpointId)
-                    publish(NearbyTransportEvent.Failure(connectionFailure(resolution.status.statusCode)))
+                    deliveries.disconnected(endpointId)
+                    publish(NearbyTransportEvent.Failure(connectionFailure(resolution.status.statusCode), endpointId))
                     publish(NearbyTransportEvent.Disconnected(endpointId))
                 }
             }
@@ -107,27 +127,33 @@ class AndroidNearbyTransport(
             override fun onDisconnected(endpointId: String) {
                 connectingEndpoints.remove(endpointId)
                 connectedEndpoints.remove(endpointId)
+                deliveries.disconnected(endpointId)
                 if (canReceiveCallbacks) publish(NearbyTransportEvent.Disconnected(endpointId))
             }
         }
 
-    private val discovery =
-        object : EndpointDiscoveryCallback() {
-            override fun onEndpointFound(
-                endpointId: String,
-                info: DiscoveredEndpointInfo,
-            ) {
-                if (!canReceiveCallbacks || !discovering || info.serviceId != NearbyConfiguration.SERVICE_ID) return
-                val endpointInfo = info.endpointInfo.copyOf()
-                if (endpointInfo.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) {
-                    publish(NearbyTransportEvent.Found(endpointId, endpointInfo))
-                }
-            }
+    /** The SDK retains callback objects; an old scanner cannot publish into a later scan lifetime. */
+    private fun discoveryCallback(epoch: Long) = object : EndpointDiscoveryCallback() {
+        override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
+            if (!canReceiveCallbacks || !discovering || scannerEpoch.get() != epoch || info.serviceId != NearbyConfiguration.SERVICE_ID) return
+            val endpointInfo = info.endpointInfo.copyOf()
+            if (endpointInfo.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) publish(NearbyTransportEvent.Found(endpointId, endpointInfo))
+        }
 
-            override fun onEndpointLost(endpointId: String) {
-                if (canReceiveCallbacks && discovering) publish(NearbyTransportEvent.Lost(endpointId))
+        override fun onEndpointLost(endpointId: String) {
+            if (canReceiveCallbacks && discovering && scannerEpoch.get() == epoch) publish(NearbyTransportEvent.Lost(endpointId))
+        }
+    }
+
+    private val radioReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED || closed.get()) return
+            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> pauseRadio()
+                BluetoothAdapter.STATE_ON -> restartRequestedDiscovery()
             }
         }
+    }
 
     private val payloads =
         object : PayloadCallback() {
@@ -155,11 +181,87 @@ class AndroidNearbyTransport(
                 update: PayloadTransferUpdate,
             ) {
                 if (!canReceiveCallbacks) return
-                if (update.status == PayloadTransferUpdate.Status.FAILURE || update.status == PayloadTransferUpdate.Status.CANCELED) {
-                    failEndpoint(endpointId, "A nearby message could not be delivered. Reconnect before continuing.")
+                when (update.status) {
+                    PayloadTransferUpdate.Status.SUCCESS -> deliveries.complete(endpointId, update.payloadId)
+                    PayloadTransferUpdate.Status.FAILURE, PayloadTransferUpdate.Status.CANCELED -> {
+                        val message = "A nearby message could not be delivered. Reconnect before continuing."
+                        val outgoing = deliveries.complete(endpointId, update.payloadId, IOException(message))
+                        if (!outgoing && endpointId in connectedEndpoints) failEndpoint(endpointId, message)
+                    }
                 }
             }
         }
+
+    override suspend fun startDiscovery(endpointInfo: ByteArray, generation: Long) {
+        ensureTransportOpen(closed)
+        validateAnnouncement(endpointInfo)
+        discoveryRequest = DiscoveryRequest(generation, endpointInfo.copyOf())
+        registerRadioReceiver()
+        restartRequestedDiscovery()
+    }
+
+    private fun registerRadioReceiver() {
+        if (!receiverRegistered.compareAndSet(false, true)) return
+        try {
+            val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                applicationContext.registerReceiver(radioReceiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                applicationContext.registerReceiver(radioReceiver, filter)
+            }
+        } catch (error: SecurityException) {
+            receiverRegistered.set(false)
+            discoveryRequest?.let { publishDiscovery(it, NearbyDiscoveryPhase.WAITING_PERMISSION, "Allow nearby-device access for Huddle in Settings.", false) }
+        }
+    }
+
+    private fun restartRequestedDiscovery() {
+        val request = discoveryRequest ?: return
+        if (closed.get()) return
+        startupJob?.cancel()
+        val epoch = startupEpoch.incrementAndGet()
+        startupJob = scope.launch {
+            try {
+                val bluetooth = applicationContext.getSystemService(BluetoothManager::class.java)?.adapter
+                if (bluetooth?.isEnabled != true) {
+                    if (startupEpoch.get() == epoch) publishDiscovery(request, NearbyDiscoveryPhase.WAITING_RADIO, "Turn on Bluetooth to find people nearby.", false)
+                    return@launch
+                }
+                publishDiscovery(request, NearbyDiscoveryPhase.STARTING)
+                withTimeout(SDK_START_TIMEOUT_MILLIS) { start(request.info) }
+                if (startupEpoch.get() == epoch && discoveryRequest === request) publishDiscovery(request, NearbyDiscoveryPhase.READY)
+            } catch (error: SecurityException) {
+                if (startupEpoch.get() == epoch) publishDiscovery(request, NearbyDiscoveryPhase.WAITING_PERMISSION, "Allow nearby-device access for Huddle in Settings.", false)
+            } catch (error: NearbyDiscoveryBlockedException) {
+                if (startupEpoch.get() == epoch) publishDiscovery(request, if (error.message?.startsWith("Turn on Bluetooth") == true) NearbyDiscoveryPhase.WAITING_RADIO else NearbyDiscoveryPhase.WAITING_PERMISSION, error.message, false)
+            } catch (error: TimeoutCancellationException) {
+                if (startupEpoch.get() == epoch) publishDiscovery(request, NearbyDiscoveryPhase.FAILED, "Bluetooth could not start searching. Huddle will retry.")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (startupEpoch.get() == epoch) publishDiscovery(request, NearbyDiscoveryPhase.FAILED, error.message ?: "Bluetooth could not start searching.")
+            }
+        }
+    }
+
+    private fun publishDiscovery(request: DiscoveryRequest, phase: NearbyDiscoveryPhase, message: String? = null, retryable: Boolean = true) {
+        if (discoveryRequest === request) publish(NearbyTransportEvent.DiscoveryStateChanged(request.generation, phase, message?.take(512), retryable))
+    }
+
+    private fun pauseRadio() {
+        startupEpoch.incrementAndGet()
+        startupJob?.cancel()
+        scannerEpoch.incrementAndGet()
+        advertising = false
+        discovering = false
+        announcement = null
+        stopNativeEndpoints()
+        val endpoints = (connectedEndpoints + connectingEndpoints).toList()
+        connectedEndpoints.clear()
+        connectingEndpoints.clear()
+        endpoints.forEach { deliveries.disconnected(it); publish(NearbyTransportEvent.Disconnected(it)) }
+        discoveryRequest?.let { publishDiscovery(it, NearbyDiscoveryPhase.WAITING_RADIO, "Turn on Bluetooth to find people nearby.", false) }
+    }
 
     @Suppress("TooGenericExceptionCaught") // Roll back SDK/radio state for every failure, then rethrow unchanged.
     override suspend fun start(endpointInfo: ByteArray) =
@@ -168,7 +270,7 @@ class AndroidNearbyTransport(
             validateAnnouncement(endpointInfo)
             check(isSupported) { "Nearby sharing requires Bluetooth LE and up-to-date Google Play services." }
             val bluetooth = applicationContext.getSystemService(BluetoothManager::class.java)?.adapter
-            check(bluetooth?.isEnabled == true) { "Turn on Bluetooth before looking for nearby people." }
+            if (bluetooth?.isEnabled != true) throw NearbyDiscoveryBlockedException("Turn on Bluetooth before looking for nearby people.")
             overflowJob?.join()
             overloaded.set(false)
             var startedAdvertising = false
@@ -182,7 +284,7 @@ class AndroidNearbyTransport(
                             NearbyConfiguration.SERVICE_ID,
                             lifecycle,
                             advertisingOptions,
-                        ).awaitCompletion(taskAwaiter)
+                        ).awaitCompletion(taskAwaiter) { client.stopAdvertising() }
                     ensureTransportOpen(closed)
                     advertising = true
                     startedAdvertising = true
@@ -191,7 +293,7 @@ class AndroidNearbyTransport(
                 if (!discovering) {
                     discovering = true
                     try {
-                        client.startDiscovery(NearbyConfiguration.SERVICE_ID, discovery, discoveryOptions).awaitCompletion(taskAwaiter)
+                        client.startDiscovery(NearbyConfiguration.SERVICE_ID, discoveryCallback(scannerEpoch.incrementAndGet()), discoveryOptions).awaitCompletion(taskAwaiter) { client.stopDiscovery() }
                         ensureTransportOpen(closed)
                     } catch (error: Exception) {
                         discovering = false
@@ -204,6 +306,7 @@ class AndroidNearbyTransport(
                     advertising = false
                     client.stopAdvertising()
                 }
+                if (error is SecurityException) throw NearbyDiscoveryBlockedException("Allow nearby-device access for Huddle in Settings.")
                 throw error
             }
         }
@@ -238,39 +341,88 @@ class AndroidNearbyTransport(
         connectingEndpoints.remove(endpointId)
     }
 
-    override suspend fun send(
-        endpointId: String,
-        bytes: ByteArray,
-    ) {
+    override suspend fun send(endpointId: String, bytes: ByteArray) = send(endpointId, bytes, UUID.randomUUID().toString())
+
+    @Suppress("TooGenericExceptionCaught") // Every SDK/terminal failure clears its bounded receipt; cancellation remains structural.
+    override suspend fun send(endpointId: String, bytes: ByteArray, deliveryId: String) {
         ensureTransportReady(closed, overloaded)
         require(bytes.size <= NearbyConfiguration.MAX_PAYLOAD_BYTES) { "Nearby message exceeds the supported size." }
         check(endpointId in connectedEndpoints) { "Reconnect to this nearby device before sending." }
-        client.sendPayload(endpointId, Payload.fromBytes(bytes.copyOf())).awaitCompletion(taskAwaiter)
+        val payload = Payload.fromBytes(bytes.copyOf())
+        try {
+            deliveries.send(endpointId, payload.id, deliveryId) {
+                client.sendPayload(endpointId, payload).awaitCompletion(taskAwaiter)
+            }
+        } catch (error: Exception) {
+            if (connectedEndpoints.remove(endpointId)) {
+                failEndpoint(endpointId, "A nearby message could not be delivered. Reconnect before continuing.")
+            }
+            throw error
+        } finally {
+            payload.close()
+        }
+    }
+
+    override suspend fun cancelSend(endpointId: String, deliveryId: String) {
+        if (deliveries.cancel(endpointId, deliveryId)) failEndpoint(endpointId, "Nearby delivery was interrupted. Reconnect to continue.")
     }
 
     override suspend fun disconnect(endpointId: String) {
         ensureTransportOpen(closed)
-        client.disconnectFromEndpoint(endpointId)
         connectingEndpoints.remove(endpointId)
         connectedEndpoints.remove(endpointId)
+        deliveries.disconnected(endpointId)
+        client.disconnectFromEndpoint(endpointId)
         publish(NearbyTransportEvent.Disconnected(endpointId))
     }
 
-    override suspend fun stopDiscovery() =
+    @Suppress("TooGenericExceptionCaught") // Restore scanner state for native task/cancellation failure, then rethrow.
+    override suspend fun refreshDiscovery() =
+        operations.withLock {
+            ensureTransportReady(closed, overloaded)
+            if (!advertising) return@withLock
+            discovering = false
+            client.stopDiscovery()
+            try {
+                discovering = true
+                client.startDiscovery(NearbyConfiguration.SERVICE_ID, discoveryCallback(scannerEpoch.incrementAndGet()), discoveryOptions).awaitCompletion(taskAwaiter) { client.stopDiscovery() }
+                ensureTransportOpen(closed)
+            } catch (error: Exception) {
+                discovering = false
+                client.stopDiscovery()
+                throw error
+            }
+        }
+
+    override suspend fun stopDiscovery() {
+        val stopped = discoveryRequest
+        discoveryRequest = null
+        startupEpoch.incrementAndGet()
+        startupJob?.cancel()
+        scannerEpoch.incrementAndGet()
         operations.withLock {
             ensureTransportOpen(closed)
             discovering = false
             advertising = false
+            announcement = null
             if (clientDelegate.isInitialized()) {
                 client.stopDiscovery()
                 client.stopAdvertising()
             }
         }
+        stopped?.let { publish(NearbyTransportEvent.DiscoveryStateChanged(it.generation, NearbyDiscoveryPhase.STOPPED)) }
+    }
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
+        discoveryRequest = null
+        startupEpoch.incrementAndGet()
+        scannerEpoch.incrementAndGet()
+        startupJob?.cancel()
+        if (receiverRegistered.compareAndSet(true, false)) applicationContext.unregisterReceiver(radioReceiver)
         discovering = false
         advertising = false
+        deliveries.close()
         waitingTasks.forEach { it.cancel(CancellationException("Nearby transport was closed.")) }
         waitingTasks.clear()
         stopNativeEndpoints()
@@ -284,8 +436,13 @@ class AndroidNearbyTransport(
         if (!canReceiveCallbacks || callbackQueue.trySend(event).isSuccess) return
         if (!overloaded.compareAndSet(false, true)) return
         val endpoints = (connectedEndpoints + connectingEndpoints).toList()
+        val failedRequest = discoveryRequest
+        startupEpoch.incrementAndGet()
+        scannerEpoch.incrementAndGet()
+        startupJob?.cancel()
         discovering = false
         advertising = false
+        deliveries.overflow()
         stopNativeEndpoints()
         connectedEndpoints.clear()
         connectingEndpoints.clear()
@@ -294,7 +451,9 @@ class AndroidNearbyTransport(
         overflowJob =
             scope.launch {
                 callbackQueue.send(
-                    NearbyTransportEvent.Failure("Nearby input exceeded its safe queue. Connections were closed; reconnect to recover."),
+                    failedRequest?.let {
+                        NearbyTransportEvent.DiscoveryStateChanged(it.generation, NearbyDiscoveryPhase.FAILED, "Nearby input exceeded its safe queue. Huddle will reconnect.")
+                    } ?: NearbyTransportEvent.Failure("Nearby input exceeded its safe queue. Connections were closed; reconnect to recover.", discoveryStopped = true),
                 )
                 endpoints.forEach { callbackQueue.send(NearbyTransportEvent.Disconnected(it)) }
             }
@@ -304,14 +463,15 @@ class AndroidNearbyTransport(
         endpointId: String,
         message: String,
     ) {
+        connectingEndpoints.remove(endpointId)
+        connectedEndpoints.remove(endpointId)
+        deliveries.disconnected(endpointId)
         try {
             client.disconnectFromEndpoint(endpointId)
         } catch (_: SecurityException) {
             // A revoked permission must not crash a native callback.
         }
-        connectingEndpoints.remove(endpointId)
-        connectedEndpoints.remove(endpointId)
-        publish(NearbyTransportEvent.Failure(message))
+        publish(NearbyTransportEvent.Failure(message, endpointId))
         publish(NearbyTransportEvent.Disconnected(endpointId))
     }
 
@@ -328,7 +488,10 @@ class AndroidNearbyTransport(
 
     private val canReceiveCallbacks: Boolean get() = !closed.get() && !overloaded.get()
 
+    private class DiscoveryRequest(val generation: Long, val info: ByteArray)
+
     private companion object {
+        const val SDK_START_TIMEOUT_MILLIS = 10_000L
         const val CALLBACK_CAPACITY = 256
         val advertisingOptions: AdvertisingOptions =
             AdvertisingOptions

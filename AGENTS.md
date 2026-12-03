@@ -15,7 +15,7 @@ Read `README.md`, `MobileApp/CANVAS.md`, `AiGuidelines/project/prd.md` and `PROG
 
 The current product targets Android, iOS and JVM desktop. The web app and JS/Wasm source targets were retired at the user's request; do not reintroduce browser runtime/build/test scaffolding as incidental work.
 
-Cloud/authentication/AI generation/billing/ads/notifications and the separate Firebase website were removed. Do not reintroduce their startup, keys or dependencies as incidental scaffolding. The app's only compile-time product setting currently is `AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH`, true for prototype testing. It prefills the saved profile on each launch without erasing identity or work.
+Cloud/authentication/AI generation/billing/ads/notifications and the separate Firebase website were removed. Do not reintroduce their startup, keys or dependencies as incidental scaffolding. The app's only compile-time product setting currently is `AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH`, false. First use requires a local profile; subsequent launches open Nearby with that saved identity. Explicit profile editing remains available without erasing identity or work.
 
 ## Architecture and Kotlin conventions
 
@@ -29,21 +29,29 @@ Use Kotlin idioms, immutable `val` data, small cohesive functions, semantic name
 
 Public profile exchange does not admit a peer. Pending/declined invitations never grant document access. The host derives actor identity from an admitted endpoint, validates generations/versions/resource budgets and publishes canonical changes. Preserve consent, credential and reconnect boundaries.
 
+The application protocol is HDL9; update participating apps together. Native byte dispatch is limited to one terminal-delivery frame at a time, with priority scheduling between 484-byte frame bodies (512 bytes with framing). Compression is lossless and bounded by the declared decoded size; queue budgets charge raw bytes. Recovery promises/accepted values must be durable before votes or canonical publication. A fixed admitted majority authorizes recovery; never shrink quorum to connected peers or let one of two take over. Full process restart cannot restore voting/admission authority from public UUIDs or reset durable promises/terminal markers.
+
+Recovered active membership requires a current private proof-bound connection. A retained endpoint/profile match alone grants no activity access. Generic delivery/recovery errors preserve completed local intentions; only pure host-validation failures authorize an exact emission-correlated rollback. Keep correlation bounded, clear it on admission/host/document/generation changes, and protect newer equal-content edits, duplicate replies and private views. Finish the active gesture before capturing recovery work.
+
 Keep independent cameras, conditional per-person undo, five-second reservations, bounded previews and paged snapshots. Preserve canonical object order. Transient cursor/ink state is excluded from saved documents. File cards fetch bytes only on explicit download; automatic loading is photo-only. Photo display caches and pending transfers are bounded; export resolves durable assets rather than relying on the display cache.
 
-Live ink previews retain at most 16 sampled points/2 KiB and five updates per second, including host relay. Clear bypasses throttling; canonical geometry keeps full precision. iPhone native send completion waits for delivery, not merely SDK enqueue, so conflated transient channels apply real backpressure. Preserve this distinction when changing transport code.
+Live ink previews retain at most 16 sampled points/2 KiB and five updates per second, including host relay. Scoped Update/Finished/Cancelled markers preserve terminal fences; clear bypasses throttling. Active previews expire after two seconds idle, finished previews at five seconds from the first finish; canonical geometry keeps full precision. iPhone native send completion waits for delivery, not merely SDK enqueue, so conflated transient channels apply real backpressure. Preserve this distinction when changing transport code.
 
 Game projections are recipient-specific. Only the current artist receives the current clue; completed rounds may reveal their word. Turn-tagged snapshots/deltas cannot overwrite a later round. Private clues never enter saved-change replay.
 
 ## Persistence
 
-The database filename and application ID are stable. Room 3 uses `androidx.room3`, not Room 2 imports. The database is version 5 with migrations 1→2→3→4→5; version 5 adds offline-branch provenance without rewriting saved work. The three raw retired starter entities remain solely to preserve old tables; they have no application DAOs or feature dependencies. Never drop them as a cleanup or enable destructive migration as a convenience.
+The database filename and application ID are stable. Room 3 uses `androidx.room3`, not Room 2 imports. The database is version 6 with migrations 1→2→3→4→5→6. Version 5 adds offline-branch provenance; 5→6 adds explicit-download checkpoints/chunks, accepted huddle lineage and recovery acceptor state, plus the branch merged-target receipt. Preserve all previous drafts, archives, profiles, assets and source baselines. The three raw retired starter entities remain solely to preserve old tables; they have no application DAOs or feature dependencies. Never drop them as a cleanup or enable destructive migration as a convenience.
 
 For a new stored model, run `MobileApp/scripts/make_local.sh ModelName` sequentially, then define real fields and a versioned migration. Preserve generator insertion markers. For a new feature screen, run `scripts/generate_screen.sh FeatureName`; wire it into Huddle's stage/event flow rather than restoring the removed starter Navigation 3 app. Keep modifier optional after required screen inputs.
+
+Explicit file-download consent/chunks survive normal shutdown, but resume requires fresh explicit admission, a ready bound snapshot, a fresh nonce and the pinned SHA-256. Never persist endpoint credentials or automatically reopen the external save picker. Validated same-generation lineage may rebind exact resources; Clear, revocation and unrelated admission must not inherit consent. Accepted lineage is bounded to 32 ancestors; branch review retains frozen source hashes, ownership/version/lease guards and canonical merge acknowledgements.
 
 Private drafts and accepted archives are distinct. Archives open read-only and fork for editing. A live native draft cannot be edited privately under the same checkpoint ID. Preserve flush-before-leave behavior, failure reporting, replay budgets and all saved records.
 
 ## Validation
+
+Finish the agreed feature coding before starting code-quality maintenance. Do not interleave formatter/lint-only cleanup loops with unfinished implementation. Functional builds and scoped behavior regressions may run during coding. The final formatting, analyzer and manual-review pass waits until the remaining feature implementation is complete, per the entrant's November 30 instruction.
 
 All Gradle commands run from `MobileApp/`. One Gradle invocation at a time, run by the orchestrator. Read failures and fix their cause before rerunning.
 

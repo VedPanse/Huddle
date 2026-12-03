@@ -1,125 +1,372 @@
-# Huddle
+<div align="center">
+  <img src="MobileApp/branding/icons/huddle-macos.png" width="112" alt="Huddle app icon: a cream cursive h with coral and mint strokes">
+  <h1>Huddle</h1>
+  <p><strong>An offline shared canvas for nearby devices.</strong></p>
 
-An offline creative space for people nearby, built with Kotlin and Compose Multiplatform.
+  <a href="https://github.com/VedPanse/Huddle/actions/workflows/pr_checks.yml"><img src="https://github.com/VedPanse/Huddle/actions/workflows/pr_checks.yml/badge.svg" alt="Huddle checks on GitHub"></a>
+  <a href="MobileApp/gradle/libs.versions.toml"><img src="https://img.shields.io/badge/Kotlin-2.4.10-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.4.10"></a>
+  <a href="MobileApp/gradle/libs.versions.toml"><img src="https://img.shields.io/badge/Compose_Multiplatform-1.11.1-4285F4?logo=jetpackcompose&logoColor=white" alt="Compose Multiplatform 1.11.1"></a>
+  <a href="#platform-support"><img src="https://img.shields.io/badge/Platforms-Android_%7C_iOS_%7C_Desktop-222222" alt="Android, iOS and JVM desktop"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-A9F4C5" alt="MIT license"></a>
+</div>
 
-Choose your name and living Orbital identity, discover nearby people, invite them, and make something together. The canvas uses direct native peer messages. It needs no account, cloud service, room code, internet connection, or common Wi-Fi network.
+I’m building Huddle for people who are already in the same place. You can draw on a shared canvas, annotate photos, play games, share files and keep the result locally. There are no accounts, cloud servers or room codes to set up, and you don't need a shared Wi-Fi network.
 
-![Huddle canvas preview](MobileApp/branding/screens/canvas-desktop.png)
+Kotlin Multiplatform handles the editing rules, sync, games and storage. Compose Multiplatform provides the shared UI. Native adapters handle Bluetooth and platform file I/O. Nearby sharing is implemented for Android, physical iPhones/iPads and Macs. You can also use a private canvas on one device.
 
-## The workspace
+[Setup](#build-and-run) · [Walkthrough](#try-a-huddle) · [Features](#what-you-can-do) · [Screenshots](#screenshots) · [Shared code](#how-it-is-built) · [Current limits](#current-status-and-limits)
 
-The Freeform-inspired workspace has a plain black board, a desktop huddles sidebar, compact insertion controls at the top, and a small drawing toolbar centered at the bottom. Controls use soft backdrop blur, a neutral dark tint and a faint border. There is no grid or optical refraction. Older Android versions retain the tinted fallback when backdrop blur is unavailable. Tap the active drawing tool to open its instrument, width and color settings. Canvas → Add exposes templates, widgets and games; Canvas → Export exposes PNG export on supported platforms.
+![Desktop canvas with shared ink, a sticky note, a frame, a shape and a dice widget](MobileApp/branding/screens/canvas-desktop.png)
 
-- Independent pan and zoom, with shared world coordinates.
-- Pen, highlighter, whole-stroke eraser, select, hand, undo and redo.
-- Text, sticky notes, photos, rectangles, ellipses, lines, arrows and frames.
-- Move, resize, rotate, group, duplicate and reorder objects.
-- Nondestructive photo cropping, filters, brightness, contrast, saturation and warmth, with matching PNG export.
-- Drawing, photo annotation and ideas-board templates.
-- Live ink previews, edit reservations, presence, Jump and Follow.
-- Votes, timers, dice, stickers and explicit-download file/PDF cards up to 32 MiB, with byte progress, cancellation and admitted reconnect resume.
-- Draw & Guess with a Join/Watch lobby, private artist clues, timed turns, scoring and completed-round galleries.
-- Connect Four with two explicit seats, validated turns, win/draw detection and rematches.
-- Local private drafts, accepted-huddle archives, editable copies, bounded previews and replay of saved changes.
-- Durable offline copies with explicit three-way merge review in the original continuing room.
-- Consensual hosting transfer to an admitted person while both apps stay open.
-- PNG export of the viewport, selection or whole canvas.
-- File-action stages, cancellation during preparation and safe explicit retry, without blocking drawing.
+## Start here
 
-Emerald is the default Orbital identity. Profile setup and Edit your profile open a dedicated black page with the living planet, six colors, an optional local photo and a name field. Save updates the existing local identity; Cancel returns from editing without saving. The form scrolls on small screens and above the keyboard. Nearby profiles appear in a plain horizontal rail; selected identities orbit the central planet while choosing a group.
+| What you have | What to try |
+| --- | --- |
+| **One device** | Follow the [setup instructions](#build-and-run), choose **Start a private canvas**, add a note and a photo, then export a PNG. Leave and reopen the draft from **Past huddles**. |
+| **Two supported physical devices** | Install matching builds, turn Bluetooth on and follow the [shared-session walkthrough](#invite-people-and-choose-a-board). Check invitation consent, independent views and edits in both directions. |
+| **Reviewing the code** | Start with the [shared-code map](#how-it-is-built), then the [validation records](#validation). |
 
-Tapping a nearby person sends their invitation immediately. After accepting, they enter **Shared studio** and wait while you keep inviting people. **Create huddle** opens **Huddles together** for the inviter. Choose **New huddle** or tap a past board; accepted people automatically enter the canvas, and pending invitees join it if they accept later. History matches you and everyone selected, including pending invitees: a larger former group qualifies if it contains every current identity. Opening its board preserves the original archive and does not invite its former extra participants.
+**Current status, December 2:** the latest Apple drawing test did not sync and the other devices disconnected. Shared-session reliability is still being fixed. See the [status section](#current-status-and-limits) for details.
 
-During prototype testing, every fresh launch opens Huddle profile setup with saved values prefilled. This is controlled by `AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH`; it does not erase saved work.
+## Screenshots
 
-## Platform status
 
-Current application targets are Android, iOS and JVM desktop. The former JS/Wasm web application has been retired.
+<table>
+  <tr>
+    <th>Nearby people</th>
+    <th>Your canvas</th>
+    <th>Draw &amp; Guess</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="MobileApp/branding/screens/nearby-phone.png" width="250" alt="Nearby screen with Orbital identities and the private-canvas action"></td>
+    <td align="center"><img src="MobileApp/branding/screens/canvas-phone.png" width="250" alt="Phone canvas with notes, ink, shapes and drawing controls"></td>
+    <td align="center"><img src="MobileApp/branding/screens/canvas-game.png" width="250" alt="Artist view in Draw and Guess with a private clue and drawing board"></td>
+  </tr>
+</table>
 
-| Platform | UI and local canvas | Nearby transport | Media import/export |
-| --- | --- | --- | --- |
-| Android | Implemented | Google Nearby Connections | Implemented |
-| macOS desktop | Implemented | Pinned Google Nearby Swift BLE helper | Implemented |
-| Other JVM desktops | Shared implementation | Unsupported | JVM implementation |
-| iOS | Shared UI and local canvas; physical archive reopening exercised | Pinned Google Nearby Swift BLE adapter; physical iPhone/Mac drawing exercised | Physical profile/photo import, annotation, Files save/cancel/retry/overwrite and PNG export exercised |
+<table>
+  <tr>
+    <th>Photo adjustments</th>
+    <th>Connect Four</th>
+  </tr>
+  <tr>
+    <td><img src="MobileApp/branding/screens/canvas-photo.png" width="480" alt="Photo inspector with filters, brightness, contrast, saturation and warmth"></td>
+    <td><img src="MobileApp/branding/screens/canvas-connect-four.png" width="480" alt="Connect Four board with two players and host-validated turns"></td>
+  </tr>
+</table>
 
-Physical iPhone-to-Mac discovery, explicit admission and iPhone drawing delivery have been exercised. After fixing a preview backlog, the user reported the Mac was less than one second behind in the requested offline-phone retest. This is a qualitative observation, not a measured latency guarantee. Full recovery/range acceptance checks and the Android-to-Mac hardware test remain open. Emulators and the iOS simulator cannot verify physical Bluetooth discovery; iOS simulator sharing reports unsupported.
+These are Compose UI previews rendered with sample content. [Preview sources, dimensions and hashes](MobileApp/branding/screens/README.md).
 
-## Run
+## What you can do
 
-Requirements: JDK 17 or newer, Android SDK, and Xcode command-line tools on macOS for the native nearby helper. Gradle provisions the required test and packaging JDKs. Set `sdk.dir` in the ignored `MobileApp/local.properties`. Cloud keys are unnecessary.
+| Feature | Details |
+| --- | --- |
+| **Profiles and invitations** | Pick a name, optional local photo and one of six animated Orbital colors. Find nearby people on supported devices. They must accept an invitation before they get canvas access. |
+| **Drawing and objects** | Pen, highlighter, whole-stroke eraser, Select and Hand. Add text, notes, photos, shapes, arrows and frames. Move, resize, rotate, duplicate, group and reorder objects. |
+| **Independent views and undo** | Pan and zoom without moving anyone else's view. Jump to a person or Follow their camera until you navigate yourself. Undo applies to your accepted changes and protects later edits by others. |
+| **Photo editing** | Annotate, crop and rotate while keeping the prepared source image. Filters, brightness, contrast, saturation and warmth are saved with the document and included in PNG export. |
+| **Templates and widgets** | Drawing, annotation and ideas-board templates; stickers, votes, timers and dice. Templates create ordinary editable objects. |
+| **Games** | Draw & Guess has Join/Watch choices, private artist clues, timed turns, scoring and round results. Connect Four has two seats, validated turns, wins, draws and rematches. |
+| **Files** | PDF and file cards up to 32 MiB. Recipients choose **Save file**. Downloads show byte progress, support cancellation and check SHA-256 before completion. |
+| **Saved work** | Editable private drafts, read-only archives of accepted huddles, bounded previews and saved-change replay. Export the viewport, selection or whole canvas as PNG. |
+| **Past groups** | Choose a past board when creating a huddle. It opens in a fresh session with new admission; the original archive stays saved. |
+| **Recovery and offline copies** | Hosting transfer with approval, recovery by a fixed majority, saved partial downloads and explicit review when merging an offline copy. Physical acceptance for these flows is still pending. |
 
-From `MobileApp/`:
+A canvas supports up to eight admitted participants. [CANVAS.md](MobileApp/CANVAS.md) describes the rules and resource limits in detail.
+
+## Platform support
+
+| Platform | Local editor, storage and media | Nearby sharing |
+| --- | --- | --- |
+| **Android** | Implemented; Android 7.0 / API 24 or newer | Google Play services Nearby Connections. Requires physical Bluetooth hardware and permissions. |
+| **iPhone / iPad** | Implemented; iOS 18 or newer | Pinned Google Nearby Swift BLE adapter on physical devices. |
+| **macOS** | Implemented; JVM desktop app | Pinned Google Nearby Swift BLE helper bundled with the app. |
+| **Windows / Linux** | Shared JVM editor, storage and media implementation | **Unsupported.** The experimental GATT helper still needs integration. |
+| **iOS simulator** | Shared UI and local editor on the retained Apple silicon simulator target | **Unsupported.** Use a physical device for Bluetooth testing. |
+
+The web app and JS/Wasm targets were removed. Windows/Linux do not use LAN discovery as a fallback. Remaining adapter work is documented in [NEARBY_PORTABILITY.md](MobileApp/NEARBY_PORTABILITY.md).
+
+### Current status and limits
+
+Huddle is a contest prototype. Earlier device tests covered discovery, invitation acceptance, drawing, photo/file operations and reopening saved work. The latest December 2 Apple drawing test failed: drawing did not sync and the other devices disconnected. Sustained shared drawing has not passed acceptance on the current revision. Transport diagnosis and retesting are in progress.
+
+You can try the local editor without another device. For shared sessions, install the same revision on every device and keep the apps in the foreground. Bluetooth range, speed, permissions, discovery and recovery timing need physical testing; automated tests do not measure them.
+
+Current results and remaining checks are in [CONTEST_TODO.md](CONTEST_TODO.md), [IOS_NEARBY.md](MobileApp/IOS_NEARBY.md), [CONTEST_ACCEPTANCE.md](CONTEST_ACCEPTANCE.md) and [PROGRESS_FEATURES.md](PROGRESS_FEATURES.md). Use the latest dated observation if it is newer than this README.
+
+## Build and run
+
+### 1. Get the source and tools
 
 ```sh
-./gradlew :desktopApp:run
+git clone https://github.com/VedPanse/Huddle.git
+cd Huddle/MobileApp
+```
+
+**Run every Gradle command below from `MobileApp/`.** Use the wrapper included in the repository. On Windows Command Prompt, replace `./gradlew` with `gradlew.bat`.
+
+| Tool | What you need it for |
+| --- | --- |
+| **JDK 21** | Development, tests and desktop run/package commands. Kotlin/Java source targets Java 17; tests and FileKit's desktop runtime need Java 21. |
+| **Android SDK** | This checkout needs an SDK path even for desktop development. Install **SDK Platform 37** and platform tools through Android Studio. |
+| **Android Studio** | Running and debugging Android. The Kotlin Multiplatform plugin helps with shared and platform code. |
+| **Full Xcode, command-line tools, Swift and Python 3** | iOS and the macOS nearby helper. The helper requires Swift tools 5.7 or newer; use a compatible full Xcode installation. |
+| **Physical Android/iOS devices or a Mac with Bluetooth** | Testing nearby sharing. An Android emulator or iOS simulator can run the local editor. |
+
+Set `JAVA_HOME` to JDK 21 and check `java -version`. Gradle compiles source against Java 17 and uses Foojay to resolve the required test toolchains. Keep the pinned Kotlin, Compose, AGP and Gradle versions.
+
+If you do not already have `local.properties`, copy the template:
+
+```sh
+cp local.properties.example local.properties
+```
+
+Set the SDK path for your machine:
+
+```properties
+sdk.dir=/absolute/path/to/Android/sdk
+```
+
+Typical paths are `/Users/you/Library/Android/sdk` on macOS and `C:/Users/you/AppData/Local/Android/Sdk` on Windows. Forward slashes work in Windows paths. You can also set `ANDROID_HOME`. Keep `local.properties` ignored and preserve it if it already exists.
+
+On macOS/Linux, or Git Bash on Windows, check the environment:
+
+```sh
+./scripts/check_env.sh --phase getting-started
+```
+
+There are no API keys, Firebase files, billing accounts or servers to configure. The first build needs internet to download dependencies and toolchains. Install the apps and make test media available locally before testing offline.
+
+### 2. Android
+
+Build the debug APK:
+
+```sh
 ./gradlew :androidApp:assembleDebug
 ```
 
-Open `MobileApp` in Android Studio to run the Android app on a physical device. Accept the system nearby-device permission and enable Bluetooth. For macOS permission attribution, prefer the packaged app:
+Output: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
+
+To run it on a device:
+
+1. Open `MobileApp/` in Android Studio and let Gradle sync.
+2. Connect a physical Android device with Google Play services. Enable USB debugging and accept the computer-trust prompt.
+3. Select the `androidApp` run configuration and your device, then choose Run.
+4. Save a local profile on first use. Turn Bluetooth on and follow the permission prompts.
+
+An emulator can run the private editor, but it does not prove Bluetooth interoperability. Depending on the Android version, permission prompts may mention Bluetooth/nearby devices, nearby Wi-Fi devices or location. A shared Wi-Fi network is still not required.
+
+### 3. iPhone / iPad
+
+On macOS, open the Xcode project:
+
+```sh
+open iosApp/iosApp.xcodeproj
+```
+
+1. Select the **`iosApp`** scheme.
+2. Under the app target's **Signing & Capabilities**, select your own Development Team and let Xcode manage provisioning.
+3. Connect an iPhone or iPad running **iOS 18 or newer**. Unlock it, trust the Mac and enable Developer Mode if requested.
+4. Select the device as the destination and choose Run.
+5. Save a profile on first use, follow the Bluetooth permission prompt and keep the app in the foreground.
+
+The Xcode scheme prepares the pinned Nearby SDK overlay, and the build phase builds the shared Kotlin framework. No separate framework build or copy is needed. The app is called Huddle; its Xcode build product still has the starter name `Koko.app`.
+
+The retained simulator target is `iosSimulatorArm64` for Apple silicon. It supports the local editor and reports nearby sharing as unsupported. When updating an existing installation, keep the `com.kotlinfoundation.koko` bundle identifier and its app data. See [IOS_NEARBY.md](MobileApp/IOS_NEARBY.md) for permission recovery and device-test results.
+
+### 4. macOS desktop
+
+Use JDK 21 and full Xcode with its command-line tools selected. Check the Apple tools with `xcode-select --print-path` and `xcrun swift --version`.
+
+For nearby testing, build and open the app bundle:
 
 ```sh
 ./gradlew :desktopApp:createDistributable
 open desktopApp/build/compose/binaries/main/app/Huddle.app
 ```
 
-On Windows or Linux, use JDK 21 for the desktop runtime and run `./gradlew :desktopApp:run` from `MobileApp/` (`gradlew.bat :desktopApp:run` in Windows Command Prompt). Kotlin still compiles against Java 17; FileKit's dependency bytecode requires Java 21 at runtime. The shared local editor, drafts and JVM media code are retained. Native nearby sharing is unsupported on these hosts. On Nearby, choose **Start a private canvas** without needing a peer or account. Package on the destination OS with `:desktopApp:createDistributable` after its local checks.
+Packaging builds and bundles the Swift BLE helper and its Bluetooth purpose string. Save a profile if needed and allow Bluetooth through the app/OS prompts. The helper is built for the current Mac architecture; the bundle is not universal.
 
-A radio-free, nonpersistent five-person visual fixture is available through the desktop `HUDDLE_NEARBY_DEMO=1` environment flag. Simulated invitations do not admit fake people to a real session.
+For development, you can run:
 
-For iPhone, open `MobileApp/iosApp/iosApp.xcodeproj` in Xcode, select the `iosApp` scheme and a physical iPhone, and run with your development team. Confirm your profile and allow Bluetooth. Both apps must remain in the foreground; no shared Wi-Fi, hotspot or internet is required. See [iPhone setup and the offline acceptance test](MobileApp/IOS_NEARBY.md).
+```sh
+./gradlew :desktopApp:run
+```
 
-## Try the core flow
+The Gradle task stays running while the window is open. Start it once. Use the packaged app when testing Bluetooth permissions so access is attributed to the app consistently.
 
-1. On Android/Mac/iPhone, choose a profile, allow nearby permissions, and keep Bluetooth enabled. Install dependencies and make the test photo available locally before disconnecting external internet. Shared Wi-Fi/hotspot is unnecessary.
-2. Tap nearby people to invite them immediately. Accepting opens the guest waiting room while the inviter chooses **Create huddle**, then **New huddle** or a compatible past board. Everyone admitted enters that canvas automatically; later acceptances join the open board. Declining grants no canvas access. Use **Start a private canvas** to edit alone when no studio is active.
-3. Draw on two devices; pan only one; select/move a note; undo your own accepted change. Add a photo, annotate/crop/filter it, and explicitly export PNG. Fetch a file card only through its **Save file** action; larger downloads show actual bytes and can resume after an admitted same-room reconnect while both apps stay open.
-4. From Canvas → Add, create Draw & Guess or Connect Four. Draw & Guess needs two joined players before the host starts; Connect Four uses two explicit seats and host-validated turns.
-5. Leave normally to flush saved work. Scroll to Past huddles and reopen a saved result read-only, or edit a copy.
+<details>
+<summary>Optional Mac development signing</summary>
 
-People → **Pass hosting** deliberately transfers a running canvas to an admitted successor who accepts;
-games and undo start fresh. Canvas → **Offline copies** keeps a private fork and offers explicit merge
-review after rejoining the original continuing room. See [the exact recovery and resource limits](MobileApp/CANVAS.md).
+The helper uses ad-hoc signing by default. If you have a suitable certificate in your Keychain, set the `HUDDLE_MAC_SIGNING_IDENTITY` environment variable or `huddle.macSigningIdentity` in ignored `local.properties` before packaging. The existing script signs the helper and parent app.
 
-The observed physical media results are in [IOS_NEARBY.md](MobileApp/IOS_NEARBY.md). Physical Android/three-device recovery and Windows/Linux host acceptance remain in [CONTEST_TODO.md](CONTEST_TODO.md).
+Using the same certificate can help keep Bluetooth permission identity across rebuilds. Physical permission-retention checks are still pending. This process does not notarize or upload the app. See [the macOS helper guide](MobileApp/nearby-macos/README.md).
 
-## Architecture
+</details>
 
-`MobileApp/shared` contains pure canvas/game models and reducers, repositories, local Room storage, versioned transport DTOs, editor state and Compose UI. Android, macOS and iOS supply native nearby adapters; platform adapters provide image preparation and explicit import/export on Android, JVM and iOS. Screens expose state/event overloads for previews and headless tests; transport and persistence stay outside composables.
+### 5. Windows / Linux desktop
 
-The host derives actor identity from admitted endpoints, validates object versions, deduplicates operations and publishes canonical changes. Five-second edit reservations and conditional per-person undo protect concurrent edits. Cursors and live previews are transient. Large snapshots and media use bounded paged transfers so drawing and control messages can run between pages.
+Use JDK 21, set the Android SDK path as above and run on a graphical desktop.
 
-Public profile exchange and activity admission are separate. Declining an invitation grants no canvas access. Private drafts are distinct from accepted archives. File cards require a deliberate **Save file** action; imported files are not executed. Current private game clues are excluded from saved-change replay.
+Windows Command Prompt:
 
-The native protocol is versioned `HDL5`; update both applications together. Room version 5 adds durable offline-copy provenance; existing profiles, assets, saved canvases and legacy 4:3 drawing archives migrate without deleting data.
+```bat
+gradlew.bat :desktopApp:run
+```
+
+Linux:
+
+```sh
+./gradlew :desktopApp:run
+```
+
+On Nearby, choose **Start a private canvas**. Local editing, history and JVM media operations are implemented. Nearby sharing is unsupported.
+
+Run `:desktopApp:createDistributable` with the appropriate wrapper to create an app image on the destination OS. The executable paths are:
+
+- Windows: `desktopApp/build/compose/binaries/main/app/Huddle/Huddle.exe`
+- Linux: `desktopApp/build/compose/binaries/main/app/Huddle/bin/Huddle`
+
+Final-revision startup, file chooser, export and reopening checks on these hosts remain in [CONTEST_TODO.md](CONTEST_TODO.md).
+
+## Try a huddle
+
+### Start privately
+
+Create a profile on first use and choose **Start a private canvas**. Add a note, draw a stroke, move an object and export a PNG. Leave normally so changes finish saving. Open **Past huddles** and reopen the draft; it should still be editable.
+
+### Invite people and choose a board
+
+1. Install matching builds on supported physical devices. Turn Bluetooth on, allow permissions and keep the apps in the foreground.
+2. Choose distinct names and Orbital colors. Public profiles appear in the nearby rail; optional profile photos can arrive separately.
+3. Tap a person to invite them. Declining gives them no canvas access. Accepting opens **Shared studio**, where they wait while you choose the group and board.
+4. As inviter, choose **Create huddle** to open **Huddles together**. Select **New huddle** or a compatible past board. Accepted guests enter the canvas automatically. Pending invitees enter after accepting.
+
+A compatible past board includes you and the selected people. It can come from a larger former group without inviting everyone from that group. The old archive stays saved; the new session requires fresh admission.
+
+### Draw and organize
+
+The bottom toolbar has Select, Hand and drawing tools. Tap the active drawing tool to change its instrument, width or color. Top controls add notes, shapes, text and photos. **Canvas → Add** contains templates, widgets and games. Narrow phones put additional actions in the Canvas menu.
+
+To check collaboration, draw on both devices and move a note. Pan one device; the other view should stay where it was. Undo your own accepted change. If someone else's later edit makes that undo unsafe, Huddle leaves their work in place. Open **People** to Jump to another person's view or Follow their camera. Navigating or drawing yourself ends Follow.
+
+### Annotate a photo or share a file
+
+Import a local photo, draw over it and use the inspector to crop or adjust it. The prepared source image stays unchanged. Choose **Canvas → Export**, select the viewport, selected objects or whole canvas, then use the platform save picker. The PNG should include the photo adjustments. Export reads durable assets, so it does not depend on what is still in the display cache. Output is limited to 4096 pixels per side and 16 MiB.
+
+Add a PDF or file card of up to 32 MiB. On the receiving device, choose **Save file**. The card alone does not download or open the file. Downloads show byte progress and can be cancelled or retried. Partial bytes survive normal shutdown, but resuming needs fresh explicit admission and matching resource hashes. Resuming does not automatically open the save picker.
+
+### Play a game
+
+- **Draw & Guess:** add a table and have at least two admitted people choose **Join**. Start as host; others can **Watch**. Each player gets a 90-second drawing turn. Only the artist sees the current clue. A correct guess earns 100 points and gives the artist 25 points. Completed rounds reveal the word and show the gallery result.
+- **Connect Four:** add a board, fill the red and gold seats and alternate dropping discs. The host validates each move. Four in a line wins; a full board draws. Choose **New game** for a rematch.
+
+### Save, reopen and recover
+
+Leave normally so pending edits and checkpoints finish saving. Private drafts reopen for editing. Accepted huddles open as read-only archives; choose **Edit a copy** to work privately. Replay shows saved changes and excludes transient pointer movements and private current game clues.
+
+Use **People → Pass hosting** to ask an admitted person to take over while both apps stay open. They must accept. **Canvas → Offline copies** saves a private branch. After rejoining a compatible source room or an authenticated descendant, you can review changes for merging. The source copy stays saved, and a merge is complete only after the host acknowledges it.
+
+Crash recovery needs a majority of the fixed admitted voting group. Two of three can recover; one of two cannot take over automatically. Restarting an app does not restore admission or voting authority from its public identity. These flows still need physical recovery and partition checks in [CONTEST_ACCEPTANCE.md](CONTEST_ACCEPTANCE.md).
+
+### Check the offline requirement
+
+Build and install first, and make media available locally. Disconnect external internet and shared Wi-Fi/hotspot paths, leaving Bluetooth on. On iPhone/iPad, use Settings rather than only Control Center. Record the actual radio settings, then check discovery, invitation acceptance, drawing in both directions and reopening saved work. Record the result in [the acceptance worksheet](CONTEST_ACCEPTANCE.md). Local editor tests do not complete this device check.
+
+## How it is built
+
+Moving a note, undoing it and saving it should follow the same rules on Android, iOS and desktop. Those rules live in `shared/src/commonMain`, along with the Compose UI. Platform code supplies Bluetooth, file access, image processing and lifecycle integration.
+
+| Responsibility | Shared code |
+| --- | --- |
+| **Canvas rules** | [CanvasHost](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/domain/canvas/CanvasHost.kt) validates edits; [CanvasUndoHistory](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/domain/canvas/CanvasUndoHistory.kt) tracks conditional undo. |
+| **Input and UI** | [CanvasEditorController](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/presentation/components/canvas/CanvasEditorController.kt) maps input to deterministic intents. [HuddleViewModel](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/presentation/screens/huddle/HuddleViewModel.kt) handles lifecycle/navigation; [HuddleCanvasRuntime](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/presentation/canvas/HuddleCanvasRuntime.kt) handles editor effects. Screens render immutable state and emit typed events. |
+| **Collaboration** | [NearbyRoomRepository](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/data/repository/NearbyRoomRepository.kt) owns session/admission state; [CanvasRoomBridge](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/data/source/nearby/CanvasRoomBridge.kt) connects document sync to transport. |
+| **Games** | Models and reducers live in [domain/model/canvas](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/domain/model/canvas) and [domain/canvas](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/domain/canvas), including turn and private-clue rules. |
+| **Storage** | [CanvasStorageRepository](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/data/repository/CanvasStorageRepository.kt) and [AppDatabase](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/data/source/local/AppDatabase.kt) keep profiles, drafts, archives and assets locally. |
+
+```text
+MobileApp/
+├── shared/         Models, reducers, protocol, persistence, editor and Compose UI
+├── androidApp/     Android entry point and application packaging
+├── iosApp/         Xcode project, Swift wrapper and in-process Nearby BLE driver
+├── desktopApp/     JVM entry point and host-specific packaging
+├── nearby-macos/   Pinned Google Nearby Swift BLE helper process
+├── nearby-gatt/    Experimental Windows/Linux GATT IO groundwork; not enabled
+├── designsystem/   Shared theme and retained icons
+├── build-logic/    Gradle conventions
+└── scripts/        Environment, scaffolding, native preparation and validation
+```
+
+### How sharing works
+
+Finding a public profile does not give that person document access. After an invitation is accepted, the host binds the person to their admitted connection, checks the document generation, edit versions and resource limits, then publishes accepted changes in a canonical order. Five-second edit reservations and per-person undo protect later changes by others.
+
+Native send completion waits for delivery. Ink previews and display caches have size limits; snapshots and larger transfers are paged. Transient presence and ink do not become saved document content. Only the current artist receives the current Draw & Guess clue.
+
+Room 3 is at schema version 6, with migrations **1→2→3→4→5→6**. Old profiles, drafts, archives, assets and compatibility tables are preserved. Export resolves durable media separately from the display cache.
+
+The [shared-source report](SHARED_CODE_REPORT.md) explains how to reproduce the code-sharing measurement, including authored Swift adapters in a separate denominator. [CODING_CONVENTIONS.md](MobileApp/CODING_CONVENTIONS.md) covers Kotlin style and responsibility boundaries.
 
 ## Validation
 
-From `MobileApp/`:
+Run these from `MobileApp/`, one Gradle invocation at a time. Functional checks can run during coding. The final formatting, analyzer and manual-review pass waits until remaining feature work is complete.
 
 ```sh
+./scripts/check_env.sh --phase getting-started
 ./gradlew spotlessApply
 ./gradlew spotlessCheck :shared:jvmTest :shared:testAndroidHostTest :androidApp:assembleDebug
 ./gradlew :desktopApp:createDistributable
+```
+
+For UI changes, record previews and inspect the phone and desktop PNGs:
+
+```sh
 ./gradlew :shared:recordRoborazziAndroidHostTest
 ```
 
-Additional source-quality audits run with `./scripts/run_detekt.sh` and `./scripts/run_qodana.sh` from `MobileApp/`. They retain local reports and fail when findings remain; they do not assign contest scores. See [the analyzer and manual-review workflow](MobileApp/CODING_CONVENTIONS.md#additional-analyzers-and-requested-manual-review). Requested code reviews run the automated gates first, then a manual source/diff review after they pass. An on-demand [quality audit workflow](.github/workflows/code_quality_audit.yml) retains CI artifacts without Qodana Cloud setup.
+Run the final analyzer gates separately, after Gradle work:
 
-Spotless runs the official ktlint profile with naming, explicit imports and a 140-character limit; the only naming configuration exception is for annotated Compose functions. See [the conventions policy and responsibility boundaries](MobileApp/CODING_CONVENTIONS.md). It reports violations, not a numerical quality score. Tests cover host authority, concurrent edits, safe undo, game clue redaction, admission, transfer bounds, SHA-256 validation, real SQLite reopen/migration, drafts and headless UI flows. Preview PNGs are generated locally and are not committed as golden files. Targeted iOS image-codec checks can run with `./gradlew :shared:iosSimulatorArm64Test --tests '*IosCanvas*' --device <simulator-id>`. These exercise image processing, not Bluetooth.
+```sh
+./scripts/run_detekt.sh
+./scripts/run_qodana.sh
+```
 
-Historical validation before web retirement recorded 248 JVM tests and 140 Android host tests, with 36 Huddle screen/component previews. Both browser suites passed 144 tests; the iOS destination guard passed six selected native tests; ten offline-cache tests and four real-browser application/worker runs passed. Actual iOS source metadata and the signed physical-iPhone app compiled; an earlier parity milestone passed nine selected image/export tests. Common tests overlap across targets. That milestone built Android/Mac/browser distributions, and its Mac package launched and reopened saved work. These are dated results, not fresh validation of later changes. Retired browser results impose no current acceptance requirement. Detailed evidence and remaining native limits are in [CANVAS_QUALITY.md](MobileApp/CANVAS_QUALITY.md).
+Use the scoped tasks above, not aggregate `check`, `build` or `clean build`. Routine iOS builds/tests are not required. Use the narrow native checks appropriate to an iOS-specific change. Tests run on JDK 21; product source targets Java 17.
 
-See [the canvas behavior and architecture](MobileApp/CANVAS.md) and [PROGRESS_FEATURES.md](PROGRESS_FEATURES.md) for implementation evidence and the remaining physical-device acceptance boundary.
+Tests cover admission and actor identity, edit order, reservations, undo, private game state, transfer limits and hashes, SQLite migrations/reopening, replay, offline copies and durable majority recovery. Dated results are in [CANVAS_QUALITY.md](MobileApp/CANVAS_QUALITY.md) and [PROGRESS_FEATURES.md](PROGRESS_FEATURES.md). The GitHub badge shows remote CI status, not validation of every local change. Preview data does not add fake peers to production discovery.
 
-## Contest delivery
+## Troubleshooting
 
-See [the current checklist](CONTEST_TODO.md), [reproducible shared-source accounting](SHARED_CODE_REPORT.md), [the real-device demo script](CONTEST_DEMO.md), and [the 300-word essay](CONTEST_ESSAY.md). The essay uses the entrant's supplied UCSD and Kotlin background and November 20 project start date. The demo script still needs an actual recording; submission remains a manual entrant action.
+| Problem | What to check |
+| --- | --- |
+| `SDK location not found` | Set `sdk.dir` in ignored `MobileApp/local.properties` or set `ANDROID_HOME`. Install SDK Platform 37. |
+| `UnsupportedClassVersionError` or a FileKit desktop failure | Run with JDK 21. Source still targets Java 17. |
+| Mac helper build fails | Check full Xcode selection, Swift and Python 3. The first build needs SwiftPM dependency downloads. See [the helper guide](MobileApp/nearby-macos/README.md). |
+| Bluetooth denied or turned off | Follow the approval/recovery action, grant OS access, turn Bluetooth on and return to the app. On macOS, check Privacy & Security → Bluetooth. |
+| Mac asks for Bluetooth again after rebuilding | Use the packaged app. Consistent certificate signing may help; permission-retention testing is still pending. |
+| No nearby people, slow drawing or a disconnected canvas | Keep supported devices in the foreground and use matching builds. Follow the recovery action and check [active transport issues](CONTEST_TODO.md). |
+| Nearby unsupported on Windows/Linux or simulator | Use the private canvas. These platforms have no LAN fallback. |
+| File save cancelled or incomplete | Use **Save file** or the explicit retry action. Receiving a card does not download the bytes. Resuming does not choose an external save destination. |
+| Desktop Gradle task does not exit | It stays running with the app. Do not start another copy. |
 
-## Attribution
+## Contest materials
 
-Huddle began with the Kotlin Foundation KMP contest starter kit. Its MIT license is preserved in [LICENSE](LICENSE). Third-party dependencies retain their respective licenses. Orbital artwork and platform icon source assets live under `MobileApp/branding/`.
+- [300-word essay](CONTEST_ESSAY.md)
+- [Device demo script](CONTEST_DEMO.md) — the final 3–5 minute screencast still needs recording.
+- [Remaining work](CONTEST_TODO.md)
+- [Physical acceptance worksheet](CONTEST_ACCEPTANCE.md)
+- [Shared-source report](SHARED_CODE_REPORT.md)
+- [Implementation and validation history](PROGRESS_FEATURES.md)
 
-The canvas uses [Liquid 1.1.1](https://github.com/FletchMcKee/liquid), copyright 2025 Colin McKee, under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Freeform and Procreate informed the workspace layout; the interface illustrations are original vectors and no Apple or Procreate artwork is bundled.
+This is my individual entry for the [Kotlin Multiplatform Contest](https://kotlinconf.com/contest/). I’m [Ved Panse](https://vedpanse.com/), a UCSD senior studying Maths-Computer Science and Data Science. I started with the contest starter kit and used AI assistance for implementation and review. Final submission is manual.
 
-See [third-party notices and the remaining artwork provenance review](THIRD_PARTY_NOTICES.md) for bundled fonts, library/native notices and the recorded icon source. [Nearby portability](MobileApp/NEARBY_PORTABILITY.md) explains the remaining desktop adapter boundaries.
+## License and acknowledgements
+
+The starter kit's [MIT license](LICENSE) and original notices are retained. Third-party licenses and artwork records are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+- **Kotlin Foundation KMP contest starter kit:** the starting point for this project.
+- **Google Nearby Connections:** Android SDK and the pinned Apple BLE SDK at `a2ba4a485152f4ea648e56ab09d4a1a27311487b`. The repository includes Apple SDK preparation patches. Nearby supplies device transport; it does not add an application cloud service.
+- **Liquid 1.1.1**, copyright 2025 Colin McKee, [Apache 2.0](MobileApp/shared/src/commonMain/composeResources/files/licenses/Liquid-Apache-2.0.txt): frosted controls. Its sample photographs are not bundled.
+- **Fonts and icons:** bundled Inter, IBM Plex Mono, retained Poppins and Lucide resources keep their notices. The [launcher generation/export record](MobileApp/branding/icons/README.md) and earlier Orbital artwork review are recorded separately.
+- **Layout references:** Freeform and Procreate informed the workspace layout. Their screenshots and artwork are not bundled.

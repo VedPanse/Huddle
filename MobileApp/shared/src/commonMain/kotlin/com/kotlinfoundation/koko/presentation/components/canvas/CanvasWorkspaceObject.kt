@@ -28,6 +28,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasViewport
 import kotlin.math.roundToInt
 
 @Composable
@@ -37,6 +38,13 @@ internal fun CanvasObject(
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
     density: Float,
 ) {
+    when (element.content) {
+        is CanvasContent.Ink, is CanvasContent.Shape, is CanvasContent.Text, is CanvasContent.Note, is CanvasContent.Frame -> {
+            CanvasStaticObject(element, state.viewport, density)
+            return
+        }
+        else -> Unit
+    }
     val camera = state.viewport
     val position = camera.screenAt(CanvasPoint(x = element.bounds.x, y = element.bounds.y))
     val width = element.bounds.width * camera.zoom
@@ -47,13 +55,15 @@ internal fun CanvasObject(
         return
     }
     val modifier =
-        Modifier
-            .offset { IntOffset(x = (position.x * density).roundToInt(), y = (position.y * density).roundToInt()) }
-            .size(width.coerceIn(0.01, 100_000.0).dp, height.coerceIn(0.01, 100_000.0).dp)
-            .graphicsLayer { rotationZ = element.rotationDegrees.toFloat() }
+        remember(position, width, height, density, element.rotationDegrees) {
+            Modifier
+                .offset { IntOffset(x = (position.x * density).roundToInt(), y = (position.y * density).roundToInt()) }
+                .size(width.coerceIn(0.01, 100_000.0).dp, height.coerceIn(0.01, 100_000.0).dp)
+                .graphicsLayer { rotationZ = element.rotationDegrees.toFloat() }
+        }
     when (val content = element.content) {
         is CanvasContent.Ink -> {
-            Canvas(modifier) { drawCanvasInk(content, size, (camera.zoom * density).toFloat()) }
+            CanvasCachedInk(content, (camera.zoom * density).toFloat(), modifier)
         }
 
         is CanvasContent.Shape -> {
@@ -98,6 +108,30 @@ internal fun CanvasObject(
                 modifier,
             ) { cardModifier -> CanvasActivityCard(content.activityId, cardModifier, state, onEvent) }
         }
+    }
+}
+
+/** Unrelated ink/cursor/chrome state never enters the accepted-object composition boundary. */
+@Composable
+private fun CanvasStaticObject(element: CanvasElement, camera: CanvasViewport, density: Float) {
+    val position = camera.screenAt(CanvasPoint(element.bounds.x, element.bounds.y))
+    val width = element.bounds.width * camera.zoom
+    val height = element.bounds.height * camera.zoom
+    if (outsideLeadingEdge(position, width, height) ||
+        position.x > camera.width + OBJECT_CULLING_MARGIN || position.y > camera.height + OBJECT_CULLING_MARGIN
+    ) return
+    val modifier = remember(position, width, height, density, element.rotationDegrees) {
+        Modifier.offset { IntOffset((position.x * density).roundToInt(), (position.y * density).roundToInt()) }
+            .size(width.coerceIn(0.01, 100_000.0).dp, height.coerceIn(0.01, 100_000.0).dp)
+            .graphicsLayer { rotationZ = element.rotationDegrees.toFloat() }
+    }
+    when (val content = element.content) {
+        is CanvasContent.Ink -> CanvasCachedInk(content, (camera.zoom * density).toFloat(), modifier)
+        is CanvasContent.Shape -> Canvas(modifier) { drawCanvasShape(content, size, (camera.zoom * density).toFloat()) }
+        is CanvasContent.Text -> CanvasTextObject(content, modifier, camera.zoom)
+        is CanvasContent.Note -> CanvasNoteObject(content, modifier, camera.zoom)
+        is CanvasContent.Frame -> CanvasFrameObject(content, modifier, camera.zoom)
+        else -> Unit
     }
 }
 

@@ -137,9 +137,14 @@ class CanvasMergeHostTest {
         val original = mergeTestBase(mergeTestElement("note", "Before"))
         var reject = false
         val host =
-            CanvasHost("host", original, setOf("host", "peer"), validateDocument = {
-                require(!reject) { "Injected final document rejection" }
-            })
+            CanvasHost(
+                "host",
+                original,
+                setOf("host", "peer"),
+                validateDocument = {
+                    require(!reject) { "Injected final document rejection" }
+                },
+            )
         val element = original.elements.single()
         val command =
             CanvasCommand.Merge(

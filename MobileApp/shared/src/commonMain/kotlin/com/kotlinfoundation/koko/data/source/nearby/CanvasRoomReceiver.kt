@@ -1,9 +1,9 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
+import com.kotlinfoundation.koko.domain.model.CanvasHuddleLineageLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
-import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessPhase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.jsonObject
@@ -26,6 +26,10 @@ internal class CanvasRoomReceiver(
     private val broadcast: suspend (CanvasWireMessage, String?) -> Unit,
     private val completeBlob: suspend (String, CanvasBlobAssembler.Completed) -> Unit,
     private val nowMillis: () -> Long,
+    private val deferOperation: (String, CanvasOperation, String, Boolean) -> Boolean = { _, _, _, _ -> false },
+    private val rejectOperation: (String, String) -> Unit = { _, _ -> },
+    private val validateInkScope: (String, String, CanvasInkEnvelope) -> Boolean = { _, _, _ -> false },
+    private val relayInk: ((String, CanvasPreviewResponse) -> Unit)? = null,
     private val confirmOperation: (CanvasOperationAckResponse) -> Unit = {},
 ) {
     suspend fun receive(
@@ -94,6 +98,7 @@ internal class CanvasRoomReceiver(
 
             is CanvasErrorResponse -> {
                 requireHost(endpoint)
+                if (packet.definitive) rejectOperation(packet.operationId, packet.message.take(MAX_ERROR_LENGTH))
                 state.value = state.value.copy(error = packet.message.take(MAX_ERROR_LENGTH))
                 if (packet.refreshRequired) send(endpoint, CanvasSnapshotRequest(context().activityId))
             }
@@ -114,7 +119,9 @@ internal class CanvasRoomReceiver(
         val operation = CanvasDocumentCodec.decodeOperation(packet.operation)
         val failure =
             try {
-                apply(operation, context().members.getValue(endpoint).id)
+                val actor = context().members.getValue(endpoint).id
+                if (deferOperation(endpoint, operation, actor, packet.requestAck)) return
+                apply(operation, actor)
                 null
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -139,7 +146,12 @@ internal class CanvasRoomReceiver(
                 ),
             )
         }
-        if (rejection != null) send(endpoint, CanvasErrorResponse(context().activityId, operation.id, rejection))
+        if (rejection != null) {
+            send(
+                endpoint,
+                CanvasErrorResponse(context().activityId, operation.id, rejection, definitive = failure is CanvasCommandRejected),
+            )
+        }
     }
 
     private suspend fun receiveTransientPacket(
@@ -191,6 +203,9 @@ internal class CanvasRoomReceiver(
                 }
                 // Reject guest checkpoints before they can reserve any reassembly memory.
                 if (packet.kind != "asset") requireHost(endpoint)
+                if (packet.kind == "lineage") {
+                    require(packet.total in 1..CanvasHuddleLineageLimits.MAX_ENCODED_BYTES) { "The huddle ancestry is too large." }
+                }
                 if (packet.kind == "asset") {
                     require(
                         canvasRoomMetadataJson
@@ -219,6 +234,7 @@ internal class CanvasRoomReceiver(
         when (packet) {
             is CanvasGameRequest -> {
                 require(context().isHost)
+                require(state.value.ready) { "Wait for the huddle's recovery quorum before playing." }
                 // Canonical relay boundary maps any rejected operation/transfer to existing error state; cancellation is rethrown.
                 @Suppress("TooGenericExceptionCaught")
                 try {
@@ -260,13 +276,17 @@ internal class CanvasRoomReceiver(
         require(context().isHost)
         val actor = context().members.getValue(endpoint).id
         try {
+            val ink = packet.ink ?: return
+            if (NearbyProtocol.encode(packet).size > CanvasInkPreviewCodec.MAX_BYTES) return
+            if (!validateInkScope(endpoint, actor, ink)) return
             validatePreviewActor(actor, packet.gameId, packet.element == null)
-            val last = transients.lastPreviewAt(actor, packet.gameId)
-            if (packet.element != null && last != null && nowMillis() - last < CanvasRoomBridge.PREVIEW_INTERVAL_MILLIS) return
-            transients.acceptPreview(actor, packet.element, packet.gameId)
-            val element = transients.previewElement(actor, packet.gameId)
-            val encoded = element?.let { CanvasInkPreviewCodec.encode(it, packet.gameId ?: context().activityId) ?: return }
-            broadcast(CanvasPreviewResponse(context().activityId, actor, encoded, packet.gameId), endpoint)
+            if (!transients.acceptScopedPreview(actor, packet.element, packet.gameId, ink)) return
+            val encoded = if (packet.element == null) null else transients.previewElement(actor, packet.gameId)?.let {
+                CanvasInkPreviewCodec.encode(it, ink.scope.documentId)
+            }
+            val response = CanvasPreviewResponse(context().activityId, actor, encoded, packet.gameId, ink)
+            val relay = relayInk
+            if (relay == null) broadcast(response, endpoint) else relay(endpoint, response)
         } catch (error: IllegalArgumentException) {
             send(
                 endpoint,
@@ -285,13 +305,11 @@ internal class CanvasRoomReceiver(
         packet: CanvasPreviewResponse,
     ) {
         requireHost(endpoint)
-        val currentGame = packet.gameId?.let { state.value.games[it] }
-        // In-flight transient ink can arrive after the host has advanced the round.
-        val currentArtist =
-            packet.gameId == null || currentGame?.let {
-                it.phase == DrawGuessPhase.DRAWING && it.artistId == packet.personId
-            } == true
-        if (packet.personId != context().selfId && currentArtist) transients.acceptPreview(packet.personId, packet.element, packet.gameId)
+        val ink = packet.ink ?: return
+        if (NearbyProtocol.encode(packet).size > CanvasInkPreviewCodec.MAX_BYTES) return
+        if (packet.personId != context().selfId && validateInkScope(endpoint, packet.personId, ink)) {
+            transients.acceptScopedPreview(packet.personId, packet.element, packet.gameId, ink)
+        }
     }
 }
 

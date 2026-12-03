@@ -3,17 +3,21 @@ package com.kotlinfoundation.koko.presentation.canvas
 import com.benasher44.uuid.uuid4
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
 import com.kotlinfoundation.koko.data.repository.CanvasBranchRepository
+import com.kotlinfoundation.koko.data.repository.CanvasHuddleLineageRepository
 import com.kotlinfoundation.koko.data.repository.CanvasStorageRepository
 import com.kotlinfoundation.koko.data.repository.DrawingSession
 import com.kotlinfoundation.koko.data.repository.NearbyRoomRepository
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasReplayCodec
+import com.kotlinfoundation.koko.data.source.nearby.CanvasLatestCadence
 import com.kotlinfoundation.koko.domain.canvas.CanvasHost
 import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWork
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkKind
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasIntentRejection
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkPhase
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplay
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
@@ -58,6 +62,7 @@ internal class HuddleCanvasRuntime(
 ) {
     private val actions = RuntimeEffects(this)
     private val projection = RuntimeProjection(this)
+    private val liveProjection = CanvasLiveProjection()
 
     /** Private effect dispatch collaborator; lifecycle and mutable ownership stay with the runtime. */
     private class RuntimeEffects(
@@ -72,11 +77,11 @@ internal class HuddleCanvasRuntime(
                 }
                 when (effect) {
                     is CanvasWorkspaceEffect.InkPreview -> {
-                        previews.trySend(effect)
+                        effect.emission?.let(previews::offer)
                     }
 
                     is CanvasWorkspaceEffect.PresenceChanged -> {
-                        presence.trySend(effect)
+                        presence.offer(effect)
                     }
 
                     else -> {
@@ -103,7 +108,7 @@ internal class HuddleCanvasRuntime(
             with(owner) {
                 when (effect) {
                     is CanvasWorkspaceEffect.Commit -> {
-                        actions.commit(effect.command)
+                        actions.commit(effect.command, effect.intentId)
                     }
 
                     is CanvasWorkspaceEffect.Offline -> {
@@ -153,21 +158,37 @@ internal class HuddleCanvasRuntime(
             }
         }
 
-        suspend fun commit(command: CanvasCommand) {
+        suspend fun commit(
+            command: CanvasCommand,
+            intentId: String? = null,
+        ) {
             with(owner) {
                 val authority = privateHost
                 if (privateMode) {
                     require(selectedWork?.kind != CanvasSavedWorkKind.HUDDLE) { "Make a copy to edit this saved huddle." }
                     val host = requireNotNull(authority)
-                    host.apply(
-                        CanvasOperation(uuid4().toString(), host.document.generation, command),
-                        projection.actorId(),
-                        projection.now(),
-                    )
+                    val operation = CanvasOperation(uuid4().toString(), host.document.generation, command)
+                    try {
+                        host.apply(operation, projection.actorId(), projection.now())
+                    } catch (error: IllegalArgumentException) {
+                        if (intentId != null) {
+                            editor.reportError(
+                                error.message,
+                                CanvasIntentRejection(
+                                    operation.id,
+                                    intentId,
+                                    host.document.id,
+                                    operation.generation,
+                                    error.message ?: "This edit could not be applied.",
+                                ),
+                            )
+                        }
+                        throw error
+                    }
                     projection.checkpoint(host.document, CanvasSavedWorkKind.DRAFT)
                     refreshPrivate()
                 } else {
-                    requireNotNull(nearby) { "Nearby canvas editing is unavailable." }.submitCanvas(command).getOrThrow()
+                    requireNotNull(nearby) { "Nearby canvas editing is unavailable." }.submitCanvas(command, intentId).getOrThrow()
                 }
             }
         }
@@ -178,6 +199,37 @@ internal class HuddleCanvasRuntime(
                 val document = privateHost?.document?.takeIf { privateMode && selectedWork?.kind != CanvasSavedWorkKind.HUDDLE }
                 document?.let { projection.checkpoint(it, CanvasSavedWorkKind.DRAFT) } ?: Result.success(Unit)
             }
+
+        /** The editor observer may lag a just-confirmed quorum write; flush the actual native accepted checkpoint. */
+        fun checkpointLive(): Result<Unit> =
+            with(owner) {
+                val native = nearby ?: return Result.success(Unit)
+                if (privateMode) return Result.success(Unit)
+                val live = native.canvasState.value
+                val activity = native.peopleState.value.activity
+                if (!live.ready) return Result.success(Unit)
+                if (activity?.phase != NearbyActivityPhase.CANVAS || activity.id != live.document.id) return Result.success(Unit)
+                val shared = live.wasShared || live.document.id in accepted || session.state.value.participants.size > 1
+                if (shared) accepted += live.document.id
+                projection.checkpoint(live.document, if (shared) CanvasSavedWorkKind.HUDDLE else CanvasSavedWorkKind.DRAFT)
+            }
+
+        /** A private copy must remain available when shared authority cannot obtain a quorum. */
+        suspend fun prepareOfflineCopy() {
+            with(owner) {
+                if (!closed) drainQueuedEffects()
+                checkpointLive().getOrThrow()
+                checkpoints.flush().getOrThrow()
+            }
+        }
+
+        suspend fun drainQueuedEffects() {
+            with(owner) {
+                val complete = CompletableDeferred<Unit>()
+                effects.send(QueuedEffect.Barrier(complete))
+                complete.await()
+            }
+        }
 
         /** Drain older queued work before retrying a private capture that could not fit in the bounded queue. */
         suspend fun flushClosed(privateCapture: Result<Unit>) {
@@ -266,19 +318,31 @@ internal class HuddleCanvasRuntime(
     private class RuntimeProjection(
         private val owner: HuddleCanvasRuntime,
     ) {
+        private var photoDocument: CanvasDocument? = null
+        private var photoViewport: CanvasViewport? = null
+        private var photoSource: Map<String, ByteArray>? = null
+        private var photoPrivate: Map<String, ByteArray>? = null
+        private var checkpointDocument: CanvasDocument? = null
+        private var checkpointKind: CanvasSavedWorkKind? = null
+        private var checkpointPeople: List<Participant>? = null
         fun checkpoint(
             document: CanvasDocument,
             kind: CanvasSavedWorkKind,
         ): Result<Unit> =
             with(owner) {
                 if (storage == null) return Result.success(Unit)
-                checkpoints.record(document, kind) {
-                    val saved = selectedWork?.takeIf { it.id == document.id }
+                val roster = session.state.value.participants
+                if (checkpointDocument === document && checkpointKind == kind && checkpointPeople == roster) return Result.success(Unit)
+                val result = checkpoints.record(document, kind) {
+                    val actor = projection.actorId()
+                    val saved = selectedWork?.takeIf { it.id == document.id && it.ownerId == actor }
                     val time = projection.now()
-                    val owner = saved?.ownerId ?: projection.actorId()
+                    val owner = saved?.ownerId ?: actor
                     val participants =
                         if (kind == CanvasSavedWorkKind.HUDDLE) {
                             session.state.value.participants
+                        } else if (privateMode && saved?.kind == CanvasSavedWorkKind.DRAFT) {
+                            saved.participants
                         } else {
                             listOf(
                                 Participant(
@@ -294,6 +358,12 @@ internal class HuddleCanvasRuntime(
                         }
                     CanvasCheckpointJournal.Metadata(saved, owner, participants, time, projection.visibleDocumentIds())
                 }
+                if (result.isSuccess) {
+                    checkpointDocument = document
+                    checkpointKind = kind
+                    checkpointPeople = roster
+                }
+                result
             }
 
         fun visibleDocumentIds(): Set<String> =
@@ -354,6 +424,13 @@ internal class HuddleCanvasRuntime(
         fun publishShared(shared: CanvasWorkspaceSharedState) {
             with(owner) {
                 val state = editor.uiState.value
+                if (state.shared.document.id != shared.document.id ||
+                    state.shared.document.generation != shared.document.generation ||
+                    state.shared.isConnected != shared.isConnected
+                ) {
+                    previews.clear()
+                    presence.clear()
+                }
                 val visible =
                     if (state.replayIndex != null && state.shared.document.id == shared.document.id) {
                         shared.replay?.let {
@@ -362,8 +439,18 @@ internal class HuddleCanvasRuntime(
                     } else {
                         shared.document
                     }
-                val ids = visibleCanvasPhotoIds(visible, state.viewport.bounds)
-                val cached = boundedCanvasPhotoCache(ids, shared.assets + privateAssets)
+                val unchangedPhotos = photoDocument === visible && photoViewport == state.viewport &&
+                    photoSource === shared.assets && photoPrivate === privateAssets
+                val cached = if (unchangedPhotos) {
+                    state.shared.assets
+                } else {
+                    photoDocument = visible
+                    photoViewport = state.viewport
+                    photoSource = shared.assets
+                    photoPrivate = privateAssets
+                    val ids = visibleCanvasPhotoIds(visible, state.viewport.bounds)
+                    boundedCanvasPhotoCache(ids, shared.assets + privateAssets)
+                }
                 editor.updateShared(shared.copy(assets = cached))
             }
         }
@@ -432,8 +519,20 @@ internal class HuddleCanvasRuntime(
     val editor = CanvasEditorController(actions::effect)
     val uiState = editor.uiState
     private val effects = Channel<QueuedEffect>(128)
-    private val previews = Channel<CanvasWorkspaceEffect.InkPreview>(Channel.CONFLATED)
-    private val presence = Channel<CanvasWorkspaceEffect.PresenceChanged>(Channel.CONFLATED)
+    private val previews = CanvasInkEffects(scope, { emission ->
+        val state = editor.uiState.value
+        val game = emission.gameId?.let { id -> state.shared.games.firstOrNull { it.id == id } }
+        val document = if (emission.gameId == null) state.shared.document else game?.document
+        val visibleUpdate = emission.phase != CanvasInkPhase.UPDATE || state.activeGameId == emission.gameId
+        if (!privateMode && document != null && document.id == emission.documentId && document.generation == emission.generation &&
+            visibleUpdate && game?.turn == emission.turnIndex
+        ) {
+            actions.safely { nearby?.previewCanvas(emission)?.getOrThrow() }
+        }
+    })
+    private val presence = CanvasLatestCadence<CanvasWorkspaceEffect.PresenceChanged>(scope, 500L, { effect ->
+        if (!privateMode) actions.safely { nearby?.presenceCanvas(effect.cursor, effect.viewport)?.getOrThrow() }
+    })
     private val checkpoints = CanvasCheckpointJournal(scope, storage, actions::report)
     private val accepted = mutableSetOf<String>()
     private var privateHost: CanvasHost? = null
@@ -458,7 +557,7 @@ internal class HuddleCanvasRuntime(
                         privateAssets + (asset.id to asset.bytes.toByteArray()),
                     )
             },
-            commit = actions::commit,
+            commit = { actions.commit(it) },
         )
     private val fileActions =
         CanvasFileActions(scope, projection::fileContext, { editor.reportStatus(fileAction = it) }) { effect ->
@@ -509,20 +608,6 @@ internal class HuddleCanvasRuntime(
                 }
             }
         }
-        scope.launch {
-            for ((element, gameId) in previews) {
-                if (!privateMode) {
-                    actions.safely { nearby?.previewCanvas(element, gameId)?.getOrThrow() }
-                }
-            }
-        }
-        scope.launch {
-            for ((cursor, viewport) in presence) {
-                if (!privateMode) {
-                    actions.safely { nearby?.presenceCanvas(cursor, viewport)?.getOrThrow() }
-                }
-            }
-        }
         nearby?.let { repository ->
             scope.launch {
                 combine(
@@ -531,9 +616,11 @@ internal class HuddleCanvasRuntime(
                     repository.peopleState,
                 ) { live, room, people -> Triple(live, room, people) }.collect { (live, room, people) ->
                     val canvasOpen = people.activity?.phase == NearbyActivityPhase.CANVAS
-                    val readyLiveCanvas = room.status == RoomConnectionStatus.CONNECTED && live.ready && live.document.id != "canvas"
+                    val readyLiveCanvas =
+                        room.status == RoomConnectionStatus.CONNECTED && live.ready &&
+                            live.document.id != "canvas" && people.activity?.id == live.document.id
                     if (canvasOpen && readyLiveCanvas) {
-                        if (room.participants.size > 1 || !room.isHost) accepted += live.document.id
+                        if (live.wasShared || room.participants.size > 1 || !room.isHost) accepted += live.document.id
                         projection.checkpoint(
                             live.document,
                             if (live.document.id in
@@ -548,11 +635,13 @@ internal class HuddleCanvasRuntime(
                     if (!privateMode) {
                         val shared =
                             if (canvasOpen) {
-                                live.asWorkspace(room, people).copy(replay = checkpoints.replay(live.document.id))
+                                liveProjection.project(live, room, people).copy(replay = checkpoints.replay(live.document.id))
                             } else {
                                 CanvasWorkspaceSharedState(userId = people.profile?.id.orEmpty(), isConnected = false)
                             }
                         projection.publishShared(shared)
+                        live.rejectedIntents.forEach { editor.reportError(it.message, it) }
+                        if (readyLiveCanvas) inputGate.recovery(false)
                     }
                     live.error?.let { editor.reportError(it) }
                 }
@@ -584,6 +673,7 @@ internal class HuddleCanvasRuntime(
     /** Installs local branch effects after lifecycle navigation is available; legacy sessions stay unchanged. */
     fun enableOfflineCopies(
         branches: CanvasBranchRepository,
+        lineage: CanvasHuddleLineageRepository? = null,
         onModeChanged: (privateMode: Boolean) -> Unit,
     ) {
         val native = nearby ?: return
@@ -594,7 +684,7 @@ internal class HuddleCanvasRuntime(
                 scope,
                 editor,
                 native,
-                CanvasBranchServices(branches, saved, assets),
+                CanvasBranchServices(branches, saved, assets, lineage = lineage),
                 CanvasBranchNavigation(
                     isPrivate = { privateMode },
                     flush = { flush().getOrThrow() },
@@ -607,13 +697,27 @@ internal class HuddleCanvasRuntime(
                         onModeChanged(false)
                     },
                     pause = inputGate::offline,
+                    prepareCopy = actions::prepareOfflineCopy,
                 ),
             )
+        val recoveryDrafts = CanvasRecoveryDrafts(branches, saved)
+        native.setBeforeRecoveryReplacement {
+            if (!privateMode) {
+                val activity = native.peopleState.value.activity
+                if (activity?.phase == NearbyActivityPhase.CANVAS && editor.uiState.value.shared.document.id == activity.id) {
+                    inputGate.recovery(true)
+                    val captured = editor.uiState.value
+                    recoveryDrafts.preserve(captured, activity.id, activity.hostProfileId, session.state.value.participants)
+                }
+            }
+        }
     }
 
     /** Switching views never replaces the native host's live document. */
     fun openLive() {
         projection.invalidateFileActions()
+        previews.clear()
+        presence.clear()
         privateMode = false
         privateHost = null
         projection.trimReplayMemory()
@@ -690,13 +794,10 @@ internal class HuddleCanvasRuntime(
     }
 
     suspend fun flush(drainEffects: Boolean = true): Result<Unit> {
-        if (drainEffects && !closed) {
-            val complete = CompletableDeferred<Unit>()
-            effects.send(QueuedEffect.Barrier(complete))
-            complete.await()
-        }
-        val privateCapture = actions.checkpointPrivate()
-        return if (privateCapture.isFailure) privateCapture else checkpoints.flush()
+        if (drainEffects && !closed) actions.drainQueuedEffects()
+        if (!privateMode) nearby?.flushCanvasCommits()?.let { if (it.isFailure) return it }
+        val capture = if (privateMode) actions.checkpointPrivate() else actions.checkpointLive()
+        return if (capture.isFailure) capture else checkpoints.flush()
     }
 
     /** The final write uses a short-lived scope because ViewModel's own scope is already cancelled. */
@@ -739,6 +840,9 @@ internal class HuddleCanvasRuntime(
         document: CanvasDocument,
         saved: CanvasSavedWork?,
     ) {
+        previews.clear()
+        presence.clear()
+        inputGate.recovery(false)
         projection.invalidateFileActions()
         val authority =
             CanvasHost(

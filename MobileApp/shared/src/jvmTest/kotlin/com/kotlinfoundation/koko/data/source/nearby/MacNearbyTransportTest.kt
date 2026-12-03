@@ -27,6 +27,38 @@ import kotlin.test.assertTrue
 /** Protocol fixtures never launch a helper or instantiate a Bluetooth manager. */
 class MacNearbyTransportTest {
     @Test
+    fun `native discovery states preserve request generation and reject unknown phases`() {
+        assertEquals(
+            NearbyTransportEvent.DiscoveryStateChanged(71, NearbyDiscoveryPhase.WAITING_PERMISSION),
+            MacNearbyLineProtocol.decode("""{"type":"discovery-state","generation":71,"phase":"WAITING_PERMISSION"}""".encodeToByteArray()),
+        )
+        assertEquals(
+            NearbyTransportEvent.DiscoveryStateChanged(71, NearbyDiscoveryPhase.WAITING_RADIO, "Turn on Bluetooth.", false),
+            MacNearbyLineProtocol.decode("""{"type":"discovery-state","generation":71,"phase":"WAITING_RADIO","message":"Turn on Bluetooth.","discovery_retryable":false}""".encodeToByteArray()),
+        )
+        assertFailsWith<IllegalArgumentException> {
+            MacNearbyLineProtocol.decode("""{"type":"discovery-state","generation":71,"phase":"UNKNOWN"}""".encodeToByteArray())
+        }
+    }
+
+    @Test
+    fun `helper readiness and scoped failures retain their recovery evidence`() {
+        assertEquals(
+            NearbyTransportEvent.DiscoveryReady,
+            MacNearbyLineProtocol.decode("""{"type":"discovery-ready"}""".toByteArray()),
+        )
+        assertEquals(
+            NearbyTransportEvent.Failure("Bluetooth connection failed.", "failed-peer"),
+            MacNearbyLineProtocol.decode(
+                """{"type":"failure","endpoint":"failed-peer","message":"Bluetooth connection failed."}""".toByteArray(),
+            ),
+        )
+        assertFailsWith<IllegalArgumentException> {
+            MacNearbyLineProtocol.decode("""{"type":"failure","endpoint":""}""".toByteArray())
+        }
+    }
+
+    @Test
     fun `discovery and byte callbacks preserve binary payloads`() {
         val announcement = byteArrayOf(0, 1, -1, 42)
         val found = assertIs<NearbyTransportEvent.Found>(decode("found", announcement))
@@ -75,7 +107,14 @@ class MacNearbyTransportTest {
     @Test
     fun `helper handshake must identify the pinned SDK and enabled BLE mode`() {
         val revision = "a2ba4a485152f4ea648e56ab09d4a1a27311487b"
-        assertNull(MacNearbyLineProtocol.decode("""{"type":"ready","mode":"ble","revision":"$revision"}""".toByteArray()))
+        assertNull(
+            MacNearbyLineProtocol.decode(
+                """{"type":"ready","mode":"ble","revision":"$revision","delivery_ack":true}""".toByteArray(),
+            ),
+        )
+        assertFailsWith<IllegalArgumentException> {
+            MacNearbyLineProtocol.decode("""{"type":"ready","mode":"ble","revision":"$revision"}""".toByteArray())
+        }
         assertFailsWith<IllegalArgumentException> {
             MacNearbyLineProtocol.decode("""{"type":"ready","mode":"dry-run","revision":"$revision"}""".toByteArray())
         }

@@ -1,12 +1,13 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
+import com.kotlinfoundation.koko.data.repository.CanvasTransferCheckpointRepository
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * FILE-only pull transport. Each requested 16 KiB page yields through the existing bulk scheduler;
- * incomplete bytes remain private in-process and are never exposed as durable assets.
+ * Explicit downloads checkpoint consent and chunks; incomplete bytes are never exposed as durable assets.
  */
 internal class CanvasFileTransfers(
     state: MutableStateFlow<CanvasLiveState>,
@@ -17,8 +18,9 @@ internal class CanvasFileTransfers(
     queue: (CanvasRoomTransfer) -> Unit,
     stored: suspend (CanvasAsset) -> Unit,
     ensureTicker: () -> Unit,
+    checkpoints: CanvasTransferCheckpointRepository? = null,
 ) {
-    private val session = CanvasFileTransferSession(state, context, assets, nowMillis, send, queue, stored, ensureTicker)
+    private val session = CanvasFileTransferSession(state, context, assets, nowMillis, send, queue, stored, ensureTicker, checkpoints)
     private val requests = CanvasFileRequests(session)
     private val lifecycle = CanvasFileTransferLifecycle(session, requests)
     private val receiver = CanvasFilePacketReceiver(session)
@@ -29,6 +31,9 @@ internal class CanvasFileTransfers(
     private val hasOutgoingWork: Boolean get() = session.outgoing.entries.isNotEmpty() || session.deferred.isNotEmpty()
 
     fun clear() = session.clear()
+
+    /** Explicit leave/revocation awaits this; ordinary process shutdown clears memory only. */
+    suspend fun revokePersistence() = session.persistence.revoke()
 
     suspend fun request(id: String) = requests.request(id)
 
@@ -44,7 +49,7 @@ internal class CanvasFileTransfers(
 
     suspend fun cancel(id: String) = lifecycle.cancel(id)
 
-    fun disconnected(
+    suspend fun disconnected(
         endpoint: String,
         revoked: Boolean,
     ) = lifecycle.disconnected(endpoint, revoked)

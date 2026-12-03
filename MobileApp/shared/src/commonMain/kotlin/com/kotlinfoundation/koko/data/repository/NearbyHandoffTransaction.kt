@@ -78,6 +78,7 @@ internal class HandoffSource(
     var prepared = false
     var isPreparing = false
     var commitDecided = false
+    var commitFenced = false
     var encodedDocument: ByteArray? = null
 
     val allQuiesced: Boolean get() = quiesced.containsAll(members.keys)

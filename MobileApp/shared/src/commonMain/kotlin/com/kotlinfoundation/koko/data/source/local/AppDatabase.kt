@@ -6,12 +6,20 @@ import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import com.kotlinfoundation.koko.data.source.local.dao.CanvasAssetDao
 import com.kotlinfoundation.koko.data.source.local.dao.CanvasBranchDao
+import com.kotlinfoundation.koko.data.source.local.dao.CanvasHuddleLineageDao
+import com.kotlinfoundation.koko.data.source.local.dao.CanvasRecoveryCheckpointDao
 import com.kotlinfoundation.koko.data.source.local.dao.CanvasSavedWorkDao
+import com.kotlinfoundation.koko.data.source.local.dao.CanvasTransferCheckpointDao
+import com.kotlinfoundation.koko.data.source.local.dao.CanvasTransferChunkDao
 import com.kotlinfoundation.koko.data.source.local.dao.HuddleHistoryDao
 import com.kotlinfoundation.koko.data.source.local.dao.PeerProfileDao
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasAssetEntity
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasBranchEntity
+import com.kotlinfoundation.koko.data.source.local.entity.CanvasHuddleLineageEntity
+import com.kotlinfoundation.koko.data.source.local.entity.CanvasRecoveryCheckpointEntity
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasSavedWorkEntity
+import com.kotlinfoundation.koko.data.source.local.entity.CanvasTransferCheckpointEntity
+import com.kotlinfoundation.koko.data.source.local.entity.CanvasTransferChunkEntity
 import com.kotlinfoundation.koko.data.source.local.entity.CreditTransactionEntity
 import com.kotlinfoundation.koko.data.source.local.entity.ExampleEntity
 import com.kotlinfoundation.koko.data.source.local.entity.GenerationOutputEntity
@@ -22,6 +30,10 @@ import com.kotlinfoundation.koko.data.source.local.entity.PeerProfileEntity
 // Schema changes require a versioned migration; missing migrations fail without deleting data.
 @Database(
     entities = [
+        CanvasRecoveryCheckpointEntity::class,
+        CanvasTransferChunkEntity::class,
+        CanvasHuddleLineageEntity::class,
+        CanvasTransferCheckpointEntity::class,
         CanvasBranchEntity::class,
         CanvasAssetEntity::class,
         CanvasSavedWorkEntity::class,
@@ -31,7 +43,7 @@ import com.kotlinfoundation.koko.data.source.local.entity.PeerProfileEntity
         CreditTransactionEntity::class,
         ExampleEntity::class,
     ],
-    version = 5,
+    version = 6,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -44,6 +56,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun canvasAssetDao(): CanvasAssetDao
 
     abstract fun canvasBranchDao(): CanvasBranchDao
+
+    abstract fun canvasTransferCheckpointDao(): CanvasTransferCheckpointDao
+
+    abstract fun canvasHuddleLineageDao(): CanvasHuddleLineageDao
+
+    abstract fun canvasTransferChunkDao(): CanvasTransferChunkDao
+
+    abstract fun canvasRecoveryCheckpointDao(): CanvasRecoveryCheckpointDao
+
     // Add new DAOs above — make_local.sh inserts here.
 }
 

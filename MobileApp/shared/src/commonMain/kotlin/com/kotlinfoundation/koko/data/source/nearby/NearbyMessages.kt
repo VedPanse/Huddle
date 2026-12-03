@@ -45,6 +45,13 @@ data class ActivityAnswerRequest(
     @SerialName("reason") val reason: String? = null,
 ) : NearbyMessage
 
+/** Acknowledges consent while the old and new voting groups are fenced; it carries no admission credential or document. */
+@Serializable
+@SerialName("activity_admission_pending")
+data class ActivityAdmissionPendingResponse(
+    @SerialName("activity_id") val activityId: String,
+) : NearbyMessage
+
 @Serializable
 @SerialName("invite_cancelled")
 data class InvitationCancelledResponse(

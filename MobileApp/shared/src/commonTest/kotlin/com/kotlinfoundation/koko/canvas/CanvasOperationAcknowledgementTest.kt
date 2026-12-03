@@ -84,10 +84,13 @@ class CanvasOperationAcknowledgementTest {
         runTest {
             val sent = mutableListOf<Pair<String, CanvasWireMessage>>()
             val host =
-                CanvasRoomBridge(backgroundScope, { endpoint, packet ->
-                    if (endpoint == "bob" && packet is CanvasDeltaResponse) error("The other recipient disconnected.")
-                    sent += endpoint to packet
-                })
+                CanvasRoomBridge(
+                    backgroundScope,
+                    { endpoint, packet ->
+                        if (endpoint == "bob" && packet is CanvasDeltaResponse) error("The other recipient disconnected.")
+                        sent += endpoint to packet
+                    },
+                )
             host.configureHost(
                 "activity",
                 Participant("host", "Host"),

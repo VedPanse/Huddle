@@ -173,6 +173,9 @@ class HuddleNearbyViewModelTest {
 
                 // The permission adapter emits this only after access is available.
                 viewModel.onUiEvent(HuddleUiEvent.StartDiscovery)
+                runCurrent()
+                assertEquals(1, network.startCalls)
+                // An explicit retry retains a confirmed healthy scanner and its connected sockets.
                 viewModel.onUiEvent(HuddleUiEvent.StartDiscovery)
                 runCurrent()
                 assertEquals(1, network.startCalls)

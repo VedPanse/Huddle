@@ -77,7 +77,7 @@ internal class CanvasOfflineRuntimeFixture(
         }
         runtime =
             HuddleCanvasRuntime(scope, guest.repository, guest.repository, storage, guest.assets, errors::add, {}, {})
-        runtime.enableOfflineCopies(branches, modes::add)
+        runtime.enableOfflineCopies(branches, onModeChanged = modes::add)
         await { state.offline.canCreate }
         runtime.flush().getOrThrow()
     }
@@ -95,11 +95,11 @@ internal class CanvasOfflineRuntimeFixture(
         runtime.onUiEvent(CanvasWorkspaceUiEvent.SaveEditor)
         runtime.flush().getOrThrow()
         await {
-            (
+            val note =
                 state.shared.document.elements
                     .single { it.id == NOTE_ID }
                     .content as CanvasContent.Note
-            ).text == text
+            note.text == text
         }
     }
 

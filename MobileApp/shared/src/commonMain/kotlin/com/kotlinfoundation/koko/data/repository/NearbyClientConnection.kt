@@ -54,8 +54,12 @@ internal class NearbyClientConnection(
         endpointId: String,
         profileId: String,
     ) {
-        if (activity.awaitingSnapshot && activity.credential.isNotEmpty() && activity.hostProfileId == profileId) {
+        if (activity.credential.isEmpty() || activity.hostProfileId != profileId) return
+        if (roomState.value.status == RoomConnectionStatus.DISCONNECTED || activity.awaitingSnapshot) {
+            activity.awaitSnapshot()
             activity.hostEndpoint = endpointId
+            roomState.update { it.copy(status = RoomConnectionStatus.CONNECTING, error = null) }
+            admission.watch(activity)
             directory.send(endpointId, ActivityResumeRequest(activity.id, activity.credential))
         }
     }

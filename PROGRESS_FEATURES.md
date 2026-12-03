@@ -1,5 +1,9 @@
 # Huddle — Implementation Progress
 
+## December 2 HDL9 reconnect retest
+
+Apple adapters now correlate failed outgoing transfers with the active payload and endpoint, ignore duplicate disconnect callbacks and scope connection errors to their peer. A previously admitted guest can resume with its retained credential on host rediscovery. Ending a room normally clears its state without setting an error. Desktop packaging tracks the native helper as an input. The full JVM suite passed (882 tests), followed by focused graceful-end assertions.
+
 > Current contest backlog: [CONTEST_TODO.md](CONTEST_TODO.md). It contains unfinished work only. Completed implementation and validation are recorded here and in the current canvas/platform documentation; earlier milestone statements are historical.
 
 Current implementation: Android, macOS and physical iPhone have native nearby adapters without internet or a shared Wi-Fi/hotspot. The rich canvas, selected Draw & Guess game, media, persistence and replay are implemented; current platform parity and physical acceptance are tracked in `CONTEST_TODO.md`. UI, domain rules, persistence and native transport remain separate. Earlier limited-scope milestones below are historical.
@@ -783,3 +787,877 @@ undo-review corrections and the editor swap file are preserved. New physical acc
 required; [CONTEST_ACCEPTANCE.md](CONTEST_ACCEPTANCE.md) now has eight feature-specific device checks.
 No iPhone reinstall, Android installation, public push, remote CI dispatch or contest submission was
 performed during this implementation/validation run.
+
+
+## HDL6 restart and recovery extension — November 29, 2026
+
+The entrant approved persistent explicit file downloads across process restart, authenticated
+restarted-room merge review and automatic host replacement when a fixed admitted majority survives.
+Implementation is integrated on `huddle/remaining-contest-work`; root owns combined gates.
+This entry supersedes the earlier current-scope limitations on these three capabilities while leaving
+its historical evidence intact. Automated results and physical observations are recorded separately below.
+
+Room version 6 adds `canvas_transfer_checkpoint`, `canvas_transfer_chunk`, `canvas_huddle_lineage`
+and `canvas_recovery_checkpoint`, plus the branch merged-target receipt/index. Migration 5→6 retains
+all existing tables, profiles, private drafts, accepted archives, media and immutable branch bases.
+The application announcement/framing is HDL6; participating apps must update together.
+
+Explicit downloads save bounded contiguous chunks before advancing received bytes. Normal shutdown
+preserves original consent; fresh explicit admission and a ready owner/activity/generation/resource
+binding precede renewed requests. Pinned chunk/full SHA-256 checks and fresh nonces prevent a changed
+file or old packet from becoming available. Validated same-generation ancestry can rebind matching
+resources; cancellation/revocation/Clear/unrelated admission retire consent durably. No restart path
+opens the external save picker automatically, and untouched file cards remain unfetched.
+
+Accepted lineage records at most 32 actual checkpoint ancestors. Descendant review preserves the
+private copy and original frozen base/hash, requires an original participant host and validated
+lineage/counters, refreshes on live drift and records success only after canonical host acceptance.
+A Clear or unrelated room never silently inherits old edits. Archive storage also retains former
+collaborators across roster changes/reopen, preferring current names within the existing 48-person cap;
+sealing still verifies exact normalized membership, owner, kind and document readback.
+
+Durable voting promises/accepted values and old/new group fences underpin majority recovery. Two of
+three can recover; one of two cannot automatically take over. Full process restart does not preserve
+private channel proofs or auto-admit public profiles. A minority keeps accepted work frozen and may
+copy it privately or reconnect explicitly. Takeover uses fresh hosting identity/credentials, preserves
+public content and restarts games in fresh lobbies. Recovery preserves learned parent decisions and
+repairs an accepted terminal through the surviving old majority before activating a prepared child.
+A prepared child cannot invent an unknown parent decision without that majority. Durable source
+patches preserve the original archive through repeated takeover; only committed values can promote
+archives, and speculative accepted values cannot replace them.
+
+The pre-review native checkpoint passes `/tmp/huddle-recovery-native-complete.log`: strict Spotless/ktlint,
+638 JVM executions, 356 regular Android host executions, Android debug assembly, shared iOS Arm64
+source compilation and Mac packaging. There are no test failures, errors or skips. A separate preview
+recording run covered all 64 current shared previews, including the new phone/desktop recovery
+workspace renders; those actual renders were inspected before the entrant stopped screen access.
+The package passes deep strict signature verification, and its pinned helper dry run starts no radios.
+The pre-review detekt and Qodana scans exit 0 with zero findings; all 557 maintained Kotlin/KTS inputs
+match that snapshot. Post-gate manual review found an unproven reused endpoint entering recovered
+membership and generic errors clearing unrelated completed local intentions. Corrections and new
+regressions are in progress; fresh gates and follow-up review remain required for those changes.
+
+Regressions cover durable acceptance/promise failures, lost decisions and activation messages,
+minority fencing, actor/link proof boundaries, fresh admission after process restart, original-archive
+preservation, real Room 5→6 migration and close/reopen, explicit-download consent/chunk verification,
+ready-transition resume with a fresh nonce, stale packets and descendant merge receipts. Private-copy
+autosaves preserve original group membership and canonical object order; pending local edits are
+captured before recovery replacement without waiting for an unavailable quorum. Preparation failure
+still blocks ordinary leave/review/navigation until the current editable work can be saved.
+
+The actual packaged Mac build reopened the saved Ved profile, nearby page and an existing accepted
+group archive read-only without resetting data. It was closed before replacing the package. No new
+three-device recovery, independent radio/latency or native picker result is claimed. Physical F9–F15
+restart/crash/partition/lineage checks remain Not run in `CONTEST_ACCEPTANCE.md`. The initial signed
+HDL6 iPhone build was installed in place by CLI without a launch or screen access; its review
+correction update is pending. No public push, external service change or contest submission was
+performed. Screen access has stopped; remaining checks use background commands.
+
+## HDL6 implementation complete — November 30, 2026
+
+The three requested features are implemented: automatic host recovery with a surviving admitted
+majority, explicit downloads that retain verified chunks across app restart, and reviewed offline-copy
+merges into authenticated restarted descendants. Room 6 preserves the existing application identity,
+profiles, drafts, accepted archives, source bases, media and all prior migrations/tables. Two of three
+voters can recover; one of two remains frozen. Restart does not restore private admission credentials.
+Downloads require fresh admission and matching resources, and never open a save picker automatically.
+Merge review preserves the private copy/base, checks ancestry and Clear boundaries, and records the
+actual target only after canonical acceptance.
+
+Review corrections prevent a reused public endpoint from receiving recovered canvas data without
+its current private proof. Generic delivery/recovery errors preserve completed local work; definitive
+pure host-validation rejections are bound to the exact local emission and cannot erase newer or
+unrelated intentions. Recovery pauses input before capturing its just-completed stroke. The combined
+functional checkpoint passes 650 JVM tests and 426 Android host executions including 64 previews,
+with zero failures/errors/skips, Android assembly, shared iOS compilation and Mac packaging. Recorded
+PNGs are unchanged from their inspected versions. Later equivalent guard/layout cleanup compiles in
+the final device build; those edits are not described as a fresh full regression or analyzer pass.
+
+The final signed physical-iPhone build succeeds and is installed in place using `devicectl`, retaining
+bundle ID `com.kotlinfoundation.koko`. Logs: `/tmp/huddle-recovery-iphone-build.log` and
+`/tmp/huddle-recovery-iphone-install.log`. The app was not opened or viewed. Screen access remains
+stopped. Mac existing-data startup/archive observations remain as recorded above; new three-device
+BLE, restart/provider and measured latency acceptance is still outstanding.
+
+The entrant explicitly instructed that code-quality maintenance must wait until all feature coding
+is complete. That work is stopped: no further formatter, lint, analyzer or review pass is running.
+The last completed Qodana scan reported one formatting diagnostic before subsequent equivalent
+expression cleanup; no clean final scan is claimed. Final quality work is deferred in
+`CONTEST_TODO.md`, and the workflow preference is recorded in `AGENTS.md`. The three completed feature
+entries are removed from the unfinished implementation list. Windows/Linux native nearby remains
+owned by the other implementation chat, and physical/submission tasks remain. No public push or
+contest submission was performed.
+
+
+## Nearby feedback and profile header — November 30, 2026
+
+Nearby now shows a quiet searching spinner/text during active discovery, a paused state with Start
+searching, and an attention state after an error. Unsupported/loading/unconfigured profiles do not
+claim to be searching. The top-right profile control shows the saved name and still opens editing.
+App-scene Bluetooth errors select calm, localized recovery advice with Retry/Settings; native error
+codes and helper diagnostics are kept out of that copy. Known actionable validation messages remain
+visible.
+
+Explicit StartDiscovery now always reaches the native adapter, even if a previous error was cleared
+while the old discovering flag remained true. Startup keeps the prior error until success and does
+not stop admitted connections or replace the active canvas. Same-ID profile edits publish updated
+profile bytes without a redundant advertisement restart. The initial radio failure cause has not
+been established; native adapters were not changed and no live-device discovery success is claimed.
+
+Forty focused JVM behavior/UI checks pass, along with Android assembly and Mac packaging
+(`/tmp/huddle-nearby-feedback-functional.log`). The signed iPhone build succeeds and is installed
+in place by CLI (`/tmp/huddle-nearby-feedback-iphone-install.log`), without launching or viewing it. Lint, formatter, detekt
+and Qodana maintenance remain deferred as requested; no live screen access was used.
+
+
+## Discovery retry after failed profile connection — November 30, 2026
+
+The pinned SDK suppresses duplicate Found callbacks for an unchanged endpoint/announcement. Huddle
+previously removed failed connecting state but never retried the still-visible endpoint, while
+START preserved the SDK discovery cache. Explicit discovery retry now reattempts the bounded set of
+visible, unconnected endpoints, skips live/in-flight channels and retains the deterministic initiator
+rule and activity consent. Failures are reported independently and cancellation still propagates.
+A focused regression rejects the first public connection and suppresses repeat Found callbacks, then
+proves recovery with one extra attempt, no automatic activity admission and no retry of connected peers.
+
+Searching now also offers Search again. Forty-one focused behavior/UI checks pass; Android assembly,
+Mac packaging and the signed iPhone build pass. The iPhone update was installed in place and the
+Mac app reopened. Native SDK BLEv2 and power-readiness compatibility were checked against pinned
+source; neither was a demonstrated defect, so Swift adapters remain unchanged. This fixes a proven
+retry dead end; the devices' initial radio failure and positive live discovery still require the
+current user-assisted test. No lint/formatter/analyzer maintenance or screen viewing was performed.
+
+## Restored-canvas opening and Back navigation — November 30, 2026
+
+The entrant confirmed that the updated Mac and iPhone can discover each other and reported opening
+a past huddle. This supersedes the pending positive-discovery observation above; radio configuration
+and measured latency have not been independently verified. The supplied screenshot then exposed
+automatic presence/preview updates reporting a strict canvas-readiness error during normal snapshot
+loading. These transient updates now wait quietly until the admitted canvas is ready. Edits, file
+requests and games retain strict readiness and admission checks. A held restored-snapshot regression
+checks both the quiet opening state and resumed interaction after delivery.
+
+Opening now shows an Opening huddle progress indicator rather than a read-only archive badge or the
+obsolete readiness error. Genuine failures remain visible and dismissible, including failures to
+save before navigating; their banner and the progress indicator do not overlap. Errors already
+rendered in the workspace no longer repeat in the app-scene banner.
+
+The canvas arrow now returns to Nearby through the editor's flush/checkpoint effect instead of
+requesting Leave. It preserves native admission and the current activity, waits for durable writes,
+and remains on the canvas if saving fails. Returning from a private draft or read-only archive
+restores the live workspace without rewriting the archive. An unready snapshot placeholder is never
+checkpointed by navigation. A late group-start completion does not reopen a canvas after Back.
+
+Thirty-one focused JVM repository, mapping, UI and runtime tests pass, including six new native
+host/guest navigation regressions. Android assembly, Mac packaging and the preview recording task
+pass (`/tmp/huddle-canvas-opening-back-functional.log`); generated phone and desktop previews were
+inspected locally. No live screen access or formatter/lint/analyzer maintenance was used. The new
+signed iPhone build also succeeds (`/tmp/huddle-canvas-opening-back-iphone-build.log`). Installation,
+app restart and physical Back/opening confirmation remain pending the entrant finishing and leaving
+the active session; running apps were not replaced while they might still be drawing.
+
+## Samsung advertising permission correction — November 30, 2026
+
+Installed and launched the current Android APK on the entrant's connected Samsung SM-S938U1. Its
+Android API 37 Bluetooth and nearby runtime permissions were granted and Bluetooth was enabled,
+but Google Play services explicitly refused advertising because ACCESS_WIFI_STATE was absent. The
+manifest had limited ACCESS_WIFI_STATE and CHANGE_WIFI_STATE to API 32. Both normal permissions now
+remain declared on newer Android versions for the installed Nearby service's preflight checks.
+The low-power native transport configuration and the no-internet/no-common-Wi-Fi requirement are
+unchanged; no LAN fallback or programmatic Wi-Fi toggle was added.
+
+Active discovery now displays only its searching indicator and text. The redundant Search again
+control and its string are removed; paused discovery can still start, and failures retain retry.
+Headless UI regressions verify the absence of a restart control while searching, the transition out
+of searching on error, and the enabled/disabled paused action.
+
+Nine focused JVM tests and 437 Android host executions, including 64 previews, pass with zero
+failures/errors/skips. Android assembly and Mac packaging pass; generated phone and desktop Nearby
+PNGs were inspected (`/tmp/huddle-samsung-discovery-functional.log`). The corrected APK is installed
+in place and launched; device package inspection confirms both normal permissions are granted.
+The Mac was not running and its new package was opened once for the user-assisted retry. The entrant
+explicitly confirmed the complete Samsung-to-Mac flow worked end to end, including discovery,
+invitation/admission, opening the shared canvas and bidirectional drawing. This is user-reported
+physical-device acceptance; independently documented radio configuration and measured latency remain
+separate checks. No live screen access,
+formatter, lint or analyzer maintenance was used. The iPhone was not rebuilt or updated in this pass.
+
+## Nearby header label removed — November 30, 2026
+
+Removed the top-left NEARBY label from the shared header. Its flexible space keeps the saved-name
+profile control aligned right, and existing navigation controls remain available. The existing
+screen regression now checks the label is absent. Twenty-seven focused JVM screen tests and 437
+Android host executions pass, including 64 previews; phone and desktop Nearby PNGs were inspected.
+Android assembly and Mac packaging pass (`/tmp/huddle-remove-nearby-heading.log`). Running apps have
+not yet been replaced while the entrant may still be in the verified drawing session. No live screen
+access, routine iOS build or code-quality maintenance was performed.
+
+## Profile icon wording and photo placement — November 30, 2026
+
+The profile setup page now says Your icon rather than Your planet; the photo fallback hint uses
+the same wording. Choose a photo and the conditional Remove photo action now sit below the complete
+icon selection, with the existing picker callbacks and profile validation unchanged. Thirty focused
+JVM screen tests pass, along with Android host/preview recording, Android assembly and Mac packaging
+(`/tmp/huddle-profile-icon-layout.log`). Phone, desktop and short/large-text profile PNGs were
+inspected; the short layout retains scrolling. No device installation, live screen access, routine
+iOS build or code-quality maintenance was performed. The borrowed Samsung has been returned.
+
+## Reported canvas bugs — November 30, 2026
+
+All three entries from Bugs I noticed in CONTEST_TODO.md are implemented and removed after functional
+validation. The unrelated Windows/Linux native adapter claim and deferred quality work remain.
+
+Drawing now appends immutable indexed sample prefixes with running bounds and bounded preview
+projection. Full canonical normalization happens once on PointerUp; retained samples, double
+precision, brush properties and the existing 2048-point thinning rule are preserved. The local
+renderer extends its remembered path only for new vertices, and accepted path/layout caches survive
+unrelated cursor updates. Deterministic regressions cover immutable prefixes, dropped extrema,
+512/1024/2048-sample work bounds, exact final geometry, cancellation and recovery capture. A
+2048-sample renderer case submits 2048 vertices; each preview projects at most sixteen points.
+These are operation-count checks, not measured radio latency or a promised frame rate.
+
+The Canvas title now owns a focusable dropdown directly below its trigger. It follows sidebar
+reflow, bounds its width/height to the window, retains frosted styling and scrolls short menus.
+Outside dismissal consumes the event; Escape explicitly dismisses the focused popup. Existing More
+actions and explicit Leave routing remain. Phone/desktop/short-window previews were inspected.
+Tests use bounded scroll actions with explicit clock advancement; the pinned test helper's
+performScrollTo could busy-loop with a paused clock, including in an older Nearby history test.
+
+The photo failure was traced to a confirmed gap between durable quorum acceptance and publishing
+that value to the canvas. Liveness could schedule a new term during this gap, fencing the following
+automatic media read. Recovery now owns confirmation and publication in one serialized transition,
+and rechecks queued suspicions after draining. A genuine failed publication still requests repair;
+durable promises, fixed majorities, private proofs and resource/hash guards remain strict. New
+regressions hold publication, serialize an automatic read, resolve a queued suspicion, preserve real
+repair, and import a host photo into an admitted guest with delayed delivery and exact durable bytes.
+
+Mac previously acknowledged only writing the SEND command; its Swift helper also acknowledged SDK
+enqueue rather than delivery. Mac now correlates bounded terminal payload receipts, propagates
+failure/cancellation/deadlines and closes a failed helper without blocking its event collector.
+The local helper handshake requires this delivery capability. Android also waits for exact terminal
+SDK success, with bounded pending/retired receipts, cancellation and disconnect cleanup. iPhone's
+existing terminal-delivery contract remains unchanged. Heartbeats coalesce and do not hold the
+admission receive lock while awaiting delivery. The HDL6 peer envelope/page size is unchanged.
+Held-delivery doubles prove protocol and lock behavior, not physical BLE throughput or SDK scheduling.
+
+The combined functional run passes 694 JVM tests and 456 Android host executions including 67
+previews, with zero failures/errors/skips. Android assembly, Mac packaging, Swift helper build and
+radio-free helper dry-run pass. Logs: /tmp/huddle-contest-bugfix-functional.log and
+/tmp/huddle-bugfix-mac-helper.log. The old permission-gate test now distinguishes first startup from
+an explicit retry, matching the previously implemented native discovery reassertion policy.
+No formatter, lint, analyzer, public push or live screen access was used. Final device installation
+and the user-assisted Mac-import/iPhone photo retest are recorded separately below.
+
+The final signed arm64 iPhone build succeeds with the generic physical-iOS destination
+(`/tmp/huddle-contest-bugfix-iphone-build.log`). The specific iPhone became unavailable to CoreDevice
+before the final destination build/install; the attempted installation failed and did not update it.
+Reconnection has been requested. The final artifact includes the explicit dropdown Escape fix and
+all other shared corrections. The new packaged Mac was opened once after the entrant confirmed both
+devices had left their huddle. New physical photo/drawing results are pending; no phone screen was
+viewed and no Android installation was attempted after the borrowed device was returned.
+
+## iPad deployment and first-use profile startup — November 30, 2026
+
+The connected iPad Air (iPad16,8, iPadOS 27.2.1) initially lacked Developer Mode. The existing
+libimobiledevice reveal command exposed its setting; the entrant enabled it. Xcode automatic
+development provisioning then registered the iPad and updated the existing app profile to cover its
+UDID. In-place installation succeeded. An initial launch was rejected by the device's signing/trust
+gate; the subsequent CLI retry launched Huddle successfully. No app data was erased and no device
+screen was viewed.
+
+The fresh-device warning came from recovery salvage requiring an owner profile before first-use
+setup had created it. Salvage now exits when no profile exists, leaving stored checkpoints untouched;
+normal profile/admission guards remain. The optional replay-profile prototype flag now defaults to
+false: first use opens the full profile page, while subsequent launches go to Nearby with the saved
+identity. Explicit editing still prefills the name/photo/icon. README, CANVAS and agent orientation
+instructions now describe this default. Huddle remains local and accountless.
+
+A new real-Room recovery-store regression checks clean first setup without premature discovery
+errors, saving, a fresh repository/ViewModel launch preserving the profile ID, automatic setup
+bypass and explicit editing. Forty-four focused JVM tests and 456 Android host executions including
+67 previews pass with zero failures/errors/skips. Android assembly and Mac packaging pass; phone and
+desktop previews were inspected (/tmp/huddle-first-use-profile-functional.log).
+
+The final iPad-targeted signed build passes, including local sealed-resource signature verification.
+It is installed in place and the launch command succeeds. Logs:
+/tmp/huddle-first-use-profile-ipad-build.log and /tmp/huddle-first-use-profile-ipad-install.log.
+The iPhone was not updated and the borrowed Android was not contacted. No formatter/lint/analyzer
+maintenance or live screen access was used. Physical iPad-to-Mac drawing/media acceptance remains
+separate from install/launch and the automated startup regression.
+
+### November 30 — remove Nearby headline
+
+Removed “Your people, right here.” from Nearby and its unused string resource. Selecting a person
+still exposes Create huddle; discovery feedback, history and unsupported-platform guidance remain.
+Thirty-five scoped JVM tests and 456 Android host executions pass with zero failures/errors/skips;
+phone and desktop preview PNGs were inspected. Android assembly and Mac packaging pass
+(/tmp/huddle-remove-nearby-headline.log). This change has not been deployed to physical devices.
+No code-quality maintenance was run.
+
+The entrant's four-device discovery/startup observation is recorded as the next task for Wednesday,
+December 2 in CONTEST_TODO.md. Investigation has not started.
+
+## Four-device discovery and startup reliability — December 1, 2026
+
+Started early at the entrant's request. The original physical observation was asymmetric profile
+visibility (Mac 2, Android 1, iPad 2, iPhone all 3), prompt invitations, then Android lagging on
+canvas opening. Only Mac was available for this implementation; these source-level findings do
+not establish the exact radio cause of that original session.
+
+Confirmed failure paths and fixes:
+
+- Discovery previously allowed only the lower profile ID to initiate. One-sided scan callbacks
+  could leave both devices waiting forever. Foreground maintenance now permits a reverse dial after
+  three seconds, retries visible failed attempts with exponential backoff capped at thirty seconds,
+  and expires stalled handshakes after twenty seconds. Pending approval is tracked before native
+  approval; scan Lost alone never cancels an active handshake or established channel. Expired unseen
+  attempts release their bounded directory records. The native SDK retains collision tie-breaking.
+- Every thirty seconds, scanner-only refresh clears suppressed discovery callbacks while retaining
+  advertisements, connection managers, connected peers and private admission. Android and both Apple
+  adapters implement it; Apple async completions have generation guards. No LAN fallback, roster
+  fabrication, automatic activity admission or Bluetooth startup before consent was added.
+- Studio opening previously spent one twenty-second deadline sending sequentially, and could mark
+  already-notified guests failed when a later send exhausted that deadline. Phase delivery now fans
+  out to the bounded admitted roster with individual deadlines and per-peer failures, retaining
+  phase-before-canvas ordering.
+- Mac and iOS previously held their global command lanes until payload delivery. Pipe/native dispatch
+  remains ordered, but bounded independently correlated SEND receipts now wait outside that lane.
+  Exact terminal delivery still backpressures callers. Duplicate receipts cannot release another
+  send; close/cancellation and genuinely failed transport sessions wake pending callers. A correlated
+  Mac peer delivery error no longer tears down unrelated healthy helper channels.
+
+New regressions exercise one-sided four-node discovery while recovery is already forming, a mutually
+missed pair restored by periodic scan refresh, independent delayed recipients, current shared edits
+from an Android stand-in, direct retry/expiry/cleanup, native receipt bounds and a real OS pipe with
+a radio-free helper process double. Recovery still requires the complete fixed roster's current
+private proofs and durable majority; discovery repair does not shrink quorum or restore authority
+from public profile IDs.
+
+Validation: the focused functional run passes 62 JVM tests and 406 Android host executions, with zero
+failures/errors/skips, Android assembly and Mac packaging. The full JVM suite passes all 718 tests
+after correcting two test assumptions: a simulated partition must block reconnect attempts rather
+than disconnect only once, and first-use bootstrap should assert the profile-screen policy rather
+than the retired replay-on-every-launch flag. The changed Swift iOS adapter passes a generic physical
+iOS unsigned compile. The Mac helper compiles, passes a radio-free dry-run and its package passes
+deep strict signature verification. Final Mac receipt-isolation regression/package results are
+recorded below. Logs: /tmp/huddle-four-device-functional.log,
+/tmp/huddle-four-device-jvm-regression.log and /tmp/huddle-four-device-ios-compile.log.
+
+The remaining four-device hardware retest is in CONTEST_TODO.md and CONTEST_ACCEPTANCE.md. No mobile
+installation, live screen inspection, formatter/analyzer maintenance, commit or GitHub push occurred.
+
+The final Mac-only pass succeeds: 15 receipt/transport regressions, including a failed recipient
+while another receipt remains pending, and refreshed packaging (/tmp/huddle-four-device-mac-final.log).
+The final packaged helper's radio-free dry-run and the app's deep strict signature verification pass.
+The updated packaged Mac app was opened once through the CLI; this does not verify peer discovery
+or four-device synchronization. Mobile builds were not installed because those devices were unavailable.
+
+### Wireless iPhone update — December 1, 2026
+
+After the entrant unlocked the iPhone, CoreDevice established a paired `localNetwork` developer
+connection to the physical iPhone 17 Pro Max. A fresh signed arm64 Debug build with all completed
+updates succeeded and passed deep strict signature verification. `devicectl` installed it in place
+under the existing `com.kotlinfoundation.koko` identifier and successfully launched it. No uninstall,
+data reset, live screen inspection or code-quality maintenance occurred. Logs:
+/tmp/huddle-wireless-iphone-build.log and /tmp/huddle-wireless-iphone-install.log.
+This updates the earlier mobile-installation status; the four-device radio retest remains pending.
+The proposed further smooth-sync improvements have not been implemented and are not part of this build.
+
+## Bluetooth approval, recovery copy and Mac Settings — December 1, 2026
+
+The entrant reported that Mac and iPhone could not see each other while the generic recovery banner
+was shown, then confirmed discovery worked after the macOS Bluetooth prompt appeared and was allowed.
+This identifies missing approval as the cause of that occurrence; no further radio failure is claimed
+from the screenshot. macOS owns permission persistence, so Huddle does not substitute a saved Boolean
+or attempt to bypass system consent.
+
+Changed the title to “Huddle needs a moment.” The Mac Settings callback previously depended on Java
+Desktop browser support and could silently return. It now invokes `/usr/bin/open` with the System
+Settings bundle and Bluetooth privacy URL. That command successfully opened the System Settings
+process without viewing its screen. The existing UI regression now checks both the new title and
+the error banner's Settings callback. Phone/desktop recovery previews were rendered and inspected;
+32 scoped JVM tests and 474 Android host executions pass with zero failures/errors/skips. Android
+assembly and Mac packaging pass (/tmp/huddle-settings-recovery-functional.log).
+
+Both Mac app/helper previously had ad-hoc designated requirements tied to build hashes. Added optional
+local certificate-backed development signing for helper and packaged app, signing nested native code
+before containing bundles, without exporting credentials or enabling hardened runtime on the JVM.
+The existing Apple Development identity is selected only in ignored local.properties; other machines
+can configure their own identity or retain the ad-hoc development fallback. Final deep strict signature
+verification confirms certificate-backed bundle identities for app and helper. A packaging-task
+configuration-cache capture was corrected by capturing the identity as a task-local value; the final
+package succeeds with configuration caching (/tmp/huddle-stable-mac-signing.log).
+
+The entrant's now-working app was left running. The prepared signed package and wording/Settings fix
+take effect on its next launch; switching identities may prompt once more. Permission retention across
+future signed rebuilds remains an explicit physical acceptance item. No phone reinstall, live screen
+inspection, permission reset, key export, formatter/analyzer maintenance or GitHub push occurred.
+Separate source-audit concerns about periodic scan refresh and overlapping native handshake callbacks
+are recorded for controlled follow-up, not presented as the confirmed cause of this permission incident.
+
+### Bluetooth recovery follow-up and design review — December 1, 2026
+
+The entrant reported a repeated warning after approval. Mac startup now requests undecided Core
+Bluetooth consent at START, waits for authorization/power before SDK advertising/scanning and emits
+confirmed native readiness. Denied/restricted access has permission-specific Settings guidance;
+Bluetooth-off is distinct. It never resets or automatically grants OS consent. Matching native
+readiness clears only the retained radio failure; a peer failure clears after that exact peer's
+validated public profile, and unrelated operation/save errors are preserved. Both Apple adapters
+guard late outgoing-handshake failures from clearing newer incoming/connected attempts.
+
+Automatic periodic scan restart was removed: the pinned SDK replaces its underlying Apple scan
+client/caches, which the earlier transport double did not represent. Continuous scan callbacks and
+bounded visible-peer retries remain. The four-node regression now models a delayed native Found
+callback while retaining the fixed private-proof roster, rather than claiming a fake scanner refresh
+proves native safety. The explicit refresh transport API remains available but is not automatically
+scheduled.
+
+Functional validation passes 725 JVM tests and 481 Android host executions, zero failures/errors/skips,
+with Android assembly, native helper and certificate-signed Mac packaging. The changed iOS adapter
+also builds successfully as a signed generic physical-iOS Debug app. Logs:
+/tmp/huddle-bluetooth-recovery-functional.log and /tmp/huddle-bluetooth-recovery-iphone-build.log.
+Phone/desktop/large-font headless notices were inspected; an additional wrapped-action alignment
+assertion passes (/tmp/huddle-notice-wrap-check.log). No formatter/analyzer maintenance was run.
+
+The entrant rejected the new frosted notice design and explicitly requested visual options before
+implementation. Further UI changes and deployment are held for design selection. Three independent,
+offscreen AppKit concepts (native NSAlert, toolbar popover, inline notice) are rendered under
+/Users/vedpanse/.codex/visualizations/2026/12/01/huddle-permission-concepts/.
+These are design artifacts, not a new installed app. No live device screen was viewed, no mobile
+build installed and no Mac restart performed during this follow-up. Physical permission/discovery
+acceptance remains open; source fixes must not be represented as a verified hardware resolution.
+
+## Approved A/C alerts across native platforms — December 1, 2026
+
+The entrant selected A (native macOS alert) for required approval and C for non-blocking errors,
+with a blue action, then requested full capsules and more space on narrow mobile layouts.
+Implemented a shared, immutable alert/presenter boundary. The lifecycle entry supplies native UI;
+pure screen tests/previews remain radio-free and use the shared fallback. Confirmed Bluetooth
+permission/off and missing runtime approval are blocking; ordinary connection/save errors are not
+escalated. Required approval is presented once per unresolved episode, answered before requesting
+OS access/opening Settings, and cancelled when its blocker resolves. Not now retains explicit inline
+recovery and available local work; a later, genuinely new episode may prompt again.
+
+macOS uses real NSAlert with the approved Huddle icon in a bounded, UI-only mode of the signed helper.
+This mode exits before constructing the nearby bridge or radios. While it is open, JVM parent-window
+interaction is disabled and restored on result/failure/cancellation. Its exact JSON action response is
+separate from the peer protocol. Other JVM desktops retain a desktop dialog fallback. Android uses a
+dark native AlertDialog with its application icon; iPhone/iPad use public dark UIKit UIAlertController.
+Mobile presenters own dismissal/cancellation and wait for a usable foreground host. Native system
+dialogs retain their platform-provided controls; custom shared recovery buttons are full capsules.
+
+C now uses flat neutral surfaces, proportional system type and blue capsule actions. Mobile gets
+14 sp copy, 20 sp line height, more padding and spacing while preserving 48 dp targets. Canvas error
+messages reuse C and keep the original DismissError event; confirmed permission errors are routed
+above the canvas without duplicate banners. Independent save errors remain visible. Copy is shorter.
+Phone/desktop/320 dp enlarged-text PNGs were rendered and inspected.
+
+The first-profile automatic OS permission request was removed because the application alert now owns
+the explicit Allow action; this prevents competing application/OS dialogs on mobile. Mac's denied-start
+path observes only actual authorization while discovery remains requested, so an external Settings
+grant can resume its pending start even when no central delegate existed at denial. It does not reset,
+grant or re-prompt a denied permission. Bluetooth-off Settings routing now targets the platform's
+Bluetooth page when available; app permission recovery retains the app privacy page.
+
+Validation: full JVM suite passes 731 tests; 484 Android host executions pass, including four native
+Android dialog regressions. Headless tests cover primary/secondary routing, per-episode deduplication,
+native cancellation on recovery, narrow layout and current save/permission/scene behavior. Real OS-pipe
+doubles cover native alert mode selection, bounded JSON and termination of a waiting helper. The
+Android cancel test explicitly drains its posted Handler callback before awaiting the coroutine.
+Final capsule/spacing/profile-flow changes pass 48 focused JVM regressions plus all 484 Android host
+executions, Android assembly and signed Mac packaging. iOS native API imports were corrected and the
+final signed physical-iOS build passes. Logs: /tmp/huddle-native-alerts-functional.log,
+/tmp/huddle-pill-alerts-final.log, /tmp/huddle-native-alerts-mac-final.log and
+/tmp/huddle-native-alerts-iphone-final.log. No formatter/analyzer maintenance was run.
+
+The final signed Mac app was opened once. The final signed iPhone build passes strict signature
+verification and is installed in place wirelessly under the existing bundle ID; its launch was
+rejected because the phone had locked. The entrant can unlock/open it normally. Log:
+/tmp/huddle-native-alerts-iphone-install.log. No app uninstall/reset, Android install, iPad install,
+live screen viewing, commit or public push occurred. Real permission retention and multi-device radio
+acceptance remain pending; automated dialog tests and compilation do not establish those outcomes.
+
+## Continuous nearby search and compact recovery actions — December 1, 2026
+
+Removed the duplicate “Discovery needs attention” status. Searching now reflects actual native
+readiness independently of unrelated activity errors. A failed passive public-profile handshake
+stays in the existing bounded automatic peer-retry path; it no longer reports a page-wide search
+failure. Pending invitations, admitted activities and invalid-channel disconnects retain their
+error and consent boundaries.
+
+Actual recoverable advertiser/scanner startup failures retry automatically while foreground discovery
+is requested: 1, 2, 4, 8, 16, then at most 30 seconds between attempts. Healthy scanning is never
+periodically stopped/recreated. The C notice explains automatic recovery and offers Retry now to
+override its delay; it does not suggest restarting a healthy scan. Manual retry reasserts native
+startup and visible-peer attempts without dropping admitted channels. Stop cancels scheduled
+recovery. Permission/radio blockers wait for real OS action; irreversibly closed adapters ask to
+reopen Huddle. No code resets consent or promises to re-prompt denied macOS permission.
+
+Mac START now waits for confirmed native advertising/scanning readiness rather than treating a pipe
+write as success. Async startup also hides the idle Start searching affordance until readiness or a
+real failure. Mac/iOS native failures distinguish stopped discovery from endpoint-specific failure;
+Android connection-result failures retain their endpoint scope. Recovery does not hide later save
+errors or alter admission, fixed quorum, private proofs, persisted work or transport delivery rules.
+
+Reduced C notice vertical padding and made its visible pills 32 dp on wide layouts / 36 dp on narrow
+layouts at normal text size, retaining 48 dp semantic/tap targets and larger-text expansion. Focus
+and pressed feedback, disabled semantics and desktop pointers remain. Phone, desktop and 320 dp
+enlarged-text recovery PNGs were rendered and inspected; the recovery notice owns failure feedback
+without a second status below the planet.
+
+Validation: the full functional checkpoint passes **738 JVM tests and 488 Android host executions**
+(including previews), zero failures/errors/skips, Android assembly and certificate-signed Mac
+packaging. A final async-startup regression and its scoped rerun pass **150 JVM tests and 418 Android
+host tests**, plus Android assembly and Mac packaging. Logs: /tmp/huddle-continuous-discovery-functional.log
+and /tmp/huddle-continuous-discovery-startup.log. The initial compile integration errors were corrected
+before these passing runs. The Swift helper's radio-free dry-run and strict Mac signature verification
+pass. The changed iOS adapter/common bridge build successfully as a signed generic physical-iOS app;
+strict signature verification passes (/tmp/huddle-continuous-discovery-iphone.log).
+
+The updated packaged Mac app was opened once. This revision's iOS artifact is prepared, not installed
+on the phone; no Android/iPad installation, live screen inspection, permission reset, formatter/analyzer
+maintenance, commit or public push occurred. Real permission retention and multi-device discovery
+remain acceptance work in CONTEST_TODO.md; protocol doubles and compile success do not establish
+physical range, discovery completeness or latency.
+
+## Neon Past huddles tiles — December 1, 2026
+
+Removed New private canvas from the Past huddles heading; the Nearby hero still offers Start a private
+canvas. Replaced the dark padded card stacks with a shared rounded tile: six stable per-identity neon
+color palettes, a dark center, the actual bounded document preview, a two-line title and a small date.
+Repeated placeholder avatar rows and Saved huddle labels are gone. Private drafts retain a compact
+Private marker with the full Private draft accessibility label. Full board titles and original
+selection events remain accessible even when the visible title truncates.
+
+Shared radial gradient drawing needs no native blur, image generation or platform-specific assets.
+CanvasDocumentThumbnail accepts an optional background color; only these tiles select transparency,
+so other thumbnails retain black. Legacy stroke histories use the existing pure legacy-document
+mapping for the same input-free tile renderer. No full documents/assets are fetched by the gallery;
+stored marks, participants, dates, archive/draft behavior, paging and admission are unchanged.
+The adaptive grid reduces columns for enlarged text and lets tile height expand with it.
+
+Validation: 51 focused JVM UI regressions and 490 Android host executions including rendered previews
+pass, zero failures/errors/skips; Android assembly and signed Mac packaging pass. Final color polish
+passes the four dedicated gallery tests and all 490 Android host executions again, plus both builds.
+Logs: /tmp/huddle-neon-history-functional.log and /tmp/huddle-neon-history-final.log. Actual phone,
+desktop and 320 dp enlarged-text PNGs were inspected. Tests cover exact saved/legacy selection IDs,
+full accessible titles, disabled/busy cards, the retained home action, removed history creation action
+and private-draft distinction. Strict Mac signature verification passes.
+
+The old Mac app quit normally and the newly packaged app was opened once. No live screens were viewed,
+no phone/Android/iPad installation or routine iOS build was performed for this shared Compose-only
+change, and no formatter/analyzer maintenance, commit or GitHub push occurred.
+
+## Solid history covers and phone wallet — December 1, 2026
+
+The entrant replaced the previous neon direction with solid colors. All history covers now use a
+stable six-color palette with no radial washes, glow or gradients. Mac retains its grid, including
+when the desktop window is narrow. Compact Android/iOS layouts, in either orientation, use a
+single-column overlapping wallet; wider tablet layouts retain the grid. A small platform trait
+keeps desktop layout selection independent of its window width and supports deterministic previews.
+
+Each non-front mobile cover exposes a readable 76 dp tab, scaled for larger text. Tapping that tab
+opens the exact original saved board; the front cover exposes its full preview/date. Private drafts
+keep their marker in the visible tab instead of hiding it behind the following cover. The stack
+uses lazy item measurement and normal scrolling, with full-sized cover drawing beneath the next
+item. Both pagination actions follow the complete stack. Legacy duplicates remain filtered and
+saved/legacy selection events, disabled states, archive read-only behavior and private work stay
+unchanged. No storage, admission, transport or canvas-content logic changed.
+
+Validation: 46 focused JVM regressions and 490 Android host executions including previews pass,
+with zero failures/errors/skips, Android assembly, signed Mac packaging and the narrow physical-iOS
+Kotlin compile. Final header/accessibility refinements pass all 11 dedicated gallery/wallet tests,
+all 490 Android host executions and the same builds/compile. Logs:
+/tmp/huddle-solid-wallet-functional.log and /tmp/huddle-solid-wallet-final.log. Real touch-injection
+tests cover first/middle/front cards through overlap, disabled cards, scrolling through 40 entries,
+duplicate filtering, both pagination events and larger text. Additional checks prove that the
+private marker stays exposed and narrow desktop windows retain side-by-side cards.
+
+Phone, desktop and 320 dp enlarged-text PNGs were rendered and inspected after the final change.
+Strict Mac signature verification passes. The previous Mac app quit normally and the updated
+packaged app was opened once. No live screens were viewed, no mobile app was installed, no routine
+iOS application build was run, and no formatter/analyzer maintenance, commit or public push occurred.
+
+## Entrant-requested history reset and iPhone update — December 1, 2026
+
+The entrant requested deletion of all past huddles, then explicitly included the remaining private
+drafts and all devices. Cleared both canvas_saved_work and legacy huddle_history on Mac, physical
+iPhone and physical iPad, preserving each existing public profile and other application settings.
+Private-copy metadata associated with removed work was also cleared. All three final databases
+verify zero saved canvases, zero legacy huddles, one retained profile and successful SQLite integrity
+checks. Mac remains empty after reopening. Remote database bytes were read back and SHA-256 matched;
+the transferred journal was verified empty. All temporary device-data copies were then removed.
+
+Old crash-recovery payloads initially rebuilt three Mac archive rows on startup. The explicit deletion
+therefore also retired the old local recovery groups and compacted their retained public values
+using the existing terminal representation. Durable promised/accepted ballots, sequences, digests,
+configuration and existing terminal markers were preserved; nonterminal retained groups became
+permanently LEFT. No voting context, credential, quorum or promise was reset. Four Mac and two iPhone
+retained payloads were retired. The iPad had only one legacy history record and no retained recovery
+payload to retire. Profiles were verified unchanged during every mutation.
+
+The final solid-cover/wallet iPhone app builds and passes strict signature verification, and was
+installed in place through devicectl under the existing bundle ID. Its launch was rejected because
+the phone was locked; the entrant can unlock and open it normally. Logs:
+/tmp/huddle-wallet-phone-install-build.log, /tmp/huddle-wallet-phone-install.log and
+/tmp/huddle-wallet-phone-launch.log. No uninstall, data-container reset or live screen inspection
+occurred. The iPad briefly disconnected during transfer, then reconnected and completed a verified
+retry before the entrant replied that it was unavailable physically. Its app was not reinstalled.
+
+The borrowed Android is no longer available and was not contacted or modified. Clearing its own local
+history remains pending a reconnection. This was an explicit one-time data operation; no launch-time
+wipe or change to normal saving behavior was introduced. No formatter/analyzer maintenance, commit
+or public push occurred.
+
+## HDL7 discovery and live ink — December 2, 2026
+
+Implemented generation-aware foreground discovery retries, metadata-first public profile exchange,
+bounded optional profile photos and connection liveness probes. CONNECT/APPROVE/REJECT/DISCONNECT
+waits now run outside repository operations with attempt-bound completion and cleanup. Public
+profile exchange remains separate from explicit activity admission.
+
+The bounded outbound scheduler separates control, canonical, transient and optional bulk traffic,
+retains admission/phase barriers and waits for terminal native delivery. One optional bulk page and
+one priority packet may coexist per endpoint so a withheld photo receipt cannot stall recovery,
+snapshots or canonical edits. Recovery, handoff and bulk pages use lazy 2 KiB bodies. Exact-token
+cancellation preserves other peers. A durable recovery decision ticket allows only its exact
+committed final notification to complete after local retirement; fixed quorum and private proof
+requirements remain intact.
+
+Scoped ink updates carry document/generation/connection/gesture/sequence boundaries, retain at most
+16 sampled points / 2 KiB at five updates per second, and use separate finish/cancel fences.
+Canonical geometry retains full precision. Local pointer history is batched, transient projections
+avoid saved-document reconciliation, and remote reveal retains one latest geometry for at most
+50 ms, with direct rendering under reduced motion. These bounds are implementation properties,
+not measured physical latency results. Room version 6 and all migrations remain unchanged.
+
+Native tracing identified a pinned Apple SDK GATT deadline that was conditional on an unrelated
+disabled flag. Added a tracked, SHA-checked overlay enabling that existing timeout independently
+of the flag, with reproducible Mac/iOS build preparation and third-party notice. The SDK revision
+remains a2ba4a485152f4ea648e56ab09d4a1a27311487b; BLE-only transport is unchanged. Sanitized native
+failure domain/code and bounded stage counters exclude profiles, endpoint IDs and payload bytes.
+
+Validation: 830 JVM tests and 564 Android host executions including 72 previews pass with zero
+failures/errors/skips. Android assembly, signed Mac packaging, the radio-free helper dry-run and
+the signed physical-iOS application build pass. Both final app signatures verify strictly.
+Nine Apple overlay/preparer/source regressions pass; native XCTest additions were not executed.
+Actual phone and desktop canvas PNGs were inspected. Logs:
+/tmp/huddle-fresh-reinstall-validation.log and /tmp/huddle-fresh-ios-build.log.
+
+The first matching HDL7 physical run still failed to show profiles on Mac and iPhone. Native
+tracing reached BLE discovery/connect attempts but did not establish reciprocal public identity.
+The Apple timeout overlay bounded the observed failure; it did not prove discovery fixed.
+New async public-command integration and the fresh installations below still need a hardware
+retest. Four-device completeness and drawing/import latency remain unverified. Formatting,
+analyzer maintenance and the final manual quality review remain deferred; no commit or push occurred.
+
+## Fresh Mac and iPhone reinstall — December 2, 2026
+
+At the entrant's explicit request, uninstalled Huddle from the physical iPhone and removed the Mac
+application, its complete application-support data and preferences. Reset the two Huddle-specific
+Mac Bluetooth authorization records. No prior profile, archive, asset, download checkpoint or
+recovery record was restored. The iPad and borrowed Android were not contacted or changed.
+
+Installed the newly signed Mac bundle at /Applications/Huddle.app and opened it with LaunchServices.
+The fresh Room database verifies schema version 6, zero profiles, saved canvases, legacy history,
+assets, transfer checkpoints and recovery checkpoints, and a successful SQLite quick check.
+Normal app launch retains the packaged Huddle icon; the executable was not launched directly.
+
+The first wireless iPhone installation timed out in Apple's CoreDevice connection. After the
+entrant unlocked the phone, the retry succeeded under the existing bundle ID. The entrant then
+deferred connecting/testing until tomorrow, so no phone launch or further radio test was attempted.
+Logs: /tmp/huddle-fresh-uninstall-iphone.log, /tmp/huddle-fresh-install-iphone.log and
+/tmp/huddle-fresh-install-iphone-retry.log. Both fresh installations require new local profiles;
+Bluetooth approval remains OS-managed. No launch-time wipe was added and no live screen was viewed.
+
+## Matching iPad update and three-device retest preparation — December 2, 2026
+
+The entrant subsequently connected the iPad by cable and reported the iPhone nearby. Reused the
+final signed physical-device build above; no relevant iOS/shared source or resource is newer than
+the built executable, and its provisioning includes both devices. Installed it in place on the
+iPad Air, preserving its existing application data. devicectl confirms installation and launch.
+Opened the existing signed Mac application through LaunchServices. Logs:
+/tmp/huddle-hdl7-ipad-install.log and /tmp/huddle-hdl7-ipad-launch.log.
+
+Deployment tools report the iPhone unavailable; its fresh installation from the previous pass is
+already complete. Asked the entrant to open that app manually, finish profile setup where needed,
+allow Bluetooth if prompted and report whether each device sees the other two. No three-device
+visibility, admission or latency result is yet recorded. No additional build, data reset, live
+screen inspection or quality-maintenance pass occurred.
+
+## iPhone permission-alert crash correction — December 2, 2026
+
+The entrant confirmed Mac↔iPad discovery, then requested another iPhone installation. devicectl
+completed it. iOS initially blocked launch for developer trust; after the entrant trusted the
+developer, launch succeeded but the app aborted. Retrieved the physical Koko crash report over USB.
+Its main-thread Objective-C exception points to _UIAlertControllerPresentationController.setDelegate
+inside IosAlertSession.awaitResult, before Bluetooth approval could complete.
+
+Removed every assignment to the UIKit-owned alert presentation delegate and its custom adaptive
+dismissal delegate. Documented alert actions and existing owner cancellation/close now own the
+result and cleanup. Added a native UIKit regression that constructs the real alert and reaches
+presentation through a detached host, checking its actions, preferred action and dark style.
+The former assignment aborted before that boundary. No shared admission, persistence or OS
+authorization rules changed.
+
+The focused iosSimulatorArm64Test passes one test with zero failures/errors/skips. The signed
+physical-iOS build and strict signature verification pass. The shared Roborazzi task passes and
+the actual phone/desktop permission fallback PNGs were inspected. Installed the corrected build
+in place on iPhone with devicectl and launched it successfully. The entrant confirms it stays open
+and sees both Mac and iPad. The same fixed iOS source covers iPad, but updating that device could
+not establish Apple's diagnostic connection after its cable was moved; its prior HDL7 app remains.
+Logs: /tmp/huddle-ios-alert-regression.log, /tmp/huddle-ios-alert-fix-build.log,
+/tmp/huddle-ios-alert-fixed-install.log and /tmp/huddle-ios-alert-fixed-launch.log.
+
+The entrant then confirmed all three devices see each other, but reported roughly 30 seconds of
+Pencil drawing lag in an iPad/Mac canvas followed by a recovery-quorum editing freeze. The screenshot
+shows both a global scene notice and a lower canvas notice shifting the workspace. These are open
+functional failures claimed in CONTEST_TODO.md; discovery success does not establish session
+stability or low latency. The entrant prefers devicectl, including wireless deployment/diagnostics
+where available. No further data reset, live screen viewing, quality maintenance or push occurred.
+
+## HDL8 frame scheduling, compression and canvas notices — December 2, 2026
+
+The entrant confirmed mutual Mac/iPad/iPhone discovery after the iPhone alert correction. The
+Mac/iPad Pencil run then showed roughly thirty seconds of drawing lag, a recovery-quorum freeze
+and duplicate scene/editor notices. Pinned SDK inspection identified a global serial executor for
+byte payloads: a large payload already submitted prevents another payload from starting, including
+on another endpoint. Application-level concurrency did not make its priority lane preempt that FIFO.
+
+Current native adapters now dispatch one physical frame at a time. The shared scheduler constructs
+512-byte bodies lazily and yields after each actual terminal receipt, preserving logical stream and
+admission/phase barriers. Each frame revalidates the captured native connection and authority.
+The whole-message ticket completes only after its final frame. Partial transfers retain at most
+two buffers per peer; complete control packets need no partial reservation. An obsolete partial
+message sends only a header-sized abort, preventing abandoned buffers from blocking later work.
+Unique progress extends the thirty-second idle window, bounded by two minutes total; duplicates
+cannot extend it. Uncertain sends still retire only the affected peer through the existing native path.
+
+Added optional bounded lossless HDZ/zlib compression with level-1 JDK and Apple system implementations.
+Input and declared output limits are checked before allocation; exact size, checksum, one stream
+and complete input consumption are required. Raw JSON remains supported, and small or incompressible
+messages stay raw. Queue budgets continue charging uncompressed bytes. Saved JSON, full-precision
+geometry, canonical hashes and Room version 6 remain unchanged. Application announcements are now
+HDL8, requiring matching participating builds; the native SDK pin/service and BLE-only path remain.
+
+Recovery heartbeat and grant reservations now stay held through terminal delivery rather than
+mere enqueue, so timer ticks cannot accumulate stale retries. Added bounded payload-size/timing
+summaries and queue gauges without endpoint/profile IDs, credentials or document/photo bytes.
+Durable majority, promises, current private proofs, consent and per-person undo remain mandatory.
+
+Canvas and read-only archive feedback now shares one lower overlay below the toolbar. Parent
+scene errors no longer move the workspace down. Reconnect/dismiss routing, distinct save/action
+priority and native permission ownership survive scene changes; Not now uses the same lower slot.
+Other source errors remain stored. Phone and desktop previews were rendered and inspected.
+
+Validation: 855 JVM tests, 584 Android host executions including 74 previews, and 13 focused native
+iOS executions pass, with zero failures/errors/skips. Android assembly, Mac packaging, the signed
+physical-iOS build, both strict app signatures and the helper's radio-free dry-run pass. New cases
+model the SDK's global serial byte executor, interleaved priority traffic, terminal receipts,
+authority revocation/abort, raw queue budgets and malformed/compression-bomb inputs. A complete
+two-person repository session accepts three 512-point full-precision strokes with live ink sharing
+a simulated 10,000-byte/second serial path without a false recovery freeze. This is a functional
+regression, not a physical latency measurement. Logical packet-loss doubles now drop a whole
+application packet consistently across physical fragmentation; existing minority privacy assertions
+remain unchanged and pass. Logs: /tmp/huddle-hdl8-functional.log,
+/tmp/huddle-native-compression-regression.log and /tmp/huddle-hdl8-ios-build.log.
+
+devicectl initially rejected both wireless installations because their paired developer tunnels
+were unavailable. The entrant left the canvas, then connected iPhone and iPad by USB in sequence.
+Both matching apps installed in place and launched successfully. Mac quit normally, received the
+matching signed bundle and reopened through LaunchServices. A merging bundle copy initially
+retained obsolete hashed JARs; signature verification caught this before launch. The bundle was
+replaced from a verified clean staging directory and its final signature passes. Application data
+was not reset. Requested a fresh Mac/iPad three-second Pencil curve and Hello there retest, retaining
+the session for about a minute. The physical drawing/stability result is pending.
+
+No live screen access, formatter/analyzer maintenance, version-catalog change, commit or push
+occurred. The entrant's devicectl preference is retained; use wireless when its developer tunnel is
+available, and explain the actual connection failure before requesting USB.
+
+
+### HDL8 physical drawing retest failed — December 2
+
+The entrant reports that Pencil drawing on iPad did not sync and the other devices lost connection. The Mac size/timing log shows roughly 0.6–0.8 seconds for many 283-byte native deliveries, increasing application queue depth, then delivery failures and native disconnects. Later recovery proposals were fenced by newer terms. These are observations, not proof of an ATT MTU or a specific native failure. Earlier passing doubles used a byte-proportional delay and did not model this large per-payload cost. The source implementation is not physically accepted; diagnosis continues without erasing saved work or weakening durable-majority authorization.
+
+## Comprehensive README and essay revision — December 2, 2026
+
+Replaced the root README with a project introduction, five linked badges, six actual Compose
+preview screenshots, platform support matrix, native setup instructions, feature walkthrough,
+architecture and persistence overview, validation commands, troubleshooting and attribution links.
+Setup covers Android, physical iPhone/iPad, macOS and the Windows/Linux private editor. It preserves
+the unsupported nearby boundaries and explicitly records the failed latest Apple drawing retest.
+The screenshot directory records preview sources, dimensions and SHA-256 hashes; these curated
+documentation images are neither test goldens nor evidence of physical multi-device operation.
+
+Rewrote `CONTEST_ESSAY.md` to exactly 300 words in a more direct, lightly humorous voice. Relevant
+offline-display and keyboard work connects the entrant's background to Huddle and shared Kotlin;
+the essay acknowledges AI assistance and outstanding real-device limitations.
+
+Validation: local README links resolve, all five badge URLs returned SVGs successfully, screenshot
+dimensions/hashes match their source record, and the rendered introduction, gallery and setup were
+visually inspected. Essay word count and scoped whitespace checks pass. This was documentation
+and existing-image curation only; no application code, Gradle build, radio acceptance or final
+formatter/analyzer result is claimed. The final maintenance gates remain deferred until feature
+coding is complete. Removed the completed README item from the unfinished contest list.
+
+### Entrant voice revision — December 2
+
+Adopted the entrant's supplied humanized essay wording and trimmed its 358 words to 300.
+Preserved the ELIZA aside, Connect Four joke and original ending; cut repeated phrasing
+while retaining the experience-to-Huddle connection, shared Kotlin explanation, AI disclosure
+and device-testing limitations. Word count and scoped whitespace checks pass; no code changed.
+
+
+### Paused by entrant — December 2
+
+The entrant asked to pause because the laptop is closing. All source edits are saved. The HDL8 physical failure remains unresolved for acceptance. Work in progress is now HDL9: ordered bounded per-peer recovery fanout, replay of an exact current durable commit to a late voter, unique-progress bounded waits, whole recovery payload compression and 484-byte frame bodies/512-byte total frames. Optional size-only native packet metrics are integrated into build preparation. A scoped 19-test run passed before the final commit-replay/frame-size/thread-visibility edits; new minority catch-up and progress-wait regressions are written but not yet run. No final functional/native build, package, installation, lint, commit or push was performed for HDL9. Resume with the new scoped regressions, then broader functional validation and matching device builds; preserve saved device work before replacement.
+
+## README voice and winning-entry benchmark — December 2, 2026
+
+Reviewed the public READMEs of four past winning entries. Huntit, Clarity and ClipWhisper are
+linked from the [current official winners list](https://kotlinconf.com/contest/); TinyComposer
+is linked from the [2025 winners announcement](https://kotlinfoundation.org/news/kmp-contest-winners/).
+These were their public repository pages as reviewed today, not frozen contest-submission copies.
+
+| Reference | Useful presentation pattern |
+| --- | --- |
+| [Clarity](https://github.com/reivaj-gg/Clarity) | Visible screenshots/demo and a dedicated walkthrough for evaluators. |
+| [Huntit](https://github.com/AdrianIkeaba/huntit) | Platform setup, named app controls and steps for trying each feature. |
+| [ClipWhisper](https://github.com/Abderrahman44/ClipWhisper_KMP) | Short motivation, an explanation of the connection flow and platform build commands. |
+| [TinyComposer](https://github.com/lemcoder/TinyComposer) | Specific control/gesture instructions and documented save behavior. |
+
+Rewrote Huddle's README in the entrant's direct first-person voice without humor or promotional
+claims. Added a starting path for one device, two physical devices and code review; strengthened
+walkthrough results and linked shared Kotlin responsibilities to actual source files. Kept the
+native setup, feature limits, all 14 fenced command/configuration/tree blocks, five badges and six
+screenshots. The latest failed Apple drawing test, unsupported adapters and pending screencast
+remain explicit. No numerical claim of being better than another entry is made.
+
+Validation: all 49 local references in rendered HTML resolve, internal navigation anchors resolve,
+image descriptions are present and the introduction, setup and source-map renders were inspected.
+Scoped whitespace checks pass. Application code and the 300-word essay were untouched; no Gradle
+or final formatter/analyzer gate ran for this documentation change. Removed the completed README
+revision claim from the unfinished contest list.
+
+
+### HDL9 resumed functional validation — December 2
+
+Resumed at the entrant’s request. The complete latest shared source passes 880 JVM tests and 527 Android host tests with zero failures/errors/skips; Android assembly and signed desktop packaging pass. The focused iOS run passes 25 native tests covering normal/recovery compression and the UIKit alert. Nine original SDK-preparer tests and eight opt-in packet-metrics overlay tests pass. Strict Mac bundle validation and the helper’s radio-free dry run pass at the unchanged pinned SDK revision.
+
+The 37-case scoped regression run covers measured-style 600 ms serial-frame overhead, full-precision three-voter convergence without campaigning, exact late minority acknowledgement after majority completion, ordered subsequent proposals, guarded current-commit replay, stale packets, unique page progress, absolute/idle deadlines, cancellation and malformed compressed payloads. These remain simulated/native-code checks; they do not establish real drawing speed or stability. The physical iOS build is in progress; HDL9 is not installed yet. The latest physical HDL8 test remains failed. No formatter/analyzer maintenance, commit or push ran.
+
+The matching physical-iOS build completed successfully, and both Apple app bundles pass strict signature verification with the stable application ID. No HDL9 installation has occurred: devicectl reports both paired mobile developer tunnels unavailable. The entrant has been asked which devices can be unlocked/kept awake and to leave open canvases before replacement. A further four-voter measured-overhead stress regression is being prepared while device access is pending.
+
+
+### Paused again by entrant — December 2
+
+The entrant requested another pause. No HDL9 app was installed or launched on any device; matching signed packages remain built locally. The entrant said iPhone and iPad are available, but the most recent devicectl list still reported their developer tunnels unavailable. No live screen access occurred.
+
+The extra four-voter stress test initially attempted drawing before the final guest completed opening. Strengthening the fixture readiness condition exposed that its acceptance call returns before native admission completes, unintentionally exercising late-membership reconfiguration. The fixture now waits for actual private admission before opening and requires connected CANVAS phase, matching document, ready editor and ACTIVE recovery under its existing thirty-second waits. The last scoped run is /tmp/huddle-hdl9-admitted-opening.log; inspect its result before continuing. These are test-only changes after the passing full functional/native builds. Do not equate earlier passing weak-readiness checks with four-device physical acceptance. Formatting/analyzers, commit, push and device replacement remain deferred.
+
+- HDL9 resumed validation: all 881 JVM tests passed, including the strengthened three- and four-voter slow-link fixtures. Updated and launched the signed Mac app (radio READY). devicectl confirmed iPhone installation, then timed out launching it. iPad install returned CoreDevice 4016. The physical Pencil retest remains pending.
+- The iPad developer connection recovered and devicectl confirmed installation of the matching HDL9 app. The iPad remote launch timed out and the iPhone reported a locked screen. Both devices can now open the updated app manually.
+
+- Physical HDL9 Mac/iPad retest: the first Pencil stroke appeared on Mac. After about five seconds the iPad dropped to Shared Studio, then returned to the canvas with an interruption notice. Back showed the Mac profile alongside the notice. Mac logged 512-byte negotiated/current packet sizes, a native failure and two disconnect events, then a fresh public identity. The callback log does not identify the triggering payload or prove the cause.
+- Updated Apple sender receipt handling, deduplicated disconnect callbacks, scoped transfer notices to their endpoint and automatically requested credential-bound session resume on host rediscovery. All 882 JVM tests passed. devicectl installed the build on iPad and iPhone. With a physical Mac host and iPad guest, Device Hub drags produced three shared objects across pauses; both diagonal lines appeared on Mac. The Mac retained a stale notice from before admission. Scoped additional helper errors to their endpoint and reinstalled the signed Mac build. Physical Apple Pencil cadence remains unmeasured.

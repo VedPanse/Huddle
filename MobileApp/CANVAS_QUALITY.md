@@ -1,6 +1,8 @@
 # Canvas validation
 
-> Current quality result (November 29, 2026): strict formatting, detekt and Qodana pass with zero findings; 316 JVM and 227 Android host executions (including 50 previews) pass, alongside Android assembly, shared iOS source compilation and desktop packaging. The post-gate manual review and undo correction are complete with no remaining actionable findings. See [the current review](HUDDLE_CODE_REVIEW.md). Dated entries below preserve earlier evidence and limitations.
+**Current HDL6 status:** implementation/integration and validation are in progress. The new restart, lineage and majority-recovery source has not completed final gates or manual review. Historical counts and clean analyzer results below apply only to their recorded snapshots.
+
+> Historical quality result (November 29, 2026, undo-correction snapshot): strict formatting, detekt and Qodana pass with zero findings; 316 JVM and 227 Android host executions (including 50 previews) pass, alongside Android assembly, shared iOS source compilation and desktop packaging. The post-gate manual review and undo correction are complete with no remaining actionable findings. See [that snapshot's review](HUDDLE_CODE_REVIEW.md). Dated entries below preserve earlier evidence and limitations.
 
 The final pre-cleanup canvas gate run passed in 57 seconds (`/tmp/huddle-canvas-gates-4.log`).
 
@@ -150,3 +152,49 @@ with safe overflow/recovery, delayed game version checks and deferred file deliv
 Independent focused follow-up reviews found no further actionable issues. The detailed report is
 [HUDDLE_CODE_REVIEW.md](HUDDLE_CODE_REVIEW.md). Shared Room version 5 migration preserves all old tables
 and records; physical acceptance of the new flows remains in `../CONTEST_ACCEPTANCE.md`.
+
+
+## HDL6 recovery, restart downloads and descendant review — November 29, 2026
+
+The current source integrates Room version 6, restart-persistent explicit-download consent/chunks,
+accepted room ancestry and durable majority recovery state. Offline merges gain an explicit target
+receipt and authenticated descendant review. Existing private drafts, archives, source bases and
+compatibility tables survive migration 5→6. Historical passing counts and zero-finding reports above
+apply to their dated snapshots only.
+
+`/tmp/huddle-recovery-native-complete.log` passes strict Spotless/ktlint, 638 JVM tests, 356 regular
+Android host tests, Android assembly, shared iOS Arm64 compilation and Mac packaging, with no failures,
+errors or skips. Separate recording covered all 64 current shared previews; the new actual phone and
+desktop recovery renders were inspected. Preview counts are not added to the regular test count.
+Deep strict Mac signature verification and the pinned helper's radio-free dry run pass.
+The pre-review detekt and Qodana scans both exit 0 with zero findings; all 557 maintained Kotlin/KTS
+files matched that snapshot. Post-gate manual review found an unproven reused endpoint entering
+recovered membership and a generic error path clearing unrelated completed intentions. Their
+corrections, fresh regression gates and final follow-up review are in progress; the passing results
+above do not validate those subsequent source changes.
+
+The integrated packaged Mac app preserved its existing profile and reopened an accepted archive read-only.
+The initial signed HDL6 iPhone build was installed in place by CLI; the review correction build is pending.
+Remaining validation uses background commands after screen access was stopped at the entrant's
+request. No new three-device, independently verified radio, range, latency or picker result is claimed.
+The F9–F15 procedures in `../CONTEST_ACCEPTANCE.md` remain Not run.
+
+## Functional completion and deferred quality maintenance — November 30, 2026
+
+The three HDL6 extensions and their admission/pending-intent corrections are implemented. The final
+functional checkpoint is `/tmp/huddle-recovery-reviewed-native.log`: 650 JVM tests and 426 Android
+host executions including 64 previews, zero failures/errors/skips, Android assembly, shared iOS
+compilation and Mac packaging. The renders remain byte-identical to their inspected versions.
+Equivalent expression/layout cleanup after that checkpoint compiles in the signed iPhone build;
+it is not claimed to have a fresh full analyzer/regression pass.
+
+`/tmp/huddle-recovery-iphone-build.log` and `/tmp/huddle-recovery-iphone-install.log` record a successful
+signed build and in-place physical-iPhone installation. No app launch, phone screen viewing or new
+device-pair acceptance occurred. The earlier Mac existing-data/profile/archive observation remains
+separate from the unrun F9–F15 radio/restart/provider procedures.
+
+**Quality maintenance is deferred until all feature coding is complete**, as requested by the entrant.
+No formatter, lint, Qodana or manual-review loop remains running. The last completed Qodana scan had
+one IncorrectFormatting diagnostic before later equivalent expression cleanup; there is no clean
+final Qodana claim. Earlier zero-finding scans retain only their dated scope. The remaining final
+quality pass is listed in `../CONTEST_TODO.md`; its ordering is recorded in `../AGENTS.md`.

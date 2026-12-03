@@ -27,9 +27,13 @@ internal class NearbyHostedActivity(
     val board: DrawingBoard get() = drawing.board
     private val admitted = linkedMapOf<String, PeerProfile>()
     private val credentials = linkedMapOf<String, String>()
+    private val logicalMembers = linkedMapOf<String, PeerProfile>()
     private val pendingHandoffResume = mutableSetOf<String>()
     val endpoints: Set<String> get() = admitted.keys.toSet()
     val hasGuests: Boolean get() = admitted.isNotEmpty()
+
+    /** Disconnected admitted voters remain in the configuration until an explicit, quorum-fenced removal. */
+    val admittedProfiles: List<PeerProfile> get() = listOf(owner) + logicalMembers.values
     val hasDisconnectedMembers: Boolean
         get() = pendingHandoffResume.isNotEmpty() || credentials.keys != admitted.values.map { it.id }.toSet()
 
@@ -50,10 +54,12 @@ internal class NearbyHostedActivity(
                     credentials.keys.firstOrNull { id -> admitted.values.none { it.id == id } }
                         ?: error("This room already has eight people.")
                 credentials.remove(inactive)
+                logicalMembers.remove(inactive)
             }
             credentials[profile.id] = uuid4().toString().replace("-", "")
         }
         admitted[endpointId] = profile
+        logicalMembers[profile.id] = profile
         studio.mark(profile.id, NearbyInvitationStatus.JOINED)
     }
 
@@ -75,6 +81,7 @@ internal class NearbyHostedActivity(
     ): Boolean {
         val removed = admitted.remove(endpointId) ?: return false
         if (revoke) credentials.remove(removed.id)
+        if (revoke) logicalMembers.remove(removed.id)
         if (revoke) pendingHandoffResume -= removed.id
         studio.mark(removed.id, if (revoke) NearbyInvitationStatus.LEFT else NearbyInvitationStatus.UNAVAILABLE)
         return true
@@ -85,6 +92,7 @@ internal class NearbyHostedActivity(
         val endpoint = admitted.entries.firstOrNull { it.value.id == profileId }?.key
         endpoint?.let { admitted.remove(it) }
         credentials.remove(profileId)
+        logicalMembers.remove(profileId)
         pendingHandoffResume -= profileId
         studio.remove(profileId)
         return endpoint
@@ -98,6 +106,7 @@ internal class NearbyHostedActivity(
         val previous = admitted[endpointId] ?: return
         require(previous.id == profile.id)
         admitted[endpointId] = profile
+        logicalMembers[profile.id] = profile
     }
 
     fun updateOwner(profile: PeerProfile) {
@@ -151,6 +160,32 @@ internal class NearbyHostedActivity(
             listOf(Participant(owner.id, owner.displayName)) + admitted.values.map { Participant(it.id, it.displayName) }
 
     companion object {
+        /** A crashed authority's admitted roster remains logical membership even while some channels are absent. */
+        fun fromRecovery(
+            owner: PeerProfile,
+            id: String,
+            members: Map<String, PeerProfile>,
+            credentials: Map<String, String>,
+            dormantProfiles: List<PeerProfile>,
+        ): NearbyHostedActivity {
+            val activeIds = members.values.map { it.id }.toSet()
+            val dormantIds = dormantProfiles.map { it.id }.toSet()
+            require(activeIds.intersect(dormantIds).isEmpty() && credentials.keys == activeIds + dormantIds)
+            require(credentials.size < NearbyLimits.MAX_PARTICIPANTS)
+            credentials.values.forEach { value ->
+                require(value.length == RESUME_CREDENTIAL_LENGTH && value.all { it in '0'..'9' || it in 'a'..'f' })
+            }
+            return fromHandoff(owner, id, members, credentials.filterKeys { it in activeIds }).also { activity ->
+                dormantProfiles.forEach { profile ->
+                    require(profile.id != owner.id)
+                    activity.logicalMembers[profile.id] = profile
+                    activity.credentials[profile.id] = credentials.getValue(profile.id)
+                    activity.studio.select(profile)
+                    activity.studio.mark(profile.id, NearbyInvitationStatus.UNAVAILABLE)
+                }
+            }
+        }
+
         /** Installs only proof-bound peers after the old host's irreversible promotion decision. */
         fun fromHandoff(
             owner: PeerProfile,

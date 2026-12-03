@@ -77,14 +77,11 @@ class CanvasOfflineMergeRuntimeTest {
                 assertEquals(1, mergeRequests().size)
                 assertTrue(mergeRequests().single().requestAck)
                 assertTrue(state.offline.isWorking)
-                assertEquals(
-                    "Approved offline work",
-                    (
-                        host.repository.canvasState.value.document.elements
-                            .single()
-                            .content as CanvasContent.Note
-                    ).text,
-                )
+                val acceptedNote =
+                    host.repository.canvasState.value.document.elements
+                        .single()
+                        .content as CanvasContent.Note
+                assertEquals("Approved offline work", acceptedNote.text)
                 assertNull(branches.get(draft.id, guest.id).getOrThrow()?.mergedLocalRevision)
                 assertEquals(privateJson, storage.get(draft.id).getOrThrow()?.documentJson)
 

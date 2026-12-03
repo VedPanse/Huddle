@@ -412,14 +412,15 @@ class HuddleCanvasViewModelTest {
             ).getOrThrow()
     }
 
-    private fun noteText(saved: CanvasSavedWork): String =
-        (
+    private fun noteText(saved: CanvasSavedWork): String {
+        val note =
             CanvasDocumentCodec
                 .decode(saved.documentJson)
                 .elements
                 .single()
                 .content as CanvasContent.Note
-        ).text
+        return note.text
+    }
 
     private fun addNote(
         viewModel: HuddleViewModel,
@@ -466,11 +467,12 @@ internal class RuntimeCanvasWorkDao : CanvasSavedWorkDao {
         rows.value.values
             .filter { row ->
                 val people = row.toModel().participants
-                row.kind == CanvasSavedWorkKind.HUDDLE.name && people.map { it.id }.toSet().containsAll(participantIds) &&
-                    (
-                        beforeUpdatedAt == null || row.updatedAtEpochMillis < beforeUpdatedAt ||
-                            (row.updatedAtEpochMillis == beforeUpdatedAt && row.id < requireNotNull(beforeId))
-                    )
+                val matchesGroup = row.kind == CanvasSavedWorkKind.HUDDLE.name && people.map { it.id }.toSet().containsAll(participantIds)
+                if (!matchesGroup) return@filter false
+                val beforeCursor =
+                    beforeUpdatedAt == null || row.updatedAtEpochMillis < beforeUpdatedAt ||
+                        (row.updatedAtEpochMillis == beforeUpdatedAt && row.id < requireNotNull(beforeId))
+                beforeCursor
             }.sortedWith(compareByDescending<CanvasSavedWorkEntity> { it.updatedAtEpochMillis }.thenByDescending { it.id })
             .take(limit)
             .map { row ->

@@ -54,6 +54,7 @@ class CanvasOfflineCopyRuntimeTest {
                 returnLive()
 
                 val savedDraft = assertNotNull(storage.get(draft.id).getOrThrow())
+                assertEquals(draft.participants, savedDraft.participants)
                 assertEquals(privateDocument, CanvasDocumentCodec.decode(savedDraft.documentJson))
                 assertEquals(CanvasSavedWorkKind.DRAFT, savedDraft.kind)
                 assertEquals("A private improvement", (privateDocument.elements.single().content as CanvasContent.Note).text)
@@ -61,7 +62,16 @@ class CanvasOfflineCopyRuntimeTest {
                 assertEquals(guest.repository.canvasState.value.document, state.shared.document)
                 assertFalse(modes.last())
                 assertNotNull(branches.get(draft.id, guest.id).getOrThrow())
+                await { state.offline.pending.map { it.id } == listOf(draft.id) }
                 assertEquals(listOf(draft.id), state.offline.pending.map { it.id })
+                runtime.openSaved(draft.id)
+                editPrivateNote("A private improvement after reopening")
+                returnLive()
+                val reopened = assertNotNull(storage.get(draft.id).getOrThrow())
+                assertEquals(draft.participants, reopened.participants)
+                review(draft.id)
+                val eligible = assertNotNull(state.offline.review)
+                assertTrue(eligible.resolution.canApply && eligible.resolution.hasChanges)
                 assertTrue(errors.isEmpty())
             }
         }

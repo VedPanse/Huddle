@@ -162,13 +162,11 @@ internal class CanvasExportObjectPainter(
             )
             when (val widget = content.widget) {
                 is CanvasWidget.Vote -> {
-                    text(
-                        widget.question + "\n\n" +
-                            widget.options
-                                .mapIndexed { index, option ->
-                                    "$option  ·  ${widget.votes.values.count { it == index }}"
-                                }.joinToString("\n"),
-                    )
+                    val options =
+                        widget.options
+                            .mapIndexed { index, option -> "$option  ·  ${widget.votes.values.count { it == index }}" }
+                            .joinToString("\n")
+                    text("${widget.question}\n\n$options")
                 }
 
                 is CanvasWidget.Timer -> {

@@ -105,6 +105,7 @@ data class CanvasPreviewRequest(
     @SerialName("activity_id") override val activityId: String,
     @SerialName("element") val element: String?,
     @SerialName("game_id") val gameId: String? = null,
+    @SerialName("ink") val ink: CanvasInkEnvelope? = null,
 ) : CanvasWireMessage
 
 @Serializable
@@ -114,7 +115,28 @@ data class CanvasPreviewResponse(
     @SerialName("person_id") val personId: String,
     @SerialName("element") val element: String?,
     @SerialName("game_id") val gameId: String? = null,
+    @SerialName("ink") val ink: CanvasInkEnvelope? = null,
 ) : CanvasWireMessage
+
+/** HDL7 transient scope is bound to private admission; public profile IDs are insufficient. */
+@Serializable
+data class CanvasInkScope(
+    @SerialName("document_id") val documentId: String,
+    @SerialName("generation") val generation: Long,
+    @SerialName("authority_token") val authorityToken: String,
+    @SerialName("connection_token") val connectionToken: String,
+    @SerialName("turn_index") val turnIndex: Int? = null,
+)
+
+/** Terminal markers carry no geometry and cannot be conflated with a following gesture. */
+@Serializable
+data class CanvasInkEnvelope(
+    @SerialName("scope") val scope: CanvasInkScope,
+    @SerialName("gesture_id") val gestureId: String,
+    @SerialName("gesture_ordinal") val gestureOrdinal: Long,
+    @SerialName("sequence") val sequence: Long,
+    @SerialName("phase") val phase: String,
+)
 
 @Serializable
 @SerialName("canvas_asset_request")
@@ -146,4 +168,5 @@ data class CanvasErrorResponse(
     @SerialName("operation_id") val operationId: String,
     @SerialName("message") val message: String,
     @SerialName("refresh_required") val refreshRequired: Boolean = true,
+    @SerialName("definitive") val definitive: Boolean = false,
 ) : CanvasWireMessage

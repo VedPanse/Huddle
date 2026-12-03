@@ -1,10 +1,12 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
+import com.kotlinfoundation.koko.data.repository.CanvasTransferCheckpointRepository
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.CanvasAssetLimits
 import com.kotlinfoundation.koko.domain.model.CanvasAssetTransferProgress
 import com.kotlinfoundation.koko.domain.model.CanvasAssetTransferStatus
+import com.kotlinfoundation.koko.domain.model.CanvasTransferResource
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.drawing.requireValidDrawingId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,7 @@ internal class CanvasFileTransferSession(
     val queue: (CanvasRoomTransfer) -> Unit,
     val stored: suspend (CanvasAsset) -> Unit,
     val ensureTicker: () -> Unit,
+    checkpoints: CanvasTransferCheckpointRepository? = null,
 ) {
     val incoming = mutableMapOf<String, CanvasIncomingFile>()
     val requests = mutableMapOf<String, DownloadIntent>()
@@ -27,6 +30,7 @@ internal class CanvasFileTransferSession(
     val chunks = CanvasBlobAssembler(nowMillis)
     private val retired = linkedSetOf<Pair<String, String>>()
     var awaitingSnapshot = false
+    val persistence = CanvasFilePersistence(this, checkpoints)
 
     fun clear() {
         incoming.clear()
@@ -36,6 +40,7 @@ internal class CanvasFileTransferSession(
         chunks.clear()
         retired.clear()
         awaitingSnapshot = false
+        persistence.clearMemory()
         state.value = state.value.copy(assetTransfers = emptyMap(), availableFileIds = emptySet())
     }
 
@@ -65,12 +70,16 @@ internal class CanvasFileTransferSession(
         return generation == context().generation && (peerId to transferId) !in retired
     }
 
-    fun receiveOffer(
+    suspend fun receiveOffer(
         endpoint: String,
         offer: CanvasFileOfferResponse,
     ): CanvasIncomingFile {
         val peerId = peer(endpoint)
         val manifest = offer.manifest
+        val checkpoint = persistence.pinOffer(offer, peerId)
+        require(offer.activityId == context().activityId && offer.generation == context().generation && peer(endpoint) == peerId) {
+            "The admitted canvas changed before this file could resume."
+        }
         val previous = incoming[manifest.assetId]
         if (previous != null) {
             require(previous.peerId == peerId && previous.manifest == manifest && previous.generation == offer.generation) {
@@ -80,6 +89,8 @@ internal class CanvasFileTransferSession(
             previous.endpoint = endpoint
             previous.transferId = offer.transferId
             previous.lastActivityMillis = nowMillis()
+            previous.checkpointId = checkpoint?.id
+            previous.checkpointScope = checkpoint?.scope
             return previous
         }
         require(incoming.size < MAX_INCOMING_FILES && incoming.values.none { it.peerId == peerId }) {
@@ -89,6 +100,8 @@ internal class CanvasFileTransferSession(
             "File download buffers are busy. Retry shortly."
         }
         return CanvasIncomingFile(peerId, endpoint, offer.transferId, manifest, offer.generation, nowMillis()).also {
+            it.checkpointId = checkpoint?.id
+            it.checkpointScope = checkpoint?.scope
             incoming[manifest.assetId] = it
         }
     }
@@ -140,6 +153,8 @@ internal class CanvasFileTransferSession(
         val generation: Long,
         var transferId: String,
         var lastActivityMillis: Long,
+        val checkpointId: String? = null,
+        val resource: CanvasTransferResource? = null,
     )
 
     class DeferredRequest(

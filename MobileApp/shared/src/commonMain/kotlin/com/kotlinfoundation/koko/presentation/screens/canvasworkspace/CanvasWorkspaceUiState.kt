@@ -105,6 +105,8 @@ data class CanvasWorkspaceSharedState(
     val canStartGame: Boolean = false,
     val canPassHosting: Boolean = false,
     val replay: CanvasReplay? = null,
+    val recoveryMessage: String? = null,
+    val isOpening: Boolean = false,
 )
 
 enum class CanvasTool { DRAW, SELECT, HAND, ERASER, HIGHLIGHTER }
@@ -164,6 +166,7 @@ data class CanvasWorkspaceUiState(
     val strokeWidth: Double = 3.0,
     val selection: Set<String> = emptySet(),
     val draft: CanvasElement? = null,
+    val inkDraft: CanvasInkDraft? = null,
     val optimistic: Map<String, CanvasElement?> = emptyMap(),
     val selectionBox: CanvasBounds? = null,
     val editor: CanvasTextEditor? = null,

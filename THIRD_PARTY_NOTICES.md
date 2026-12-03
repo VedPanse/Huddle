@@ -63,3 +63,9 @@ implementation does not replace Nearby's secure connection core.
 The isolated `MobileApp/nearby-gatt/` development helper pins Bleak 3.1.0 and documents its upstream
 MIT license and OS dependencies. Bleak is not added to application dependencies or distributions;
 package/license review remains part of eventual native integration.
+
+## Apple Nearby source overlays
+
+Huddle uses Google's Nearby SDK at `a2ba4a485152f4ea648e56ab09d4a1a27311487b` under Apache-2.0. The tracked overlay in `MobileApp/nearby-apple-patches/` makes the existing Apple GATT connection deadline apply when L2CAP is disabled, and extends upstream native regression tests. Original license headers remain intact. The manifest pins the exact revision and upstream/patched file digests; the build preparer refuses unrelated source changes. No additional transport mode or Nearby feature flag is enabled. See [the patch and build instructions](MobileApp/nearby-apple-patches/README.md) and [the pinned upstream license](https://github.com/google/nearby/blob/a2ba4a485152f4ea648e56ab09d4a1a27311487b/LICENSE).
+
+The second tracked overlay, `0002-weave-packet-metrics.patch` (December 2, 2026), adds optional size-only diagnostics to three upstream Apple Weave implementation files. It reports negotiated/current packet sizes only when `HUDDLE_BLE_PACKET_METRICS=1`; it does not change negotiation or delivery. Its separate manifest verifies exact upstream/patched hashes at the same pinned revision. The original Google license headers remain intact.

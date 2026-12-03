@@ -54,6 +54,11 @@ sealed interface CanvasWorkspaceUiEvent {
         val point: CanvasPoint,
     ) : CanvasWorkspaceUiEvent
 
+    /** Chronological coalesced native samples followed by the current/release position. */
+    data class PointerSamples(
+        val points: List<CanvasPoint>,
+    ) : CanvasWorkspaceUiEvent
+
     data object PointerUp : CanvasWorkspaceUiEvent
 
     data object CancelGesture : CanvasWorkspaceUiEvent

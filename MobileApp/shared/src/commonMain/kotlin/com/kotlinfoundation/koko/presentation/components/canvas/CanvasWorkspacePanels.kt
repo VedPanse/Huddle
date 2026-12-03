@@ -40,9 +40,8 @@ internal fun BoxScope.CanvasWorkspacePanels(
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
     compact: Boolean,
     topInset: Dp,
-    narrow: Boolean,
 ) {
-    if (state.panel != CanvasPanel.NONE) {
+    if (state.panel != CanvasPanel.NONE && state.panel != CanvasPanel.MORE) {
         CanvasInspector(
             Modifier
                 .align(if (compact || state.panel == CanvasPanel.DRAW) Alignment.BottomCenter else Alignment.TopEnd)
@@ -71,7 +70,7 @@ internal fun BoxScope.CanvasWorkspacePanels(
                 ).testTag("canvas-panel"),
         ) {
             CanvasPanelHeader(state, onEvent)
-            CanvasPanelBody(state, onEvent, narrow)
+            CanvasPanelBody(state, onEvent)
         }
     }
     CanvasClearDialog(state, onEvent)
@@ -112,7 +111,7 @@ private fun CanvasExportPanel(
 }
 
 @Composable
-private fun CanvasMorePanel(
+internal fun CanvasMorePanel(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
     narrow: Boolean,
@@ -226,7 +225,6 @@ private fun CanvasPanelHeader(
 private fun CanvasPanelBody(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
-    narrow: Boolean,
 ) {
     when (state.panel) {
         CanvasPanel.DRAW -> {
@@ -263,9 +261,7 @@ private fun CanvasPanelBody(
             CanvasExportPanel(state, onEvent)
         }
 
-        CanvasPanel.MORE -> {
-            CanvasMorePanel(state, onEvent, narrow)
-        }
+        CanvasPanel.MORE -> Unit // The document menu is anchored to its own trigger in the header.
 
         CanvasPanel.REPLAY -> {
             CanvasReplayPanel(state, onEvent)

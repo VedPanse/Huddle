@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,24 +34,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.generated.resources.Res
-import com.kotlinfoundation.koko.generated.resources.canvas_new_draft
 import com.kotlinfoundation.koko.generated.resources.canvas_saved_more
 import com.kotlinfoundation.koko.generated.resources.canvas_start_private
 import com.kotlinfoundation.koko.generated.resources.nearby_cancel_huddle
 import com.kotlinfoundation.koko.generated.resources.nearby_create_huddle
 import com.kotlinfoundation.koko.generated.resources.nearby_empty_caption
-import com.kotlinfoundation.koko.generated.resources.nearby_empty_title
 import com.kotlinfoundation.koko.generated.resources.nearby_invitation_caption
 import com.kotlinfoundation.koko.generated.resources.nearby_invitation_title
 import com.kotlinfoundation.koko.generated.resources.nearby_join_activity
 import com.kotlinfoundation.koko.generated.resources.nearby_not_now
 import com.kotlinfoundation.koko.generated.resources.nearby_people_caption
+import com.kotlinfoundation.koko.generated.resources.nearby_searching
+import com.kotlinfoundation.koko.generated.resources.nearby_discovery_paused
+import com.kotlinfoundation.koko.generated.resources.nearby_start_searching
 import com.kotlinfoundation.koko.generated.resources.nearby_unavailable
 import com.kotlinfoundation.koko.generated.resources.orbital_history_empty
 import com.kotlinfoundation.koko.generated.resources.orbital_history_empty_caption
@@ -58,6 +65,9 @@ import com.kotlinfoundation.koko.generated.resources.orbital_history_scroll
 import com.kotlinfoundation.koko.generated.resources.orbital_past_huddles
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiEvent
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiState
+import com.kotlinfoundation.koko.presentation.screens.huddle.NearbyDiscoveryStatus
+import com.kotlinfoundation.koko.presentation.screens.huddle.discoveryStatus
+import com.kotlinfoundation.koko.util.isDesktopPlatform
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,26 +78,29 @@ internal fun OrbitalNearbyScene(
     onEvent: (HuddleUiEvent) -> Unit,
     modifier: Modifier = Modifier,
     grid: LazyGridState = rememberLazyGridState(),
+    walletHistory: Boolean? = null,
 ) {
     if (state.nearby == null) return
     val scope = rememberCoroutineScope()
+    val textScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val wallet = walletHistory ?: (!isDesktopPlatform && minOf(maxWidth, maxHeight) < 600.dp)
         LazyVerticalGrid(
             state = grid,
-            columns = GridCells.Adaptive(if (maxWidth >= 900.dp) 200.dp else 152.dp),
+            columns = if (wallet) GridCells.Fixed(1) else GridCells.Adaptive((if (maxWidth >= 900.dp) 200.dp else 152.dp) * textScale),
             modifier =
                 Modifier
                     .widthIn(max = 1120.dp)
                     .fillMaxSize()
                     .padding(horizontal = 24.dp)
                     .testTag("nearby-history-grid"),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (wallet) 0.dp else 24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "nearby-hero", span = { GridItemSpan(maxLineSpan) }) {
                 NearbyHomeHero(state, onEvent, maxHeight, onHistory = { scope.launch { grid.animateScrollToItem(1) } })
             }
-            nearbyHistory(state, onEvent)
+            nearbyHistory(state, onEvent, wallet, textScale)
         }
     }
 }
@@ -145,9 +158,9 @@ private fun NearbyStartActions(
             enabled = !state.isWorking,
             loading = state.isWorking,
         )
-    } else {
+    } else if (!nearby.isSupported) {
         Text(
-            stringResource(if (nearby.isSupported) Res.string.nearby_empty_title else Res.string.nearby_unavailable),
+            stringResource(Res.string.nearby_unavailable),
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
@@ -162,7 +175,50 @@ private fun NearbyStartActions(
             modifier = Modifier.widthIn(max = 520.dp),
         )
     }
+    NearbyDiscoveryIndicator(nearby.discoveryStatus(), onEvent, !state.isWorking)
     NearbySecondaryActions(state, onEvent)
+}
+
+/** Quiet activity feedback stays beside the home invitation rather than becoming a connection badge. */
+@Composable
+internal fun NearbyDiscoveryIndicator(
+    status: NearbyDiscoveryStatus,
+    onEvent: (HuddleUiEvent) -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val label =
+        when (status) {
+            NearbyDiscoveryStatus.SEARCHING -> Res.string.nearby_searching
+            NearbyDiscoveryStatus.PAUSED -> Res.string.nearby_discovery_paused
+            NearbyDiscoveryStatus.HIDDEN -> return
+        }
+    Row(
+        modifier.padding(top = 16.dp).testTag("nearby-discovery-status").semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (status == NearbyDiscoveryStatus.SEARCHING) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(14.dp).testTag("nearby-searching-indicator"),
+                color = HuddleStyle.colors.muted,
+                strokeWidth = 1.5.dp,
+            )
+        }
+        Text(stringResource(label), color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelMedium)
+        if (status == NearbyDiscoveryStatus.PAUSED) {
+            TextButton(
+                onClick = { onEvent(HuddleUiEvent.StartDiscovery) },
+                enabled = enabled,
+                modifier = Modifier.huddlePointer(enabled).testTag("nearby-start-searching"),
+            ) {
+                Text(
+                    stringResource(Res.string.nearby_start_searching),
+                    color = HuddleStyle.colors.ink,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -200,12 +256,18 @@ private fun NearbySecondaryActions(
 private fun LazyGridScope.nearbyHistory(
     state: HuddleUiState,
     onEvent: (HuddleUiEvent) -> Unit,
+    wallet: Boolean,
+    textScale: Float,
 ) {
     item(key = "history-heading", span = { GridItemSpan(maxLineSpan) }) {
-        NearbyHistoryHeading(state, onEvent)
+        NearbyHistoryHeading(state)
     }
-    nearbySavedCanvases(state, onEvent)
-    nearbyLegacyHistory(state, onEvent)
+    if (wallet) {
+        nearbyHistoryWallet(state, onEvent, textScale)
+    } else {
+        nearbySavedCanvases(state, onEvent)
+        nearbyLegacyHistory(state, onEvent)
+    }
     item(key = "history-footer", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(48.dp)) }
 }
 
@@ -270,20 +332,9 @@ private fun LazyGridScope.nearbyLegacyHistory(
 @Composable
 private fun NearbyHistoryHeading(
     state: HuddleUiState,
-    onEvent: (HuddleUiEvent) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(top = 36.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(Res.string.orbital_past_huddles), style = MaterialTheme.typography.titleLarge)
-        TextButton(
-            onClick = {
-                onEvent(HuddleUiEvent.NewPrivateCanvas)
-            },
-            enabled = !state.isWorking && !state.isWaitingStudio,
-            modifier =
-                Modifier.huddlePointer(
-                    !state.isWorking && !state.isWaitingStudio,
-                ),
-        ) { Text(stringResource(Res.string.canvas_new_draft)) }
         if (state.history.isEmpty() && state.savedCanvases.isEmpty()) {
             Text(stringResource(Res.string.orbital_history_empty), style = MaterialTheme.typography.bodyMedium)
             Text(

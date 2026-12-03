@@ -1,0 +1,129 @@
+--- a/internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Central/GNSCentralPeerManager.m
++++ b/internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Central/GNSCentralPeerManager.m
+@@ -15,6 +15,16 @@
+ #import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Central/GNSCentralPeerManager.h"
+ 
+ #import "internal/platform/implementation/apple/Log/GNCLogger.h"
++// HUDDLE_PACKET_METRICS_BEGIN
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++static BOOL GNSHuddlePacketMetricsEnabled(void) {
++  const char *value = getenv("HUDDLE_BLE_PACKET_METRICS");
++  return value != NULL && strcmp(value, "1") == 0;
++}
++// HUDDLE_PACKET_METRICS_END
+ #import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Central/GNSCentralManager+Private.h"
+ #import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Central/GNSCentralManager.h"
+ #import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Central/GNSCentralPeerManager+Private.h"
+@@ -735,6 +745,14 @@
+   NSUInteger maxWriteLength =
+       [_socket.peerAsPeripheral maximumWriteValueLengthForType:CBCharacteristicWriteWithResponse];
+   _socket.packetSize = MIN(packet.packetSize, maxWriteLength);
++  // HUDDLE_PACKET_METRICS_BEGIN
++  if (GNSHuddlePacketMetricsEnabled()) {
++    fprintf(stderr, "huddle_weave role=central phase=negotiated offered_bytes=%u "
++                    "negotiated_bytes=%u current_bytes=%lu\n",
++            (unsigned int)packet.packetSize, (unsigned int)_socket.packetSize,
++            (unsigned long)maxWriteLength);
++  }
++  // HUDDLE_PACKET_METRICS_END
+   [_socket didConnect];
+   if (packet.data) {
+     // According to the Weave BLE protocol the data received during the connection handshake should
+--- a/internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Peripheral/GNSPeripheralServiceManager.m
++++ b/internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Peripheral/GNSPeripheralServiceManager.m
+@@ -15,6 +15,16 @@
+ #import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Peripheral/GNSPeripheralServiceManager+Private.h"
+ 
+ #import "internal/platform/implementation/apple/Log/GNCLogger.h"
++// HUDDLE_PACKET_METRICS_BEGIN
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++static BOOL GNSHuddlePacketMetricsEnabled(void) {
++  const char *value = getenv("HUDDLE_BLE_PACKET_METRICS");
++  return value != NULL && strcmp(value, "1") == 0;
++}
++// HUDDLE_PACKET_METRICS_END
+ #import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Peripheral/GNSPeripheralManager+Private.h"
+ #import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Shared/CBATTRequest+GNSATTRequest.h"
+ #import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Shared/GNSATTRequest.h"
+@@ -537,6 +547,14 @@
+   } else {
+     socket.packetSize = MIN(packet.maxPacketSize, [self socketMaximumUpdateValueLength:socket]);
+   }
++  // HUDDLE_PACKET_METRICS_BEGIN
++  if (GNSHuddlePacketMetricsEnabled()) {
++    fprintf(stderr, "huddle_weave role=peripheral phase=negotiated offered_bytes=%u "
++                    "negotiated_bytes=%u current_bytes=%lu\n",
++            (unsigned int)packet.maxPacketSize, (unsigned int)socket.packetSize,
++            (unsigned long)[self socketMaximumUpdateValueLength:socket]);
++  }
++  // HUDDLE_PACKET_METRICS_END
+   if (_shouldAcceptSocketHandler(socket)) {
+     _sockets[socket.peerIdentifier] = socket;
+ 
+--- a/internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Shared/GNSSocket.m
++++ b/internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Shared/GNSSocket.m
+@@ -15,6 +15,16 @@
+ #import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Shared/GNSSocket+Private.h"
+ 
+ #import "internal/platform/implementation/apple/Log/GNCLogger.h"
++// HUDDLE_PACKET_METRICS_BEGIN
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++static BOOL GNSHuddlePacketMetricsEnabled(void) {
++  const char *value = getenv("HUDDLE_BLE_PACKET_METRICS");
++  return value != NULL && strcmp(value, "1") == 0;
++}
++// HUDDLE_PACKET_METRICS_END
+ #import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Shared/GNSWeavePacket.h"
+ 
+ typedef void (^GNSIncomingChunkReceivedBlock)(NSData *incomingData);
+@@ -22,6 +32,11 @@
+ @interface GNSSocket () {
+   NSMutableData *_incomingBuffer;
+   id _peer;
++  // HUDDLE_PACKET_METRICS_BEGIN
++  BOOL _huddleMetricFirstDataSeen;
++  BOOL _huddleMetricLimitChangeSeen;
++  NSUInteger _huddleMetricFirstCurrentBytes;
++  // HUDDLE_PACKET_METRICS_END
+ }
+ 
+ // Handler to generate a chunk for sending data. When the bluetooth stack is ready to send
+@@ -66,6 +81,29 @@
+     callCompletion(GNSErrorWithCode(GNSErrorOperationInProgress));
+     return;
+   }
++  // HUDDLE_PACKET_METRICS_BEGIN
++  if (GNSHuddlePacketMetricsEnabled() && self.isConnected) {
++    const BOOL centralRole = [_peer isKindOfClass:[CBPeripheral class]];
++    const NSUInteger currentBytes = centralRole
++        ? [(CBPeripheral *)_peer maximumWriteValueLengthForType:CBCharacteristicWriteWithResponse]
++        : [(CBCentral *)_peer maximumUpdateValueLength];
++    const BOOL firstData = !_huddleMetricFirstDataSeen;
++    const BOOL changedLimit = _huddleMetricFirstDataSeen && !_huddleMetricLimitChangeSeen &&
++                              currentBytes != _huddleMetricFirstCurrentBytes;
++    if (firstData || changedLimit) {
++      fprintf(stderr, "huddle_weave role=%s phase=%s negotiated_bytes=%u current_bytes=%lu\n",
++              centralRole ? "central" : "peripheral",
++              firstData ? "first_data" : "current_limit_changed",
++              (unsigned int)self.packetSize, (unsigned long)currentBytes);
++      if (firstData) {
++        _huddleMetricFirstDataSeen = YES;
++        _huddleMetricFirstCurrentBytes = currentBytes;
++      } else {
++        _huddleMetricLimitChangeSeen = YES;
++      }
++    }
++  }
++  // HUDDLE_PACKET_METRICS_END
+   data = [data copy];
+   NSUInteger totalDataSize = data.length;
+   GNCLoggerInfo(@"Sending data with size %lu", (unsigned long)totalDataSize);

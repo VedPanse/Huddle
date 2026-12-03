@@ -1,6 +1,7 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
 import com.benasher44.uuid.uuid4
+import com.kotlinfoundation.koko.domain.model.CanvasHuddleLineageLimits
 import kotlin.io.encoding.Base64
 
 /** Reassembles bounded logical documents/assets without raising the native control-frame limit. */
@@ -64,6 +65,9 @@ class CanvasBlobAssembler(
                 packet.metadata.encodeToByteArray().size <= MAX_METADATA_BYTES,
         ) { "Invalid canvas transfer metadata." }
         if (packet.kind == "asset") require(packet.total <= MAX_ASSET_BYTES) { "The asset is too large." }
+        if (packet.kind == "lineage") {
+            require(packet.total <= CanvasHuddleLineageLimits.MAX_ENCODED_BYTES) { "The huddle ancestry is too large." }
+        }
         if (packet.kind == "file_chunk") require(packet.total <= FILE_CHUNK_BYTES) { "The file page is too large." }
         if (packet.kind == "game_document") require(packet.total <= MAX_GAME_DOCUMENT_BYTES) { "The round drawing is too large." }
         require(
@@ -107,26 +111,32 @@ class CanvasBlobAssembler(
     )
 
     companion object {
-        const val CHUNK_BYTES = 12 * 1024
+        const val CHUNK_BYTES = 2 * 1024
         const val MAX_BYTES = 8 * 1024 * 1024
         private const val MAX_BUFFERED_BYTES = 16L * 1024 * 1024
-        private val KINDS = setOf("document", "asset", "game_document", "game_projection", "file_chunk")
+        private val KINDS = setOf("document", "lineage", "asset", "game_document", "game_projection", "file_chunk")
 
-        fun split(
+        fun split(activityId: String, kind: String, metadata: String, bytes: ByteArray): List<CanvasBlobResponse> =
+            pages(activityId, kind, metadata, bytes).toList()
+
+        fun pages(
             activityId: String,
             kind: String,
             metadata: String,
             bytes: ByteArray,
-        ): List<CanvasBlobResponse> {
+        ): Sequence<CanvasBlobResponse> {
             require(
                 kind in KINDS && bytes.size in 1..MAX_BYTES && metadata.encodeToByteArray().size <= MAX_METADATA_BYTES,
             ) { "The canvas transfer is too large." }
             if (kind == "asset") require(bytes.size <= MAX_ASSET_BYTES) { "The asset is too large." }
+            if (kind == "lineage") {
+                require(bytes.size <= CanvasHuddleLineageLimits.MAX_ENCODED_BYTES) { "The huddle ancestry is too large." }
+            }
             if (kind == "file_chunk") require(bytes.size <= FILE_CHUNK_BYTES) { "The file page is too large." }
             if (kind == "game_document") require(bytes.size <= MAX_GAME_DOCUMENT_BYTES) { "The round drawing is too large." }
             val id = uuid4().toString()
             val count = (bytes.size + CHUNK_BYTES - 1) / CHUNK_BYTES
-            return List(count) { index ->
+            return (0 until count).asSequence().map { index ->
                 val start = index * CHUNK_BYTES
                 CanvasBlobResponse(
                     activityId,

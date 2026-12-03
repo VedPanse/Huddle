@@ -22,6 +22,8 @@ internal class NearbyCanvasSubmission(
     private val executor: BackgroundExecutor,
     private val operations: Mutex,
     private val canvas: CanvasRoomBridge,
+    private val nowMillis: () -> Long,
+    private val lastProgress: () -> Long,
     private val validateSubmission: () -> Unit,
 ) {
     suspend fun submit(command: CanvasCommand): Result<Long> =
@@ -32,7 +34,9 @@ internal class NearbyCanvasSubmission(
                     canvas.beginConfirmed(command)
                 }
             try {
-                val receipt = withTimeout(CANVAS_CONFIRMATION_TIMEOUT_MILLIS.milliseconds) { pending.receipt.await() }
+                val receipt = pending.receipt.awaitNearbyProgress(
+                    CANVAS_CONFIRMATION_TIMEOUT_MILLIS, RECOVERY_TRANSFER_TIMEOUT_MILLIS, nowMillis, lastProgress,
+                )
                 require(receipt.accepted) { receipt.error ?: "The host rejected this edit." }
                 Result.success(receipt.revision)
             } catch (_: TimeoutCancellationException) {

@@ -4,6 +4,7 @@ import com.benasher44.uuid.uuid4
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.CanvasAssetTransferProgress
 import com.kotlinfoundation.koko.domain.model.CanvasAssetTransferStatus
+import com.kotlinfoundation.koko.domain.model.CanvasTransferCheckpoint
 import com.kotlinfoundation.koko.domain.model.immutableCanvasAssetBytes
 import kotlinx.coroutines.CancellationException
 
@@ -15,6 +16,7 @@ internal class CanvasFileRequests(
         val card = session.fileCard(id)
         val repository = requireNotNull(session.assets) { "Media storage is unavailable." }
         if (repository.availableFileIds(setOf(id)).getOrThrow().contains(id)) {
+            session.persistence.cancel(id)
             session.state.value = session.state.value.copy(availableFileIds = session.state.value.availableFileIds + id)
         } else if (session.context().isHost) {
             check(id in session.incoming) { UNAVAILABLE_MEDIA_MESSAGE }
@@ -29,8 +31,31 @@ internal class CanvasFileRequests(
     ) {
         val endpoint = requireNotNull(session.context().hostEndpoint) { "Reconnect to the admitted host to download this file." }
         val peerId = session.peer(endpoint)
-        if (id in session.requests) return
+        if (id in session.requests) {
+            if (!session.awaitingSnapshot && session.state.value.assetTransfers[id]
+                    ?.status == CanvasAssetTransferStatus.PAUSED
+            ) {
+                resume()
+            }
+            return
+        }
         require(session.requests.isEmpty()) { "Finish or cancel the current file download first." }
+        val checkpoint = session.persistence.begin(id)
+        if (id in session.state.value.availableFileIds) return
+        if (id in session.requests) {
+            if (!session.awaitingSnapshot) resume()
+        } else {
+            startRequest(id, totalBytes, endpoint, peerId, checkpoint)
+        }
+    }
+
+    private suspend fun startRequest(
+        id: String,
+        totalBytes: Int,
+        endpoint: String,
+        peerId: String,
+        checkpoint: CanvasTransferCheckpoint?,
+    ) {
         val intent =
             CanvasFileTransferSession.DownloadIntent(
                 id,
@@ -38,6 +63,8 @@ internal class CanvasFileRequests(
                 session.context().generation,
                 uuid4().toString(),
                 session.nowMillis(),
+                checkpoint?.id,
+                checkpoint?.resource ?: session.fileCard(id).transferResource(),
             )
         session.requests[id] = intent
         val received = session.incoming[id]?.receivedBytes ?: 0
@@ -71,9 +98,11 @@ internal class CanvasFileRequests(
         val peerId = session.peer(endpoint)
         for (intent in session.requests.values.toList()) {
             if (intent.peerId == peerId && intent.generation == session.context().generation) {
+                val superseded = intent.transferId
                 intent.transferId = uuid4().toString()
                 intent.lastActivityMillis = session.nowMillis()
-                sendRequest(intent, endpoint)
+                session.retire(superseded, peerId)
+                sendRequest(intent, endpoint, superseded)
             }
         }
         for (source in session.outgoing.entries.filter { it.upload && it.endpoint == null }) {
@@ -91,8 +120,15 @@ internal class CanvasFileRequests(
     private suspend fun sendRequest(
         intent: CanvasFileTransferSession.DownloadIntent,
         endpoint: String,
+        superseded: String? = null,
     ) {
         try {
+            if (superseded != null) {
+                session.send(
+                    endpoint,
+                    CanvasFileCancelRequest(session.context().activityId, superseded, intent.assetId, intent.generation),
+                )
+            }
             session.send(endpoint, CanvasFileRequest(session.context().activityId, intent.transferId, intent.assetId, intent.generation))
         } catch (error: Exception) {
             if (error is CancellationException) throw error

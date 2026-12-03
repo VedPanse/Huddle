@@ -16,20 +16,46 @@ import com.kotlinfoundation.koko.data.source.nearby.NearbyTransportEvent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.TestDispatcher
+import kotlin.time.TimeSource
 
 /** Real framing/repositories with test-owned delivery and persistent local profile/asset fakes. */
 internal class GroupNearbyFixture(
     private val dispatcher: CoroutineDispatcher,
+    private val repositoryFactory: (
+        (NearbyTransport, PeerProfileRepository, CanvasAssetRepository, BackgroundExecutor, String) -> NearbyRoomRepository
+    )? = null,
 ) {
+    private val clockOrigin = TimeSource.Monotonic.markNow()
+    private fun nowMillis(): Long = (dispatcher as? TestDispatcher)?.scheduler?.currentTime ?: clockOrigin.elapsedNow().inWholeMilliseconds
     private val nodes = mutableMapOf<String, Node>()
     private val announcements = mutableMapOf<String, ByteArray>()
     private val connections = mutableSetOf<Set<String>>()
+    private val partitions = mutableSetOf<Set<String>>()
     private val inspector = NearbyFramer()
+    private data class BufferedRoute(val from: String, val to: String, val transfer: List<Byte>)
+    private val filteredFrames = mutableMapOf<BufferedRoute, MutableList<ByteArray>>()
     val packets = mutableListOf<Packet>()
+    val discoveryRefreshes = mutableListOf<String>()
     var inviteDelivery: (suspend (Packet) -> Unit)? = null
 
-    /** Control-packet loss at the native boundary; a lost final page leaves normal framing incomplete. */
+    /** Acknowledgement delay after actual logical delivery, without blocking unrelated native messages. */
+    var afterDelivery: (suspend (Packet) -> Unit)? = null
+
+    /** Whole application-packet loss is independent of how many physical frames carry that packet. */
     var packetDelivery: ((Packet) -> Boolean)? = null
+
+    /** Models asymmetric native scan callbacks without inventing another radio transport. */
+    var discoveryDelivery: ((observer: String, advertised: String) -> Boolean)? = null
+
+    /** A native request may fail or remain pending without delivering a connection callback. */
+    var connectionRequest: ((from: String, to: String) -> Boolean)? = null
+
+    /** Optional per-app SDK byte serialization and physical frame cost for slow-link regressions. */
+    var maximumNativeSends: Int = 16
+    var frameDelay: (suspend (Int) -> Unit)? = null
 
     fun node(
         endpoint: String,
@@ -44,7 +70,21 @@ internal class GroupNearbyFixture(
         val assetRepository = CanvasAssetRepository(assets, executor)
         val transport = Transport(endpoint)
         val repository =
-            NearbyRoomRepository(transport, PeerProfileRepository(profileDao, executor), dispatcher, executor, assets = assetRepository)
+            repositoryFactory?.invoke(
+                transport,
+                PeerProfileRepository(profileDao, executor),
+                assetRepository,
+                executor,
+                requireNotNull(profileDao.row.value).id,
+            )
+                ?: NearbyRoomRepository(
+                    transport,
+                    PeerProfileRepository(profileDao, executor),
+                    dispatcher,
+                    executor,
+                    assets = assetRepository,
+                    recoveryClock = ::nowMillis,
+                )
         return Node(endpoint, profileDao, assets, assetRepository, repository, transport).also { nodes[endpoint] = it }
     }
 
@@ -62,14 +102,26 @@ internal class GroupNearbyFixture(
 
     fun invites(): List<Packet> = packets.filter { it.message is ActivityInviteRequest }
 
+    fun partition(
+        first: String,
+        second: String,
+    ) {
+        partitions += setOf(first, second)
+        disconnect(first, second)
+    }
+
     private fun advertise(
         endpoint: String,
         info: ByteArray,
     ) {
         announcements[endpoint] = info.copyOf()
         announcements.filterKeys { it != endpoint }.forEach { (other, announcement) ->
-            nodes.getValue(endpoint).transport.emit(NearbyTransportEvent.Found(other, announcement.copyOf()))
-            nodes.getValue(other).transport.emit(NearbyTransportEvent.Found(endpoint, info.copyOf()))
+            if (discoveryDelivery?.invoke(endpoint, other) != false) {
+                nodes.getValue(endpoint).transport.emit(NearbyTransportEvent.Found(other, announcement.copyOf()))
+            }
+            if (discoveryDelivery?.invoke(other, endpoint) != false) {
+                nodes.getValue(other).transport.emit(NearbyTransportEvent.Found(endpoint, info.copyOf()))
+            }
         }
     }
 
@@ -78,6 +130,8 @@ internal class GroupNearbyFixture(
         to: String,
         info: ByteArray,
     ) {
+        if (setOf(from, to) in partitions) return
+        if (connectionRequest?.invoke(from, to) == false) return
         if (setOf(from, to) !in connections) {
             nodes.getValue(to).transport.emit(NearbyTransportEvent.ConnectionRequested(from, info.copyOf()))
         }
@@ -87,6 +141,7 @@ internal class GroupNearbyFixture(
         receiver: String,
         initiator: String,
     ) {
+        if (setOf(receiver, initiator) in partitions) return
         if (!connections.add(setOf(receiver, initiator))) return
         nodes.getValue(receiver).transport.emit(NearbyTransportEvent.Connected(initiator))
         nodes.getValue(initiator).transport.emit(NearbyTransportEvent.Connected(receiver))
@@ -99,13 +154,26 @@ internal class GroupNearbyFixture(
     ) {
         check(setOf(from, to) in connections)
         val message = inspector.accept("$from-$to", bytes)?.let(NearbyProtocol::decode)
+        val route = BufferedRoute(from, to, bytes.slice(4 until 20))
+        val abort = bytes.size == NearbyFramer.HEADER_BYTES
+        val filter = packetDelivery
+        val buffered = if (filter != null || route in filteredFrames) {
+            filteredFrames.getOrPut(route) { mutableListOf() }.also { it += bytes.copyOf() }
+        } else null
+        if (abort) filteredFrames.remove(route)
         val packet = message?.let { Packet(from, to, it) }
         if (packet != null) packets += packet
-        if (packet == null || packetDelivery?.invoke(packet) != false) {
+        if (buffered == null) {
             nodes.getValue(to).transport.emit(NearbyTransportEvent.BytesReceived(from, bytes.copyOf()))
+        } else if (packet != null) {
+            filteredFrames.remove(route)
+            if (filter?.invoke(packet) != false) {
+                buffered.forEach { frame -> nodes.getValue(to).transport.emit(NearbyTransportEvent.BytesReceived(from, frame)) }
+            }
         }
         if (message != null) {
             if (message is ActivityInviteRequest) inviteDelivery?.invoke(requireNotNull(packet))
+            afterDelivery?.invoke(requireNotNull(packet))
         }
     }
 
@@ -114,6 +182,7 @@ internal class GroupNearbyFixture(
         second: String,
     ) {
         if (!connections.remove(setOf(first, second))) return
+        filteredFrames.keys.removeAll { (it.from == first && it.to == second) || (it.from == second && it.to == first) }
         nodes.getValue(first).transport.emit(NearbyTransportEvent.Disconnected(second))
         nodes.getValue(second).transport.emit(NearbyTransportEvent.Disconnected(first))
     }
@@ -133,15 +202,23 @@ internal class GroupNearbyFixture(
     inner class Transport(
         private val endpoint: String,
     ) : NearbyTransport {
+        private val nativeBytes = Mutex()
         private val callbacks = Channel<NearbyTransportEvent>(256)
         override val events = callbacks.receiveAsFlow()
         override val isSupported = true
+        override val maximumConcurrentSends: Int get() = maximumNativeSends
 
         fun emit(event: NearbyTransportEvent) {
             callbacks.trySend(event).getOrThrow()
         }
 
         override suspend fun start(endpointInfo: ByteArray) = advertise(endpoint, endpointInfo)
+
+        override suspend fun refreshDiscovery() {
+            val info = announcements[endpoint] ?: return
+            discoveryRefreshes += endpoint
+            advertise(endpoint, info)
+        }
 
         override suspend fun connect(
             endpointId: String,
@@ -155,7 +232,17 @@ internal class GroupNearbyFixture(
         override suspend fun send(
             endpointId: String,
             bytes: ByteArray,
-        ) = deliver(endpoint, endpointId, bytes)
+        ) {
+            if (maximumNativeSends == 1) {
+                nativeBytes.withLock {
+                    frameDelay?.invoke(bytes.size)
+                    deliver(endpoint, endpointId, bytes)
+                }
+            } else {
+                frameDelay?.invoke(bytes.size)
+                deliver(endpoint, endpointId, bytes)
+            }
+        }
 
         override suspend fun disconnect(endpointId: String) = disconnect(endpoint, endpointId)
 

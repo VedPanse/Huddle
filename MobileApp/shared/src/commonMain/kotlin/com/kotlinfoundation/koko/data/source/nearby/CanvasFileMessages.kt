@@ -3,6 +3,7 @@ package com.kotlinfoundation.koko.data.source.nearby
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
 import com.kotlinfoundation.koko.domain.model.CanvasAssetLimits
+import com.kotlinfoundation.koko.domain.model.CanvasTransferLimits
 import com.kotlinfoundation.koko.domain.model.ownedCanvasAssetBytes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -99,4 +100,4 @@ data class CanvasFileFailureResponse(
     @SerialName("waiting_for_asset") val waitingForAsset: Boolean = false,
 ) : CanvasWireMessage
 
-internal const val FILE_CHUNK_BYTES = 16 * 1024
+internal const val FILE_CHUNK_BYTES = CanvasTransferLimits.CHUNK_BYTES

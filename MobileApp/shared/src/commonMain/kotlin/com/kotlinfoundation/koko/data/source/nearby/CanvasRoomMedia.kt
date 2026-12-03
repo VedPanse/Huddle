@@ -1,6 +1,7 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
+import com.kotlinfoundation.koko.data.repository.CanvasTransferCheckpointRepository
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
@@ -20,13 +21,14 @@ internal class CanvasRoomMedia(
     queue: (CanvasRoomTransfer) -> Unit,
     nowMillis: () -> Long,
     ensureTicker: () -> Unit,
+    checkpoints: CanvasTransferCheckpointRepository? = null,
 ) {
     private val requestedAssets = mutableSetOf<String>()
     private val automaticPhotoRequests = mutableSetOf<String>()
     private val display = CanvasMediaDisplay(state)
     private val storage = CanvasRoomAssetStorage(assets, context)
     val transfers = CanvasMediaTransfers(state, context, assets, { storage.unavailableRestoredFiles }, send, queue)
-    val files = CanvasFileTransfers(state, context, assets, nowMillis, send, queue, storage::acceptFile, ensureTicker)
+    val files = CanvasFileTransfers(state, context, assets, nowMillis, send, queue, storage::acceptFile, ensureTicker, checkpoints)
 
     fun clear() {
         requestedAssets.clear()
@@ -43,7 +45,7 @@ internal class CanvasRoomMedia(
         storage.restored(missingFiles)
     }
 
-    fun disconnected(
+    suspend fun disconnected(
         endpoint: String,
         hostDisconnected: Boolean,
         revoked: Boolean,
@@ -134,12 +136,12 @@ internal class CanvasRoomMedia(
         id: String,
         automaticPhoto: Boolean = false,
     ) {
-        if (!automaticPhoto &&
-            state.value.document.elements
-                .any { (it.content as? CanvasContent.FileCard)?.assetId == id }
-        ) {
-            files.request(id)
-            return
+        if (!automaticPhoto) {
+            val hasFileCard = state.value.document.elements.any { (it.content as? CanvasContent.FileCard)?.assetId == id }
+            if (hasFileCard) {
+                files.request(id)
+                return
+            }
         }
         val stored = assets?.get(id)?.getOrNull()
         if (stored != null) {

@@ -45,6 +45,7 @@ internal class NearbyGroupStart(
         try {
             canvas.configureHost(activity.id, Participant(owner.id, owner.displayName), emptyMap(), CanvasDocument(id = activity.id))
             initialDocument?.let { canvas.restore(it) }
+            canvas.finalizeHostedLineage(initialDocument)
             activity.studio.open()
             people.forEach { activity.studio.select(it.profile) }
             val delivered =
@@ -76,6 +77,7 @@ internal class NearbyGroupStart(
         try {
             canvas.configureHost(activity.id, Participant(owner.id, owner.displayName), emptyMap(), CanvasDocument(id = activity.id))
             initialDocument?.let { canvas.restore(it) }
+            canvas.finalizeHostedLineage(initialDocument)
             currentCoroutineContext().ensureActive()
         } catch (error: Exception) {
             canvas.discardUnopened()
@@ -117,7 +119,7 @@ internal class NearbyGroupStart(
         invitations.sent(pending.id)
     }
 
-    private suspend fun rollback(activityId: String) =
+    internal suspend fun rollback(activityId: String) =
         withContext(NonCancellable) {
             val pending = invitations.outgoing.filter { it.activityId == activityId }
             try {

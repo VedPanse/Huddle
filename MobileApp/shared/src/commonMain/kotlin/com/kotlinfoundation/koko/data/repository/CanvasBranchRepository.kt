@@ -9,6 +9,7 @@ import com.kotlinfoundation.koko.data.source.local.entity.toModel
 import com.kotlinfoundation.koko.domain.model.CanvasBranch
 import com.kotlinfoundation.koko.domain.model.CanvasBranchSource
 import com.kotlinfoundation.koko.domain.model.CanvasBranchSummary
+import com.kotlinfoundation.koko.domain.model.CanvasHuddleLineageLimits
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWork
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkKind
 import com.kotlinfoundation.koko.domain.model.drawing.requireValidDrawingId
@@ -33,6 +34,26 @@ class CanvasBranchRepository(
         return dao.observePending(activityId, ownerId).map { rows -> rows.map { it.toModel() } }.flowOn(backgroundExecutor.scope)
     }
 
+    /** Only local branches from admitted ancestry and an original participant host enter this target's review list. */
+    fun observePending(
+        sourceDocumentIds: List<String>,
+        targetDocumentId: String,
+        ownerId: String,
+        hostProfileId: String,
+    ): Flow<List<CanvasBranchSummary>> {
+        require(
+            sourceDocumentIds.size in 1..CanvasHuddleLineageLimits.MAX_ANCESTORS + 1 &&
+                sourceDocumentIds.distinct().size == sourceDocumentIds.size,
+        ) { "Invalid offline review ancestry." }
+        sourceDocumentIds.forEach(::requireValidDrawingId)
+        listOf(targetDocumentId, ownerId, hostProfileId).forEach(::requireValidDrawingId)
+        require(targetDocumentId in sourceDocumentIds) { "The current canvas must belong to the review ancestry." }
+        return dao
+            .observeEligible(sourceDocumentIds, targetDocumentId, ownerId, hostProfileId)
+            .map { rows -> rows.map { it.toModel() } }
+            .flowOn(backgroundExecutor.scope)
+    }
+
     suspend fun summary(
         id: String,
         ownerId: String,
@@ -41,6 +62,16 @@ class CanvasBranchRepository(
             requireValidDrawingId(id)
             requireValidDrawingId(ownerId)
             Result.success(dao.summary(id, ownerId)?.toModel())
+        }
+
+    suspend fun allowsHost(
+        id: String,
+        ownerId: String,
+        hostProfileId: String,
+    ): Result<Boolean> =
+        backgroundExecutor.execute {
+            listOf(id, ownerId, hostProfileId).forEach(::requireValidDrawingId)
+            Result.success(dao.allowsHost(id, ownerId, hostProfileId))
         }
 
     suspend fun create(
@@ -103,12 +134,14 @@ class CanvasBranchRepository(
         ownerId: String,
         localRevision: Long,
         sharedRevision: Long,
+        targetDocumentId: String? = null,
     ): Result<Unit> =
         backgroundExecutor.execute {
             requireValidDrawingId(id)
             requireValidDrawingId(ownerId)
+            targetDocumentId?.let(::requireValidDrawingId)
             require(localRevision >= 0 && sharedRevision >= 0)
-            require(dao.markMerged(id, ownerId, localRevision, sharedRevision) == 1) {
+            require(dao.markMerged(id, ownerId, localRevision, sharedRevision, targetDocumentId) == 1) {
                 "The offline copy changed after review. It remains saved for another merge."
             }
             Result.success(Unit)

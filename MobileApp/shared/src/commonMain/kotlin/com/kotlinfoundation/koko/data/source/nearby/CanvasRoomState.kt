@@ -4,6 +4,7 @@ import com.kotlinfoundation.koko.domain.model.CanvasAssetTransferProgress
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasIntentRejection
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessProjection
 
@@ -32,4 +33,7 @@ data class CanvasLiveState(
     val gameCanRedo: Map<String, Boolean> = emptyMap(),
     val ready: Boolean = true,
     val error: String? = null,
+    val rejectedIntents: List<CanvasIntentRejection> = emptyList(),
+    val recoveryMessage: String? = null,
+    val wasShared: Boolean = false,
 )

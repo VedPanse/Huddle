@@ -14,11 +14,16 @@ data class NearbyInvitation(
     val from: NearbyPerson,
 )
 
+/** Foreground search intent remains active while permission or the radio is unavailable. */
+enum class NearbyDiscoveryStatus { STOPPED, WAITING_PERMISSION, WAITING_RADIO, STARTING, READY, FAILED, RETRYING }
+
 /** Profile/discovery state is independent of admission to a shared drawing activity. */
 data class NearbyPeopleState(
     val profile: PeerProfile? = null,
     val people: List<NearbyPerson> = emptyList(),
     val isDiscovering: Boolean = false,
+    val isRestartingDiscovery: Boolean = false,
+    val canRestartDiscovery: Boolean = true,
     val isLoadingProfile: Boolean = true,
     val error: String? = null,
     val invitation: NearbyInvitation? = null,
@@ -26,6 +31,8 @@ data class NearbyPeopleState(
     val outgoingInvitations: Set<String> = emptySet(),
     val activity: NearbyActivityState? = null,
     val hostHandoff: NearbyHostHandoffState? = null,
+    val discoveryStatus: NearbyDiscoveryStatus = NearbyDiscoveryStatus.STOPPED,
+    val discoveryGeneration: Long = 0,
 )
 
 /** Bounds shared by native discovery, profile validation, framing, and room admission. */

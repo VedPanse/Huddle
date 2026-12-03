@@ -255,7 +255,7 @@ class NearbyRoomRepositoryTest {
         }
 
     @Test
-    fun `discovery starts once and queued callbacks cannot reopen public channels after stopping`() =
+    fun `healthy discovery retries retain the scanner and stopped callbacks cannot reopen public channels`() =
         runTest {
             val network = FakeNearbyNetwork()
             val dispatcher = StandardTestDispatcher(testScheduler)
@@ -269,12 +269,12 @@ class NearbyRoomRepositoryTest {
                 assertEquals(1, network.startCalls)
                 sam.startDiscovery().getOrThrow()
                 runCurrent()
-                network.emit("a", NearbyTransportEvent.Failure("A single peer rejected its connection."))
+                network.emit("a", NearbyTransportEvent.Failure("A single peer rejected its connection.", endpointId = "b"))
                 runCurrent()
                 assertTrue(alex.peopleState.value.isDiscovering)
                 alex.startDiscovery().getOrThrow()
                 runCurrent()
-                assertEquals(3, network.startCalls)
+                assertEquals(2, network.startCalls)
                 assertNull(alex.peopleState.value.error)
                 alex.stopDiscovery().getOrThrow()
                 runCurrent()
@@ -387,6 +387,12 @@ internal class FakeNearbyNetwork {
     private val connections = mutableSetOf<Set<String>>()
     var startCalls = 0
         private set
+    var beforeStart: suspend (String) -> Unit = {}
+    var reportFoundOnStart = true
+    var awaitsDiscoveryReady = false
+    var rejectNextConnection = false
+    var connectionRequests = 0
+        private set
 
     fun emit(
         id: String,
@@ -404,6 +410,7 @@ internal class FakeNearbyNetwork {
         id: String,
         dispatcher: CoroutineDispatcher,
         historyRepository: HuddleHistoryRepository? = null,
+        recoveryClock: () -> Long = kotlin.time.TimeSource.Monotonic.markNow().let { mark -> { mark.elapsedNow().inWholeMilliseconds } },
     ): NearbyRoomRepository {
         val transport = FakeTransport(id, this).also { nodes[id] = it }
         val executor = BackgroundExecutor(dispatcher, reportError = {})
@@ -413,15 +420,18 @@ internal class FakeNearbyNetwork {
             dispatcher,
             executor,
             historyRepository,
+            recoveryClock = recoveryClock,
         )
     }
 
-    fun start(
+    suspend fun start(
         id: String,
         info: ByteArray,
     ) {
         startCalls += 1
+        beforeStart(id)
         announcements[id] = info.copyOf()
+        if (!reportFoundOnStart) return
         announcements.filterKeys { it != id }.forEach { (other, otherInfo) ->
             nodes.getValue(id).emit(NearbyTransportEvent.Found(other, otherInfo.copyOf()))
             nodes.getValue(other).emit(NearbyTransportEvent.Found(id, info.copyOf()))
@@ -433,6 +443,13 @@ internal class FakeNearbyNetwork {
         to: String,
         info: ByteArray,
     ) {
+        connectionRequests += 1
+        if (rejectNextConnection) {
+            rejectNextConnection = false
+            nodes.getValue(from).emit(NearbyTransportEvent.Failure("Bluetooth connection failed. Try again.", to))
+            nodes.getValue(from).emit(NearbyTransportEvent.Disconnected(to))
+            return
+        }
         if (setOf(from, to) !in connections) nodes.getValue(to).emit(NearbyTransportEvent.ConnectionRequested(from, info.copyOf()))
     }
 
@@ -479,6 +496,7 @@ internal class FakeNearbyNetwork {
     ) : NearbyTransport {
         private val callbacks = Channel<NearbyTransportEvent>(256)
         override val isSupported = true
+        override val awaitsDiscoveryReady: Boolean get() = network.awaitsDiscoveryReady
         override val events = callbacks.receiveAsFlow()
 
         fun emit(event: NearbyTransportEvent) {

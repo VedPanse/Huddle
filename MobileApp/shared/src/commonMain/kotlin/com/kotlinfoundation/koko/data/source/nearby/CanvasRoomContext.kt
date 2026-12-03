@@ -12,6 +12,7 @@ internal data class CanvasRoomContext(
     val isHost: Boolean,
     val hostProfileId: String? = null,
     val generation: Long = 0,
+    val ancestorDocumentIds: List<String> = emptyList(),
 ) {
     fun participant(actor: String): Participant = if (actor == selfId) owner else members.values.first { it.id == actor }
 

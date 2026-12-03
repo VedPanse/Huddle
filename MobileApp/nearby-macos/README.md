@@ -64,6 +64,19 @@ prompt from the packaged application. For Developer ID distribution, sign the ne
 helper with the distribution identity before signing/notarizing the parent app; local
 ad-hoc signing is only a development artifact.
 
+For local development, set `huddle.macSigningIdentity` in ignored `MobileApp/local.properties`
+to an existing Keychain certificate's complete name, or set `HUDDLE_MAC_SIGNING_IDENTITY`.
+Desktop packaging uses that identity for the helper and signs nested native code before the app
+bundle with `scripts/sign_macos_dev.sh`. Private keys remain in Keychain. Without this optional
+setting, the original ad-hoc development behavior remains.
+
+macOS owns Bluetooth authorization. Ad-hoc designated requirements can be tied to changing code
+hashes, so approval for one build may not survive rebuilding. The same certificate-backed identity
+and bundle identifiers allow macOS to recognize subsequent builds. Switching from ad-hoc signing
+can require another approval; certificate changes, revoked access or OS policy can also prompt.
+No stored app preference can safely replace an OS permission check. This local development signing
+flow does not notarize the app or prepare it for public distribution.
+
 ## Private process protocol
 
 `MacNearbyTransport` starts the helper with `--enable-radio --service-id SERVICE_ID
@@ -81,9 +94,10 @@ Commands:
 | `type` | Additional fields | Meaning |
 | --- | --- | --- |
 | `start` | `base64` announcement | Start scan + advertising, or refresh advertising without dropping connections. |
+| `refresh-discovery` | None | Refresh only the scanner/cache, retaining advertisements and channels. |
 | `connect` | `endpoint`, `base64` announcement | Request the public-profile transport connection over BLE. |
 | `approve` / `reject` | `endpoint` | Accept or reject a pending public-profile transport connection. |
-| `send` | `endpoint`, `base64` bytes | Send a payload up to the configured limit. |
+| `send` | `endpoint`, `base64` bytes, `request_id` UUID | Send a payload; the matching terminal `send-result` releases its caller. |
 | `disconnect` | `endpoint` | Release one connection. |
 | `stop-discovery` | None | Stop advertisements and scanning; retain established connections. |
 | `shutdown` | None | Disconnect endpoints and exit. EOF also shuts the helper down. |
@@ -91,6 +105,11 @@ Commands:
 Callbacks map directly to `Found`, `Lost`, `ConnectionRequested`, `Connected`,
 `Disconnected`, `BytesReceived` and `Failure`. The initial `ready` line identifies the
 SDK revision and BLE mode; it does not create a UI peer.
+
+The command pipe remains ordered, but up to 64 independently correlated terminal send receipts can
+be pending. Waiting for one peer's delivery does not hold the command writer or block another peer's
+control. Native enqueue alone is never reported as successful delivery. Helper teardown wakes all
+pending callers; invalid/duplicate/obsolete receipts cannot release another send.
 
 Nearby's invitation and verification callbacks are coordinated by one `approve`
 command, regardless of callback ordering. Outbound public-profile requests approve

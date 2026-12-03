@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -23,6 +24,7 @@ fun CanvasDocumentThumbnail(
     document: CanvasDocument,
     modifier: Modifier = Modifier,
     assets: Map<String, ByteArray> = emptyMap(),
+    backgroundColor: Color = CanvasWorkspaceBackground,
 ) {
     val measurer = rememberTextMeasurer()
     val bounds =
@@ -39,7 +41,7 @@ fun CanvasDocumentThumbnail(
                 .toMap()
         }
     Canvas(modifier.clipToBounds()) {
-        drawRect(CanvasWorkspaceBackground)
+        drawRect(backgroundColor)
         val padding = 14.dp.toPx()
         val factor =
             min(

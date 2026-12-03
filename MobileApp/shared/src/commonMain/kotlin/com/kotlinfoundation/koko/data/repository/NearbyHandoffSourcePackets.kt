@@ -94,7 +94,7 @@ internal class NearbyHandoffSourcePackets(
         require(message.message.length <= HANDOFF_ERROR_LENGTH)
         if (!pending.commitDecided) {
             owner.abortSource(message.message)
-        } else {
+        } else if (pending.commitFenced) {
             owner.bestEffort(
                 pending.successorEndpoint,
                 HostHandoffCommit(pending.descriptor.proposalId, pending.descriptor.activityId, pending.commitToken),
@@ -168,7 +168,7 @@ internal class NearbyHandoffSourcePackets(
                 if (!active) return@work
                 val start = index * HANDOFF_CHUNK_BYTES
                 val bytes = encoded.copyOfRange(start, minOf(start + HANDOFF_CHUNK_BYTES, encoded.size))
-                owner.send(
+                owner.sendDelivered(
                     pending.successorEndpoint,
                     HostHandoffDocumentPart(
                         pending.descriptor.proposalId,
@@ -178,7 +178,7 @@ internal class NearbyHandoffSourcePackets(
                         targetHash,
                         Base64.encode(bytes),
                     ),
-                )
+                ) { owner.source === pending && !pending.commitDecided }
                 owner.operations.withLock { if (owner.source === pending) owner.changed() }
                 delay(HANDOFF_PAGE_YIELD_MILLIS.milliseconds)
             }
@@ -190,7 +190,7 @@ internal class NearbyHandoffSourcePackets(
         person: NearbyPerson,
         message: HostHandoffPromoted,
     ) {
-        require(pending.commitDecided && person.endpointId == pending.successorEndpoint && message.commitToken == pending.commitToken)
+        require(pending.commitFenced && person.endpointId == pending.successorEndpoint && message.commitToken == pending.commitToken)
         pending.members.keys.filterNot { it == pending.successorEndpoint }.forEach { endpoint ->
             owner.send(endpoint, HostHandoffNotice(pending.descriptor.proposalId, pending.descriptor.activityId, pending.commitToken))
         }

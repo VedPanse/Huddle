@@ -282,14 +282,17 @@ class HuddleScreenTest {
             val alex = NearbyPerson("native-alex", PeerProfile("profile-alex", "Alex"))
             setContent {
                 AppTheme {
-                    HuddleScreen(nearbyState().copy(nearby = nearbyState().nearby!!.copy(people = listOf(alex))), {
-                        events +=
-                            it
-                    })
+                    HuddleScreen(
+                        nearbyState().copy(nearby = nearbyState().nearby!!.copy(people = listOf(alex))),
+                        {
+                            events +=
+                                it
+                        },
+                    )
                 }
             }
 
-            onNodeWithText("NEARBY").assertExists()
+            onNodeWithText("NEARBY").assertDoesNotExist()
             onNodeWithContentDescription("Huddle with Alex").assertIsEnabled().performClick()
             onNodeWithContentDescription("Huddle with Mia").assertDoesNotExist()
             onNodeWithText("Join with an invite").assertDoesNotExist()
@@ -298,13 +301,33 @@ class HuddleScreenTest {
         }
 
     @Test
+    fun `Bluetooth failures show recovery advice instead of native diagnostics`() =
+        runComposeUiTest {
+            val nativeMessage = "Bluetooth advertising failed: NSError domain 17"
+            val state = nearbyState()
+            setContent {
+                AppTheme {
+                    HuddleScreen(
+                        state.copy(nearby = state.nearby!!.copy(error = nativeMessage)),
+                        {},
+                    )
+                }
+            }
+            onNodeWithText("Huddle needs a moment").assertExists()
+            onNodeWithText("A nearby connection was interrupted. Keep Huddle open on both devices.").assertExists()
+            onNodeWithText(nativeMessage).assertDoesNotExist()
+            onNodeWithText("Try again").assertExists()
+            onNodeWithText("Open settings").assertDoesNotExist()
+        }
+
+    @Test
     fun `an empty nearby list stays empty and offers profile editing`() =
         runComposeUiTest {
             val events = mutableListOf<HuddleUiEvent>()
             setContent { AppTheme { HuddleScreen(nearbyState(), { events += it }) } }
 
-            onNodeWithText("Your people, right here.").assertExists()
-            onNodeWithText("Edit your profile").performClick()
+            onNodeWithText("Your people, right here.").assertDoesNotExist()
+            onNodeWithText("Ved").performClick()
             assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.EditProfile), events)
         }
 
@@ -333,10 +356,13 @@ class HuddleScreenTest {
             val state = nearbyState()
             setContent {
                 AppTheme {
-                    HuddleScreen(state.copy(nearby = state.nearby!!.copy(invitation = NearbyInvitation("invite-alex", alex))), {
-                        events +=
-                            it
-                    })
+                    HuddleScreen(
+                        state.copy(nearby = state.nearby!!.copy(invitation = NearbyInvitation("invite-alex", alex))),
+                        {
+                            events +=
+                                it
+                        },
+                    )
                 }
             }
 
@@ -385,10 +411,16 @@ class HuddleScreenTest {
             var settings = 0
             setContent {
                 AppTheme {
-                    HuddleScreen(nearbyState(), {
-                    }, needsNetworkPermission = true, onRequestNetworkPermission = {
-                        requests++
-                    }, onOpenNetworkSettings = { settings++ })
+                    HuddleScreen(
+                        nearbyState(),
+                        {
+                        },
+                        needsNetworkPermission = true,
+                        onRequestNetworkPermission = {
+                            requests++
+                        },
+                        onOpenNetworkSettings = { settings++ },
+                    )
                 }
             }
 
@@ -459,19 +491,19 @@ class HuddleScreenTest {
             }
 
             onNodeWithText("Nearby isn’t available on this device yet.").assertExists()
-            onNodeWithText("Edit your profile").assertIsDisplayed().assertIsEnabled().performClick()
+            onNodeWithText("Ved").assertIsDisplayed().assertIsEnabled().performClick()
             assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.EditProfile), events)
             onNodeWithText("Allow nearby devices").assertDoesNotExist()
             onNodeWithText("Create huddle").assertDoesNotExist()
         }
 
     @Test
-    fun `profile planet choices emit the selected identity color`() =
+    fun `profile icon choices emit the selected identity color`() =
         runComposeUiTest {
             val events = mutableListOf<HuddleUiEvent>()
             setContent { AppTheme { HuddleScreen(nearbyState().copy(isEditingProfile = true, displayName = "Ved"), { events += it }) } }
 
-            onNodeWithText("Your planet").assertExists()
+            onNodeWithText("Your icon").assertExists()
             onNodeWithContentDescription("Lava").assertIsEnabled().performClick()
             assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.ProfileOrbColorSelected(OrbColor.LAVA)), events)
         }
@@ -493,7 +525,7 @@ class HuddleScreenTest {
                 )
             setContent { AppTheme { HuddleScreen(nearbyState().copy(history = listOf(summary)), { events += it }) } }
 
-            onNodeWithText("Your people, right here.").assertExists()
+            onNodeWithText("Your people, right here.").assertDoesNotExist()
             onNodeWithText("Past huddles ↓").performClick()
             onNodeWithContentDescription("Open saved huddle: Studio with Alex").performScrollTo().performClick()
             assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.HistorySelected(history.id)), events)

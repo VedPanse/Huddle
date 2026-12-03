@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -20,6 +23,7 @@ import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalNearbySce
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalRoomScene
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalToolsScene
 import com.kotlinfoundation.koko.presentation.components.huddle.orbitalAtmosphere
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceNotice
 
 @Composable
 internal fun HuddleScene(
@@ -29,11 +33,28 @@ internal fun HuddleScene(
     needsNetworkPermission: Boolean,
     onRequestNetworkPermission: () -> Unit,
     onOpenNetworkSettings: () -> Unit,
+    onOpenBluetoothSettings: () -> Unit,
+    permissionRequiresSettings: Boolean,
     onCreate: () -> Unit,
     onClear: () -> Unit,
     onInvite: () -> Unit,
 ) {
     val workspace = uiState.showsWorkspace()
+    val currentStatus = rememberUpdatedState<@Composable () -> Unit> {
+        HuddleSceneStatus(
+            uiState,
+            onUiEvent,
+            workspace,
+            needsNetworkPermission,
+            onRequestNetworkPermission,
+            onOpenNetworkSettings,
+            onOpenBluetoothSettings,
+            permissionRequiresSettings,
+        )
+    }
+    // Retain the permission episode when the same status moves into or out of the canvas overlay.
+    val status = remember { movableContentOf { currentStatus.value() } }
+    val notice = if (workspace) CanvasWorkspaceNotice(uiState.hasCanvasNotice(needsNetworkPermission), status) else null
     BoxWithConstraints(
         modifier
             .fillMaxSize()
@@ -57,16 +78,9 @@ internal fun HuddleScene(
                         Modifier.fillMaxWidth().padding(horizontal = if (expanded) 40.dp else 16.dp, vertical = 12.dp),
                     )
                 }
-                HuddleSceneStatus(
-                    uiState,
-                    onUiEvent,
-                    workspace,
-                    needsNetworkPermission,
-                    onRequestNetworkPermission,
-                    onOpenNetworkSettings,
-                )
+                if (!workspace) status()
                 val scene = Modifier.weight(1f).fillMaxWidth()
-                HuddleStageScene(uiState, onUiEvent, expanded, workspace, scene, onCreate, onClear, onInvite)
+                HuddleStageScene(uiState, onUiEvent, expanded, workspace, scene, onCreate, onClear, onInvite, notice)
             }
         }
     }
@@ -82,6 +96,7 @@ private fun HuddleStageScene(
     onCreate: () -> Unit,
     onClear: () -> Unit,
     onInvite: () -> Unit,
+    notice: CanvasWorkspaceNotice?,
 ) {
     when (uiState.stage) {
         HuddleStage.ENTRY -> {
@@ -105,7 +120,7 @@ private fun HuddleStageScene(
         }
 
         HuddleStage.CANVAS -> {
-            HuddleCanvasScene(uiState, onUiEvent, expanded, workspace, scene, onClear, onInvite)
+            HuddleCanvasScene(uiState, onUiEvent, expanded, workspace, scene, onClear, onInvite, notice)
         }
 
         HuddleStage.TOOLS -> {
@@ -113,7 +128,7 @@ private fun HuddleStageScene(
         }
 
         HuddleStage.HISTORY -> {
-            HuddleHistoryScene(uiState, onUiEvent, scene)
+            HuddleHistoryScene(uiState, onUiEvent, scene, notice)
         }
     }
 }

@@ -23,6 +23,7 @@ internal class NearbyCanvasConfiguration(
                     Participant(profile.id, profile.displayName)
                 },
                 CanvasDocument.fromLegacy(room.board, activity.id),
+                connectionIds = activity.endpoints.mapNotNull { endpoint -> directory.connectionId(endpoint)?.let { endpoint to it } }.toMap(),
             )
         }
         return room
@@ -39,6 +40,7 @@ internal class NearbyCanvasConfiguration(
             activity.hostEndpoint,
             CanvasDocument.fromLegacy(room.board, activity.id),
             hostProfileId = activity.hostProfileId,
+            connectionId = directory.connectionId(activity.hostEndpoint) ?: 0L,
         )
         canvas.requestSnapshot()
     }

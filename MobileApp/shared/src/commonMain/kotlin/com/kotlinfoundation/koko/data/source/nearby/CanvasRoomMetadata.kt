@@ -16,6 +16,9 @@ internal val canvasRoomMetadataJson =
 internal data class CanvasSnapshotMetadataResponse(
     @SerialName("can_undo") val canUndo: Boolean = false,
     @SerialName("can_redo") val canRedo: Boolean = false,
+    @SerialName("lineage_sha256") val lineageSha256: String? = null,
+    @SerialName("ink_authority") val inkAuthority: String = "",
+    @SerialName("ink_connection") val inkConnection: String = "",
 )
 
 @Serializable

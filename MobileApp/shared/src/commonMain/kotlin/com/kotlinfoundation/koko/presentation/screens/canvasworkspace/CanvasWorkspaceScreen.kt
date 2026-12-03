@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,11 +17,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,10 +39,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
+import com.kotlinfoundation.koko.generated.resources.Res
+import com.kotlinfoundation.koko.generated.resources.canvas_opening_huddle
+import com.kotlinfoundation.koko.generated.resources.problem_generic_title
+import com.kotlinfoundation.koko.presentation.components.alerts.HuddleInlineNotice
+import com.kotlinfoundation.koko.presentation.components.alerts.HuddleNoticeAction
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasButton
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasCopy
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasDrawingToolbar
@@ -45,6 +59,7 @@ import com.kotlinfoundation.koko.presentation.components.canvas.CanvasFileAction
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasGameHeader
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasGlassScene
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasGlassSurface
+import com.kotlinfoundation.koko.presentation.components.canvas.CanvasRecoveryCard
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasSelectionTools
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasViewportControls
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspaceBackground
@@ -57,6 +72,8 @@ import com.kotlinfoundation.koko.presentation.components.canvas.renderCanvasPng
 import com.kotlinfoundation.koko.presentation.components.canvas.unionBounds
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleTheme
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
+import org.jetbrains.compose.resources.stringResource
 
 /** Repository-free scene. All changes leave through typed editor events. */
 @Composable
@@ -64,6 +81,7 @@ fun CanvasWorkspaceScreen(
     uiState: CanvasWorkspaceUiState,
     onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
     modifier: Modifier = Modifier,
+    notice: CanvasWorkspaceNotice? = null,
 ) {
     HuddleTheme {
         val focus = remember { FocusRequester() }
@@ -92,7 +110,7 @@ fun CanvasWorkspaceScreen(
                     )
                 }
                 BoxWithConstraints(Modifier.fillMaxSize().padding(start = if (sidebarShown) 216.dp else 0.dp)) {
-                    CanvasWorkspaceContent(uiState, onUiEvent, sidebarAvailable, sidebarShown)
+                    CanvasWorkspaceContent(uiState, onUiEvent, sidebarAvailable, sidebarShown, notice)
                 }
             }
         }
@@ -105,6 +123,7 @@ private fun BoxWithConstraintsScope.CanvasWorkspaceContent(
     onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
     sidebarAvailable: Boolean,
     sidebarShown: Boolean,
+    notice: CanvasWorkspaceNotice?,
 ) {
     val compact = maxWidth < 600.dp
     val singleRow = maxWidth >= 900.dp
@@ -128,11 +147,15 @@ private fun BoxWithConstraintsScope.CanvasWorkspaceContent(
         CanvasWorkspaceGame(uiState, onUiEvent, compact, headerBottom, edge, maxHeight) { gameHeaderHeight = it }
     }
     CanvasWorkspaceFloatingTools(uiState, onUiEvent, compact, edge)
-    if (hasInspector) {
+    if (hasInspector && !uiState.shared.isOpening) {
         CanvasWorkspaceInspector(uiState, onUiEvent, compact, edge, headerBottom, maxWidth, maxHeight)
     }
-    CanvasWorkspacePanels(uiState, onUiEvent, compact, headerBottom, narrow)
-    CanvasWorkspaceFeedback(uiState, onUiEvent, compact, edge, headerBottom, gameHeaderHeight)
+    if (!uiState.shared.isOpening) CanvasWorkspacePanels(uiState, onUiEvent, compact, headerBottom)
+    if (uiState.shared.isOpening) {
+        CanvasWorkspaceOpening(uiState, onUiEvent, edge, headerBottom + gameHeaderHeight, notice)
+    } else {
+        CanvasWorkspaceFeedback(uiState, onUiEvent, compact, edge, headerBottom, gameHeaderHeight, notice)
+    }
 }
 
 @Composable
@@ -238,7 +261,20 @@ private fun BoxScope.CanvasWorkspaceFeedback(
     edge: Dp,
     headerBottom: Dp,
     gameHeaderHeight: Dp,
+    notice: CanvasWorkspaceNotice?,
 ) {
+    if (uiState.error == null && uiState.fileAction == null && notice?.isVisible != true) {
+        uiState.shared.recoveryMessage?.let { message ->
+            CanvasRecoveryCard(
+                message,
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = headerBottom + gameHeaderHeight + 12.dp, start = edge, end = edge)
+                    .widthIn(max = 360.dp)
+                    .fillMaxWidth(),
+            )
+        }
+    }
     uiState.fileAction?.let { action ->
         CanvasFileActionCard(
             action,
@@ -254,31 +290,68 @@ private fun BoxScope.CanvasWorkspaceFeedback(
                 .fillMaxWidth(),
         )
     }
-    uiState.error?.let { message ->
-        Row(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = headerBottom + gameHeaderHeight, start = edge, end = edge)
-                .background(
-                    Color(WORKSPACE_ERROR_BACKGROUND_ARGB),
-                    androidx.compose.foundation.shape
-                        .RoundedCornerShape(12.dp),
-                ).padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                message,
-                modifier = Modifier.weight(1f),
-                color = Color(WORKSPACE_ERROR_TEXT_ARGB),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            CanvasButton(canvasText(CanvasCopy.ErrorClose), { onUiEvent(CanvasWorkspaceUiEvent.DismissError) })
-        }
+    val noticeModifier = Modifier.align(Alignment.TopCenter)
+        .padding(top = headerBottom + gameHeaderHeight, start = edge, end = edge)
+    if (notice != null) {
+        Box(noticeModifier.testTag("canvas-notice-slot")) { notice.content() }
+    } else uiState.error?.let { message ->
+        CanvasWorkspaceError(
+            message,
+            onUiEvent,
+            noticeModifier,
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.CanvasWorkspaceOpening(
+    uiState: CanvasWorkspaceUiState,
+    onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    edge: Dp,
+    topInset: Dp,
+    notice: CanvasWorkspaceNotice?,
+) {
+    val error = uiState.error?.takeUnless { it == OBSOLETE_OPENING_ERROR }
+    Column(
+        Modifier.align(Alignment.TopCenter).padding(top = topInset + 24.dp, start = edge, end = edge).widthIn(max = 600.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (notice != null) {
+            Box(Modifier.fillMaxWidth().testTag("canvas-notice-slot")) { notice.content() }
+        } else error?.let { CanvasWorkspaceError(it, onUiEvent, Modifier.fillMaxWidth()) }
+        CanvasOpeningStatus()
+    }
+}
+
+@Composable
+private fun CanvasWorkspaceError(
+    message: String,
+    onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    HuddleInlineNotice(
+        title = stringResource(Res.string.problem_generic_title),
+        body = message,
+        actions = listOf(HuddleNoticeAction(canvasText(CanvasCopy.ErrorClose), { onUiEvent(CanvasWorkspaceUiEvent.DismissError) })),
+        modifier = modifier.testTag("canvas-error"),
+        outerPadding = PaddingValues(vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun CanvasOpeningStatus(modifier: Modifier = Modifier) {
+    Row(
+        modifier.testTag("canvas-opening-status").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(Modifier.size(14.dp), color = HuddleStyle.colors.muted, strokeWidth = 1.5.dp)
+        Text(stringResource(Res.string.canvas_opening_huddle), color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelMedium)
     }
 }
 
 private const val WORKSPACE_HEADER_ARGB = 0xFF101010
-private const val WORKSPACE_ERROR_BACKGROUND_ARGB = 0xFF3B2225
-private const val WORKSPACE_ERROR_TEXT_ARGB = 0xFFFFB9BC
+private const val OBSOLETE_OPENING_ERROR = "Wait for the shared canvas to finish opening."
 private const val INSPECTOR_WIDTH = 320
 private const val INSPECTOR_HEIGHT = 440

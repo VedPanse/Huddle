@@ -43,18 +43,11 @@ class CanvasDocumentCodecTest {
                 CanvasContent.Widget(CanvasWidget.Sticker("✨")),
                 CanvasContent.Activity("game-one"),
             )
-        val document =
-            CanvasDocument(
-                "document",
-                20,
-                1,
-                contents.mapIndexed {
-                    index,
-                    content,
-                    ->
-                    element("element-$index", content).copy(groupId = "group", rotationDegrees = 15.0, zIndex = index, version = 2)
-                },
-            )
+        val elements =
+            contents.mapIndexed { index, content ->
+                element("element-$index", content).copy(groupId = "group", rotationDegrees = 15.0, zIndex = index, version = 2)
+            }
+        val document = CanvasDocument("document", 20, 1, elements)
         val encoded = CanvasDocumentCodec.encode(document)
         assertTrue(encoded.contains("\"schema_version\":1"))
         assertEquals(document, CanvasDocumentCodec.decode(encoded))

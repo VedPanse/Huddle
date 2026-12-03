@@ -9,6 +9,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.Base64
+import java.util.UUID
 
 internal fun requireValidMacNearbyEndpoint(endpointId: String) {
     require(
@@ -27,10 +28,12 @@ internal object MacNearbyLineProtocol {
         type: String,
         endpointId: String?,
         bytes: ByteArray?,
+        requestId: String? = null,
+        generation: Long? = null,
     ): ByteArray {
         val line =
             json.encodeToString(
-                NativeBridgeRequest(type, endpointId, bytes?.let { Base64.getEncoder().encodeToString(it) }),
+                NativeBridgeRequest(type, endpointId, bytes?.let { Base64.getEncoder().encodeToString(it) }, requestId, generation),
             ) + "\n"
         return line.toByteArray(Charsets.UTF_8).also { require(it.size <= MAX_LINE_BYTES) }
     }
@@ -49,7 +52,7 @@ internal object MacNearbyLineProtocol {
         }
     }
 
-    fun decode(line: ByteArray): NearbyTransportEvent? {
+    fun decode(line: ByteArray, onDelivered: (String, String?) -> Unit = { _, _ -> }): NearbyTransportEvent? {
         require(line.size <= MAX_LINE_BYTES)
         val text =
             Charsets.UTF_8
@@ -60,16 +63,38 @@ internal object MacNearbyLineProtocol {
                 .toString()
         val response = json.decodeFromString<NativeBridgeResponse>(text)
         if (response.type == "ready") {
-            require(response.mode == "ble" && response.revision == SDK_REVISION) { "Incompatible nearby helper." }
+            require(response.mode == "ble" && response.revision == SDK_REVISION && response.deliveryAck == true) {
+                "Incompatible nearby helper."
+            }
+            return null
+        }
+        if (response.type == "send-result") {
+            val requestId = requireNotNull(response.requestId)
+            require(requestId.length == 36 && UUID.fromString(requestId).toString() == requestId)
+            onDelivered(requestId, response.message?.take(MAX_ERROR_CHARACTERS))
             return null
         }
         return decodeEvent(response)
     }
 
     private fun decodeEvent(response: NativeBridgeResponse): NearbyTransportEvent {
+        if (response.type == "discovery-ready") return NearbyTransportEvent.DiscoveryReady
+        if (response.type == "discovery-state") {
+            return NearbyTransportEvent.DiscoveryStateChanged(
+                requireNotNull(response.generation),
+                NearbyDiscoveryPhase.valueOf(requireNotNull(response.phase)),
+                response.message?.take(MAX_ERROR_CHARACTERS),
+                response.discoveryRetryable,
+            )
+        }
         if (response.type == "failure") {
             return NearbyTransportEvent.Failure(
                 response.message?.take(MAX_ERROR_CHARACTERS)?.takeIf(String::isNotBlank) ?: "Nearby Bluetooth failed.",
+                response.endpoint?.also(::requireValidMacNearbyEndpoint),
+                response.discoveryStopped,
+                response.discoveryRetryable,
+                safeMacNearbyErrorDomain(response.nativeDomain),
+                response.nativeCode,
             )
         }
         val endpoint = requireNotNull(response.endpoint).also(::requireValidMacNearbyEndpoint)
@@ -125,6 +150,8 @@ private data class NativeBridgeRequest(
     @SerialName("type") val type: String,
     @SerialName("endpoint") val endpoint: String? = null,
     @SerialName("base64") val base64: String? = null,
+    @SerialName("request_id") val requestId: String? = null,
+    @SerialName("generation") val generation: Long? = null,
 )
 
 @Serializable
@@ -135,6 +162,28 @@ private data class NativeBridgeResponse(
     @SerialName("message") val message: String? = null,
     @SerialName("mode") val mode: String? = null,
     @SerialName("revision") val revision: String? = null,
+    @SerialName("request_id") val requestId: String? = null,
+    @SerialName("delivery_ack") val deliveryAck: Boolean? = null,
+    @SerialName("generation") val generation: Long? = null,
+    @SerialName("phase") val phase: String? = null,
+    @SerialName("discovery_stopped") val discoveryStopped: Boolean = false,
+    @SerialName("discovery_retryable") val discoveryRetryable: Boolean = true,
+    @SerialName("native_domain") val nativeDomain: String? = null,
+    @SerialName("native_code") val nativeCode: Long? = null,
+)
+
+/** Only fixed OS/SDK namespaces may enter diagnostics; unknown domain text is never retained. */
+internal fun safeMacNearbyErrorDomain(domain: String?): String? = domain?.takeIf {
+    it.length <= 64 && it in MAC_NEARBY_ERROR_DOMAINS
+}
+
+private val MAC_NEARBY_ERROR_DOMAINS = setOf(
+    "com.google.nearby.connections.error",
+    "com.google.nearby.ble.error",
+    "CBErrorDomain",
+    "CBATTErrorDomain",
+    "NSCocoaErrorDomain",
+    "NSPOSIXErrorDomain",
 )
 
 private const val MAX_ENDPOINT_BYTES = 128

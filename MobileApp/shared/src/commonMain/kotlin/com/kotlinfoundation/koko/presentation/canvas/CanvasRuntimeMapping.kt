@@ -24,6 +24,7 @@ internal fun CanvasLiveState.asWorkspace(
     val isCanvasOpen = nearby == null || nearby.activity?.phase == NearbyActivityPhase.CANVAS
     return CanvasWorkspaceSharedState(
         document = document,
+        recoveryMessage = recoveryMessage,
         userId = self?.id ?: room.participantId.ifBlank { "local" },
         people =
             room.participants.map { person ->
@@ -36,6 +37,9 @@ internal fun CanvasLiveState.asWorkspace(
         canUndo = canUndo,
         canRedo = canRedo,
         isConnected = room.status == RoomConnectionStatus.CONNECTED && ready && isCanvasOpen,
+        isOpening =
+            nearby != null && room.status == RoomConnectionStatus.CONNECTED && isCanvasOpen && !ready &&
+                recoveryMessage == null && error == null,
         isHost = room.isHost,
         readOnly = room.status != RoomConnectionStatus.CONNECTED || !ready,
         leases = leases,

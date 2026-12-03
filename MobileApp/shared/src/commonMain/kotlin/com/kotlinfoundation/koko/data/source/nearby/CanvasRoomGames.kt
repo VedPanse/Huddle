@@ -1,13 +1,8 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
-import com.benasher44.uuid.uuid4
 import com.kotlinfoundation.koko.domain.canvas.CanvasHost
 import com.kotlinfoundation.koko.domain.canvas.DrawGuessEngine
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessPhase
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessPlayer
@@ -25,13 +20,37 @@ internal class CanvasRoomGames(
     private val nowMillis: () -> Long,
     private val send: suspend (String, CanvasWireMessage) -> Unit,
     queue: (CanvasRoomTransfer) -> Unit,
-    private val applyCanvas: suspend (CanvasOperation, String) -> Unit,
+    applyCanvas: suspend (CanvasOperation, String, suspend () -> Unit) -> Unit,
     private val clearPreviews: (String) -> Unit,
     private val ensureTicker: () -> Unit,
 ) {
     private val games = linkedMapOf<String, DrawGuessState>()
     private val hosts = mutableMapOf<String, CanvasHost>()
     private val galleries = mutableMapOf<String, List<DrawGuessRoundGallery>>()
+    private val creation: CanvasGameCreation =
+        CanvasGameCreation(
+            context = context,
+            currentGames = { games.values.toList() },
+            generation = { state.value.document.generation },
+            applyCanvas = applyCanvas,
+            install = { id, person, room ->
+                val document = CanvasDocument(id = id)
+                hosts[id] =
+                    CanvasHost(
+                        room.selfId,
+                        document,
+                        (context().members.values.map { it.id } + room.selfId).toSet(),
+                        validateDocument = ::validateGameDocument,
+                    )
+                state.value = state.value.copy(gameDocuments = state.value.gameDocuments + (id to document))
+                updateGame(DrawGuessEngine.lobby(id, DrawGuessPlayer(person.id, person.name)))
+            },
+        )
+
+    fun cancelCreation(operationId: String) {
+        creation.cancel(operationId)
+    }
+
     val recovery = CanvasGameRecovery(state, context, send, clearPreviews)
     private val publisher = CanvasGamePublisher(context, games, hosts, galleries, send, queue)
     private val ink = CanvasGameInk(state, context, nowMillis, games, hosts, publisher::queueDocument, ::broadcast)
@@ -57,14 +76,11 @@ internal class CanvasRoomGames(
     }
 
     fun clear() {
+        creation.clear()
         games.clear()
         hosts.clear()
         galleries.clear()
         recovery.clear()
-    }
-
-    fun validateRestore(document: CanvasDocument) {
-        restoredLobbyIds(document)
     }
 
     /** Saved table references resume as empty lobbies, never as a previous turn or private clue. */
@@ -118,32 +134,7 @@ internal class CanvasRoomGames(
         val room = context()
         when (packet.action) {
             "create" -> {
-                require(actor == room.selfId && room.isHost) { "Only the host can create a game." }
-                require(games.size < MAX_GAMES) { "This huddle has reached its saved game limit." }
-                require(games.values.none { it.phase != DrawGuessPhase.FINISHED }) { "Finish the current game first." }
-                val id = uuid4().toString()
-                val person = room.participant(actor)
-                val center =
-                    packet.value
-                        .split(',')
-                        .mapNotNull { it.toDoubleOrNull() }
-                        .takeIf { it.size == 2 } ?: listOf(512.0, 384.0)
-                val element =
-                    CanvasElement(
-                        uuid4().toString(),
-                        actor,
-                        CanvasBounds(center[0] - 180, center[1] - 120, 360.0, 240.0),
-                        CanvasContent.Activity(id),
-                    )
-                applyCanvas(CanvasOperation(uuid4().toString(), state.value.document.generation, CanvasCommand.Add(element)), actor)
-                hosts[id] =
-                    CanvasHost(
-                        room.selfId,
-                        CanvasDocument(id = id),
-                        (room.members.values.map { it.id } + room.selfId).toSet(),
-                        validateDocument = ::validateGameDocument,
-                    )
-                updateGame(DrawGuessEngine.lobby(id, DrawGuessPlayer(person.id, person.name)))
+                creation.create(actor, packet.value)
             }
 
             "join" -> {
@@ -196,7 +187,8 @@ internal class CanvasRoomGames(
                 galleries[next.id] = rounds + DrawGuessRoundGallery(previous.turnIndex, previous.artistId, previous.word, document)
             }
         }
-        if (previous != null && previous.turnIndex != next.turnIndex) {
+        val newDrawing = previous != null && previous.turnIndex != next.turnIndex
+        if (newDrawing) {
             val document = CanvasDocument(id = next.id)
             hosts[next.id] =
                 CanvasHost(
@@ -206,12 +198,15 @@ internal class CanvasRoomGames(
                     validateDocument = ::validateGameDocument,
                 )
             state.value = state.value.copy(gameDocuments = state.value.gameDocuments + (next.id to document))
-            room.members.keys.forEach { publisher.queueDocument(it, document, next.turnIndex) }
         }
         games[next.id] = next
         if (previous?.turnIndex != next.turnIndex || next.phase != DrawGuessPhase.DRAWING) clearPreviews(next.id)
         ensureTicker()
         recovery.acceptProjection(publisher.projection(next, room.selfId))
+        if (newDrawing || previous == null) {
+            val document = hosts.getValue(next.id).document
+            room.members.keys.forEach { publisher.queueDocument(it, document, next.turnIndex) }
+        }
         room.members.forEach { (endpoint, person) -> publisher.sendProjection(endpoint, publisher.projection(next, person.id)) }
     }
 
@@ -229,5 +224,3 @@ internal class CanvasRoomGames(
         for (endpoint in room.members.keys) send(endpoint, packet)
     }
 }
-
-private const val MAX_GAMES = 8

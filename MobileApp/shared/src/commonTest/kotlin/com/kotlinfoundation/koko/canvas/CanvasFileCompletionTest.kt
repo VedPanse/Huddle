@@ -95,7 +95,7 @@ private class FileCompletionFixture(
                 sent += endpoint to packet
             },
             assets,
-            { scope.testScheduler.currentTime },
+            nowMillis = { scope.testScheduler.currentTime },
         )
 
     suspend fun prepare() {

@@ -21,13 +21,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -36,6 +40,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.sp
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalProfilePhoto
@@ -87,45 +92,67 @@ internal fun CanvasBoardMenu(
         CanvasGlassSurface(cornerRadius = 22.dp) {
             CanvasChromeIconButton(
                 CanvasChromeIcon.BACK,
-                canvasText(CanvasCopy.Leave),
-                { onEvent(CanvasWorkspaceUiEvent.Leave) },
+                canvasText(CanvasCopy.Back),
+                { onEvent(CanvasWorkspaceUiEvent.OpenHistory) },
                 Modifier.testTag("canvas-leave"),
             )
         }
-        CanvasChromeTapTarget(
-            label = "$title, $more",
-            onClick = { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MORE)) },
-            modifier = Modifier.testTag("canvas-board-menu"),
-            shape = RoundedCornerShape(12.dp),
-        ) {
-            Row(
-                Modifier.padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        title,
-                        color = chromeInk,
-                        fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+        var anchor by remember { mutableStateOf(IntRect.Zero) }
+        Box(
+            Modifier.onGloballyPositioned { coordinates ->
+                val bounds = coordinates.boundsInWindow()
+                anchor =
+                    IntRect(
+                        bounds.left.roundToInt(),
+                        bounds.top.roundToInt(),
+                        bounds.right.roundToInt(),
+                        bounds.bottom.roundToInt(),
                     )
-                    if (state.shared.readOnly || state.replayIndex != null) {
-                        Text(
-                            canvasText(CanvasCopy.ReadOnlyBadge),
-                            color = chromeInk.copy(alpha = 0.58f),
-                            fontFamily = FontFamily.SansSerif,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                CanvasChromeGlyph(CanvasChromeIcon.CHEVRON_DOWN, chromeInk.copy(alpha = 0.58f), Modifier.size(13.dp))
+            },
+        ) {
+            CanvasChromeTapTarget(
+                label = "$title, $more",
+                onClick = { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MORE)) },
+                modifier = Modifier.testTag("canvas-board-menu"),
+                enabled = !state.shared.isOpening,
+                selected = state.panel == CanvasPanel.MORE,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                CanvasBoardTitle(state, title)
+            }
+            CanvasBoardDropdown(state, onEvent, anchor)
+        }
+    }
+}
+
+@Composable
+private fun CanvasBoardTitle(state: CanvasWorkspaceUiState, title: String) {
+    Row(
+        Modifier.padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
+            Text(
+                title,
+                color = chromeInk,
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!state.shared.isOpening && (state.shared.readOnly || state.replayIndex != null)) {
+                Text(
+                    canvasText(CanvasCopy.ReadOnlyBadge),
+                    color = chromeInk.copy(alpha = 0.58f),
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                )
             }
         }
+        CanvasChromeGlyph(CanvasChromeIcon.CHEVRON_DOWN, chromeInk.copy(alpha = 0.58f), Modifier.size(13.dp))
     }
 }
 

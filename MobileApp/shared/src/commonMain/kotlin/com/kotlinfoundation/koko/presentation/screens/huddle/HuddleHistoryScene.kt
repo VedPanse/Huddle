@@ -17,6 +17,7 @@ import com.kotlinfoundation.koko.generated.resources.canvas_edit_copy
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalHistoryScene
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceScreen
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceNotice
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -24,6 +25,7 @@ internal fun HuddleHistoryScene(
     uiState: HuddleUiState,
     onUiEvent: (HuddleUiEvent) -> Unit,
     scene: Modifier,
+    notice: CanvasWorkspaceNotice? = null,
 ) {
     if (uiState.selectedHistory == null) {
         Column(scene) {
@@ -49,6 +51,7 @@ internal fun HuddleHistoryScene(
                 uiState = uiState.workspace,
                 onUiEvent = { onUiEvent(HuddleUiEvent.Workspace(it)) },
                 modifier = Modifier.weight(1f),
+                notice = notice,
             )
         }
     } else {

@@ -57,6 +57,22 @@ class CanvasHost(
 
     fun canRedo(actorId: String): Boolean = history.canRedo(actorId)
 
+    /**
+     * Stages an edit without publishing or changing accepted authority. Callers replace the original
+     * only after durable replication and exact session/base validation; a document alone loses tombstones and undo.
+     */
+    internal fun fork(): CanvasHost {
+        val staged = CanvasHost(hostId, document, members, rollDie, validateDocument)
+        staged.seen.addAll(seen)
+        staged.versions.putAll(versions)
+        staged.authors.putAll(authors)
+        staged.contentKinds.putAll(contentKinds)
+        staged.deletedGenerations.putAll(deletedGenerations)
+        staged.editLeases.putAll(editLeases)
+        history.copyTo(staged.history)
+        return staged
+    }
+
     /** Returns current state for retried IDs. Rejected operations leave accepted content unchanged. */
     fun apply(
         operation: CanvasOperation,
@@ -185,13 +201,13 @@ class CanvasHost(
         acquireLeases: Boolean = true,
     ) {
         val before = changes.keys.associateWith { id -> document.elements.firstOrNull { it.id == id } }
-        val nextVersions = changes.keys.associateWith { id -> next(versions[id] ?: 0) }
+        val nextVersions = changes.keys.associateWith { id -> nextCanvasVersion(versions[id] ?: 0) }
         val after = changes.mapValues { (id, element) -> element?.copy(version = nextVersions.getValue(id)) }
         val existingIds = document.elements.map { it.id }.toSet()
         val elements =
             document.elements.mapNotNull { if (it.id in changes) after[it.id] else it } +
                 after.values.filterNotNull().filterNot { it.id in existingIds }
-        val nextDocument = document.copy(revision = next(document.revision), elements = elements)
+        val nextDocument = document.copy(revision = nextCanvasVersion(document.revision), elements = elements)
         validateDocument(nextDocument)
         document = nextDocument
         versions.putAll(nextVersions)
@@ -213,8 +229,13 @@ class CanvasHost(
 
     private fun clear(actorId: String) {
         require(actorId == hostId) { "Only the host can clear the whole canvas." }
-        val nextVersions = document.elements.associate { it.id to next(versions[it.id] ?: 0) }
-        val cleared = document.copy(revision = next(document.revision), generation = next(document.generation), elements = emptyList())
+        val nextVersions = document.elements.associate { it.id to nextCanvasVersion(versions[it.id] ?: 0) }
+        val cleared =
+            document.copy(
+                revision = nextCanvasVersion(document.revision),
+                generation = nextCanvasVersion(document.generation),
+                elements = emptyList(),
+            )
         validateDocument(cleared)
         document = cleared
         versions.putAll(nextVersions)
@@ -227,11 +248,13 @@ class CanvasHost(
         editLeases.entries.removeAll { it.value.expiresAtMillis <= nowMillis }
     }
 
-    private fun next(value: Long): Long = (value + 1).also { check(value < Long.MAX_VALUE) { "The canvas revision limit was reached." } }
-
     private companion object {
         const val MAX_PARTICIPANTS = 8
         const val DIE_SIDES = 6
         const val FULL_TURN_DEGREES = 360.0
     }
 }
+
+/** Checked increments are shared by document versions and per-object tombstones. */
+private fun nextCanvasVersion(value: Long): Long =
+    (value + 1).also { check(value < Long.MAX_VALUE) { "The canvas revision limit was reached." } }

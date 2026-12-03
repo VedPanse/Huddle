@@ -93,8 +93,13 @@ class DesktopDatabaseProviderTest {
     private fun open(directory: File): AppDatabase =
         DatabaseProviderImpl(directory)
             .provideAppDatabaseBuilder()
-            .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration, canvasBranchMigration)
-            .setQueryCoroutineContext(Dispatchers.Default)
+            .addMigrations(
+                profileMigration,
+                orbitalHistoryMigration,
+                canvasWorkspaceMigration,
+                canvasBranchMigration,
+                canvasRecoveryMigration,
+            ).setQueryCoroutineContext(Dispatchers.Default)
             .build()
 
     private fun previousHuddle(ownerId: String): CanvasSavedWork =

@@ -29,6 +29,15 @@ internal class NearbyClientActivity(
         private set
     var awaitingSnapshot: Boolean = true
         private set
+    var awaitingRecoveryConfiguration: Boolean = false
+        private set
+
+    /** A control-only acknowledgement extends the bounded wait once and grants no canvas access. */
+    fun recoveryPending(): Boolean {
+        if (awaitingRecoveryConfiguration || !awaitingSnapshot || credential.isNotEmpty()) return false
+        awaitingRecoveryConfiguration = true
+        return true
+    }
 
     fun awaitSnapshot() {
         awaitingSnapshot = true

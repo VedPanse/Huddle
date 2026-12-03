@@ -101,10 +101,12 @@ internal class CanvasFilePacketReceiver(
         target.lastActivityMillis = session.nowMillis()
         val blob = session.chunks.accept(endpoint, packet)
         if (blob != null) {
-            if (target.accept(metadata.offset, blob.bytes, session.nowMillis())) {
-                complete(target)
-            } else {
-                session.pull(target)
+            session.persistence.accept(target, metadata.offset, blob.bytes)?.let { completed ->
+                if (completed) {
+                    complete(target)
+                } else {
+                    session.pull(target)
+                }
             }
         }
     }
@@ -116,11 +118,16 @@ internal class CanvasFilePacketReceiver(
         session.incoming.remove(id)
         session.requests.remove(id)
         session.progress(file, CanvasAssetTransferStatus.VERIFYING)
-        val asset = file.completedAsset()
+        val asset: CanvasAsset
+        var verified = false
         try {
+            asset = file.completedAsset()
+            verified = true
             session.stored(asset)
+            session.persistence.completed(file)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
+            if (!verified) session.persistence.cancel(id)
             val message = "The file could not be verified and stored. Retry the download."
             session.progress(file, CanvasAssetTransferStatus.FAILED, message)
             session.send(
@@ -145,21 +152,33 @@ internal class CanvasFilePacketReceiver(
         serveRegistered(asset)
     }
 
-    private fun cancel(
+    private suspend fun cancel(
         endpoint: String,
         packet: CanvasFileCancelRequest,
     ) {
         if (!session.validate(packet.transferId, packet.assetId, packet.generation, session.peer(endpoint))) return
         session.deferred.remove(session.peer(endpoint) to packet.transferId)
         session.outgoing.find(endpoint, packet.transferId, packet.assetId, packet.generation)?.let { session.outgoing.remove(it) }
-        val incoming = session.incoming[packet.assetId]?.takeIf { it.endpoint == endpoint && it.transferId == packet.transferId } ?: return
+        val incoming = session.incoming[packet.assetId]?.takeIf { it.endpoint == endpoint && it.transferId == packet.transferId }
+        val requested =
+            session.requests[packet.assetId]?.takeIf {
+                it.transferId == packet.transferId && it.peerId == session.peer(endpoint)
+            }
+        if (incoming == null && requested == null) return
+        session.persistence.cancel(packet.assetId)
         session.incoming.remove(packet.assetId)
         session.requests.remove(packet.assetId)
         session.retire(packet.transferId, session.peer(endpoint))
-        session.progress(incoming, CanvasAssetTransferStatus.FAILED, "The sender stopped this file transfer.")
+        if (incoming != null) {
+            session.progress(incoming, CanvasAssetTransferStatus.FAILED, "The sender stopped this file transfer.")
+        } else {
+            session.state.value.assetTransfers[packet.assetId]?.let {
+                session.publish(it.copy(status = CanvasAssetTransferStatus.FAILED, error = "The sender stopped this file transfer."))
+            }
+        }
     }
 
-    private fun failure(
+    private suspend fun failure(
         endpoint: String,
         packet: CanvasFileFailureResponse,
     ) {
@@ -188,10 +207,11 @@ internal class CanvasFilePacketReceiver(
         }
     }
 
-    private fun failDownload(
+    private suspend fun failDownload(
         packet: CanvasFileFailureResponse,
         endpoint: String,
     ) {
+        session.persistence.cancel(packet.assetId)
         session.requests.remove(packet.assetId)
         session.incoming.remove(packet.assetId)
         session.retire(packet.transferId, session.peer(endpoint))

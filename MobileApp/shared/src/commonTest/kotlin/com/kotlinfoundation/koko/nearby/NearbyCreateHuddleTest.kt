@@ -71,7 +71,7 @@ class NearbyCreateHuddleTest {
 
                 guest.acceptInvitation(invitation.id).getOrThrow()
                 runCurrent()
-                assertEquals(host.state.value.board, guest.state.value.board)
+                assertEquals(host.state.value.board, guest.state.value.board, "Host: ${host.state.value.error}, guest: ${guest.state.value.error}; activity: ${guest.peopleState.value.activity}; canvas: ${guest.canvasState.value.error}")
                 assertEquals(2, host.state.value.participants.size)
                 assertTrue(
                     host.peopleState.value.outgoingInvitations

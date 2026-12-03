@@ -41,5 +41,5 @@ internal class HandoffDocumentParts(
     }
 }
 
-internal const val HANDOFF_CHUNK_BYTES = 6 * 1024
+internal const val HANDOFF_CHUNK_BYTES = 2 * 1024
 private const val MAX_HANDOFF_ENCODED_CHUNK_BYTES = 8 * 1024

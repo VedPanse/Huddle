@@ -34,4 +34,33 @@ class CanvasInputGateTest {
         gate.offline(false)
         assertFalse(editor.uiState.value.inputPaused)
     }
+
+    @Test
+    fun `offline copy cleanup cannot release a recovery fence`() {
+        val editor = CanvasEditorController({})
+        val gate = CanvasInputGate(editor) {}
+        gate.recovery(true)
+        gate.offline(true)
+        gate.offline(false)
+        assertTrue(editor.uiState.value.inputPaused)
+        gate.recovery(false)
+        assertFalse(editor.uiState.value.inputPaused)
+    }
+
+    @Test
+    fun `recovery finishing does not release a handoff or an offline review`() {
+        val editor = CanvasEditorController({})
+        var cancelledImports = 0
+        val gate = CanvasInputGate(editor) { cancelledImports++ }
+        gate.handoff(true)
+        gate.offline(true)
+        gate.recovery(true)
+        gate.recovery(false)
+        assertTrue(editor.uiState.value.inputPaused)
+        gate.handoff(false)
+        assertTrue(editor.uiState.value.inputPaused)
+        assertEquals(1, cancelledImports)
+        gate.offline(false)
+        assertFalse(editor.uiState.value.inputPaused)
+    }
 }

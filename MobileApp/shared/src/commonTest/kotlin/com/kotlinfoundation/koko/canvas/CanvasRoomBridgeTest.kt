@@ -8,6 +8,7 @@ import com.kotlinfoundation.koko.data.source.local.entity.CanvasAssetEntity
 import com.kotlinfoundation.koko.data.source.nearby.CanvasAssetRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasBlobAssembler
 import com.kotlinfoundation.koko.data.source.nearby.CanvasBlobResponse
+import com.kotlinfoundation.koko.data.source.nearby.CanvasInkPreviewCodec
 import com.kotlinfoundation.koko.data.source.nearby.CanvasOperationRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasPreviewRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasPreviewResponse
@@ -21,10 +22,13 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkEmission
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkPhase
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import com.kotlinfoundation.koko.util.canvas.canvasSha256
+import com.kotlinfoundation.koko.presentation.canvas.CanvasInkEffects
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -97,7 +101,7 @@ class CanvasRoomBridgeTest {
             network.start()
             val viewport = CanvasBounds(-120.0, 40.0, 1234.0, 567.0)
             network.alice.presence(CanvasPoint(12.0, 13.0), viewport)
-            network.alice.preview(ink("preview", "forged"))
+            network.preview("alice", ink("preview", "forged"))
             network.deliver()
             assertEquals(
                 viewport,
@@ -170,8 +174,8 @@ class CanvasRoomBridgeTest {
                 runCurrent()
                 val count = ((elapsed + 10) * fullPoints.size / 3_010).toInt().coerceAtLeast(1)
                 val prefix = fullGuestInk.content.copy(points = fullPoints.take(count))
-                network.alice.preview(fullGuestInk.copy(content = prefix))
-                network.host.preview(fullHostInk.copy(content = prefix))
+                network.preview("alice", fullGuestInk.copy(content = prefix))
+                network.preview("host", fullHostInk.copy(content = prefix))
                 network.deliver()
             }
 
@@ -188,7 +192,7 @@ class CanvasRoomBridgeTest {
             )
 
             assertClearsAndNextGesture(network)
-            network.alice.preview(null)
+            network.preview("alice", null)
             network.alice.submit(CanvasCommand.Add(fullGuestInk))
             network.deliver()
             network.host.submit(CanvasCommand.Add(fullHostInk))
@@ -198,25 +202,58 @@ class CanvasRoomBridgeTest {
         }
 
     @Test
-    fun `host bounds legacy preview relays and derives the actor without delaying clears`() =
+    fun `a finished gesture keeps its last trailing preview until canonical geometry replaces it`() = runTest {
+        val network = BridgeNetwork(this)
+        network.start()
+        val full = detailedInk("finished-trailing", "forged")
+        val ink = full.content as CanvasContent.Ink
+        network.preview("alice", full.copy(content = ink.copy(points = ink.points.take(2))))
+        network.deliver()
+        advanceTimeBy(50)
+        network.preview("alice", full)
+        network.preview("alice", null, finished = true)
+        network.deliver()
+        assertEquals(full.id, network.bob.state.value.previews.single().id)
+        network.advancePreviewSlot()
+        network.deliver()
+        val preview = network.bob.state.value.previews.single()
+        val tip = (preview.content as CanvasContent.Ink).points.last()
+        assertEquals(ink.points.last().x, tip.x, 0.001)
+        assertEquals(ink.points.last().y, tip.y, 0.001)
+        network.alice.submit(CanvasCommand.Add(full))
+        network.deliver()
+        assertTrue(network.bob.state.value.previews.none { it.id == full.id })
+        val canonical = network.bob.state.value.document.elements.single { it.id == full.id }
+        assertEquals(ink.points, (canonical.content as CanvasContent.Ink).points)
+    }
+
+    @Test
+    fun `HDL7 rejects unscoped oversized ink and bounds scoped relay without delaying cancellation`() =
         runTest {
             val network = BridgeNetwork(this)
             network.start()
             val legacyInk = detailedInk("legacy-preview", "forged-host-person")
             val legacy = CanvasDocumentCodec.encode(CanvasDocument("activity", elements = listOf(legacyInk)))
             assertTrue(legacy.encodeToByteArray().size in 80 * 1024..128 * 1024)
-            val request = CanvasPreviewRequest("activity", legacy)
+            network.host.receive("alice", CanvasPreviewRequest("activity", legacy))
+            assertTrue(network.host.state.value.previews.isEmpty(), "An unscoped HDL6 packet cannot enter an HDL7 canvas.")
+            network.preview("alice", legacyInk)
+            network.deliver()
+            val request = network.sent.last { it.from == "alice" && it.packet is CanvasPreviewRequest }.packet as CanvasPreviewRequest
+            val envelope = assertNotNull(request.ink)
+            network.host.receive("alice", request.copy(element = legacy, ink = envelope.copy(sequence = 2)))
             val before = network.sent.size
-            repeat(50) { network.host.receive("alice", request) }
+            repeat(50) { network.host.receive("alice", request.copy(ink = envelope.copy(sequence = it + 2L))) }
+            advanceTimeBy(200)
             network.deliver()
 
             val relays = network.sent.drop(before).filter { it.to == "bob" && it.packet is CanvasPreviewResponse }
-            assertEquals(1, relays.size, "An older peer cannot bypass the host's transient traffic limit.")
+            assertEquals(1, relays.size, "A sender cannot bypass the host's transient traffic limit.")
             val relay = relays.single().packet as CanvasPreviewResponse
             assertEquals("alice", relay.personId)
             val encoded = assertNotNull(relay.element)
             assertTrue(encoded.encodeToByteArray().size <= 2_048)
-            assertTrue(relays.single().wireBytes <= 3_072)
+            assertTrue(relays.single().wireBytes <= 2_048)
             val bounded = CanvasDocumentCodec.decode(encoded).elements.single()
             assertEquals("alice", bounded.authorId)
             assertTrue((bounded.content as CanvasContent.Ink).points.size <= 16)
@@ -231,7 +268,7 @@ class CanvasRoomBridgeTest {
                     .isEmpty(),
             )
 
-            network.host.receive("alice", CanvasPreviewRequest("activity", null))
+            network.host.receive("alice", request.copy(element = null, ink = envelope.copy(sequence = 51, phase = "cancelled")))
             network.deliver()
             assertTrue(
                 network.host.state.value.previews
@@ -241,14 +278,19 @@ class CanvasRoomBridgeTest {
                 network.bob.state.value.previews
                     .isEmpty(),
             )
-            network.host.receive("alice", request)
+            val next = legacyInk.copy(id = "next-scoped-gesture")
+            network.host.receive("alice", request.copy(
+                element = CanvasInkPreviewCodec.encode(next, "activity"),
+                ink = envelope.copy(gestureId = next.id, gestureOrdinal = 2, sequence = 1),
+            ))
+            advanceTimeBy(200)
             network.deliver()
             assertEquals(
-                legacyInk.id,
+                next.id,
                 network.bob.state.value.previews
                     .single()
                     .id,
-                "A new gesture must relay immediately after its predecessor clears.",
+                "A new gesture must relay after its bounded cadence slot.",
             )
             network.alice.submit(CanvasCommand.Add(legacyInk))
             network.deliver()
@@ -427,11 +469,13 @@ class CanvasRoomBridgeTest {
     fun `blob assembly validates kind limits conflicting duplicates and expiry`() {
         var now = 0L
         val assembler = CanvasBlobAssembler { now }
-        val packets = CanvasBlobAssembler.split("activity", "document", "{}", ByteArray(30_000) { it.toByte() })
+        val bytes = ByteArray(30_000) { it.toByte() }
+        val packets = CanvasBlobAssembler.split("activity", "document", "{}", bytes)
         assertNull(assembler.accept("host", packets[1]))
         assertNull(assembler.accept("host", packets[1]))
         assertNull(assembler.accept("host", packets[0]))
-        assertEquals(30_000, assembler.accept("host", packets[2])?.bytes?.size)
+        packets.drop(2).dropLast(1).forEach { assertNull(assembler.accept("host", it)) }
+        assertContentEquals(bytes, assertNotNull(assembler.accept("host", packets.last())).bytes)
         assertFailsWith<IllegalArgumentException> { assembler.accept("host", packets[0].copy(kind = "unrecognized")) }
         assertFailsWith<IllegalArgumentException> { assembler.accept("host", packets[0].copy(kind = "game_document", total = 200_000)) }
         assembler.accept("host", packets[0])
@@ -495,8 +539,8 @@ class CanvasRoomBridgeTest {
 
     private suspend fun assertClearsAndNextGesture(network: BridgeNetwork) {
         val beforeClear = network.sent.size
-        network.alice.preview(null)
-        network.host.preview(null)
+        network.preview("alice", null)
+        network.preview("host", null)
         network.deliver()
         assertTrue(
             network.host.state.value.previews
@@ -517,14 +561,15 @@ class CanvasRoomBridgeTest {
             },
             "Clears must pass immediately even inside the preview rate limit.",
         )
-        network.alice.preview(ink("next-gesture", "forged-author"))
+        network.preview("alice", ink("next-gesture", "forged-author"))
+        network.advancePreviewSlot()
         network.deliver()
         assertEquals(
             "next-gesture",
             network.bob.state.value.previews
                 .single()
                 .id,
-            "Clearing must reset the next gesture's preview budget.",
+            "The newest gesture must follow its cancellation fence within one cadence slot.",
         )
     }
 
@@ -637,9 +682,37 @@ internal class BridgeNetwork(
     private val queue = ArrayDeque<BridgeEnvelope>()
     val assets = mutableMapOf<String, CanvasAssetRepository>()
     private val bridges = mutableMapOf<String, CanvasRoomBridge>()
+    private val previewSenders = mutableMapOf<String, CanvasInkEffects>()
+    private val previewGestures = mutableMapOf<String, CanvasInkEmission>()
+    private val previewOrdinals = mutableMapOf<String, Long>()
     val host get() = bridges.getValue("host")
     val alice get() = bridges.getValue("alice")
     val bob get() = bridges.getValue("bob")
+
+    fun preview(sender: String, element: CanvasElement?, gameId: String? = null, finished: Boolean = false) {
+        val previous = previewGestures[sender]
+        if (element == null && previous == null) return
+        val fresh = element != null && previous?.gestureId != element.id
+        if (fresh) previewOrdinals[sender] = (previewOrdinals[sender] ?: 0) + 1
+        val live = bridges.getValue(sender).state.value
+        val document = if (gameId == null) live.document else live.gameDocuments.getValue(gameId)
+        val emission = CanvasInkEmission(
+            document.id, document.generation, element?.id ?: requireNotNull(previous).gestureId,
+            if (fresh) previewOrdinals.getValue(sender) else requireNotNull(previous).gestureOrdinal,
+            if (fresh) 1 else requireNotNull(previous).sequence + if (element == null) 0 else 1,
+            if (element != null) CanvasInkPhase.UPDATE else if (finished) CanvasInkPhase.FINISHED else CanvasInkPhase.CANCELLED,
+            element, gameId, gameId?.let { live.games.getValue(it).turnNumber },
+        )
+        if (element == null) previewGestures.remove(sender) else previewGestures[sender] = emission
+        previewSenders.getOrPut(sender) {
+            CanvasInkEffects(scope.backgroundScope, { bridges.getValue(sender).preview(it) }, { scope.testScheduler.currentTime })
+        }.offer(emission)
+    }
+
+    fun advancePreviewSlot() {
+        scope.advanceTimeBy(200)
+        scope.runCurrent()
+    }
 
     suspend fun start() {
         listOf("host", "alice", "bob").forEach { bridges[it] = bridge(it) }

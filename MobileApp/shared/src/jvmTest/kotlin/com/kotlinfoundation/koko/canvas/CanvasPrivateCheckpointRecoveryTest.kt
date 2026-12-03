@@ -212,11 +212,11 @@ private class PrivateCheckpointRuntime(
         runtime.onUiEvent(CanvasWorkspaceUiEvent.EditorTextChanged(text))
         runtime.onUiEvent(CanvasWorkspaceUiEvent.SaveEditor)
         await {
-            (
+            val note =
                 state.shared.document.elements
                     .single()
                     .content as CanvasContent.Note
-            ).text == text
+            note.text == text
         }
     }
 }

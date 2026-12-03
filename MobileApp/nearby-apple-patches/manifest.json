@@ -1,0 +1,18 @@
+{
+  "revision": "a2ba4a485152f4ea648e56ab09d4a1a27311487b",
+  "upstream_url": "https://github.com/google/nearby.git",
+  "patch": "0001-gatt-connect-timeout.patch",
+  "patch_sha256": "31cba7ca1560aabc17a2f4380c48e6f58cd778f6c509d1f02c0c365799c2553c",
+  "files": [
+    {
+      "path": "internal/platform/implementation/apple/Mediums/BLE/GNCBLEMedium.m",
+      "upstream_sha256": "ccd282cc01ab9232539fedb30ba93158972d1233fe9214787b5522721eb51461",
+      "patched_sha256": "a6ffa320e9da86bb03ed4b6a989fd7aecc45983afbd3d2a729dbe6326e550b4a"
+    },
+    {
+      "path": "internal/platform/implementation/apple/Mediums/BLE/Tests/GNCBLEMediumTest.mm",
+      "upstream_sha256": "7892b373498e57a7d25ff99c9fdfd2824c30c750cfe441f2a84600b4a6da416a",
+      "patched_sha256": "7356fcce05e7d3589852354b5ebeb6df995342295892e78a6cfb8b5cd956dca1"
+    }
+  ]
+}

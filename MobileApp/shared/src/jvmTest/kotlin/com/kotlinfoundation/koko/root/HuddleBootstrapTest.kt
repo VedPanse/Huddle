@@ -8,6 +8,7 @@ import com.kotlinfoundation.koko.data.source.local.DatabaseProvider
 import com.kotlinfoundation.koko.data.source.nearby.NearbyTransport
 import com.kotlinfoundation.koko.data.source.nearby.NearbyTransportEvent
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleViewModel
+import com.kotlinfoundation.koko.presentation.screens.huddle.showsProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -65,7 +66,7 @@ class HuddleBootstrapTest {
                         delay(20)
                     }
                 }
-                assertTrue(viewModel.uiState.value.isEditingProfile)
+                assertTrue(viewModel.uiState.value.showsProfile())
                 assertEquals(0, transport.starts.get())
                 assertTrue(
                     viewModel.uiState.value.savedCanvases
@@ -86,7 +87,7 @@ class HuddleBootstrapTest {
 private class BootstrapTransport : NearbyTransport {
     val starts = AtomicInteger()
     val closed = AtomicBoolean()
-    override val isSupported = false
+    override val isSupported = true
     override val events = emptyFlow<NearbyTransportEvent>()
 
     override suspend fun start(endpointInfo: ByteArray) {

@@ -1,5 +1,61 @@
 # Huddle code review
 
+## HDL6 recovery review — November 29–30, 2026
+
+The three extensions add durable majority crash recovery, restart-persistent explicit downloads and
+authenticated descendant-room merge review. Post-gate review found the two issues below; their fixes
+and regressions pass the recorded native checkpoint. **Further quality maintenance and final
+follow-up review are deferred until all remaining feature coding is complete**, per the entrant's
+November 30 instruction. Earlier clean reports apply to their recorded snapshots.
+
+| Gate | Latest result |
+| --- | --- |
+| Spotless / ktlint | Passed strict existing rules. |
+| JVM tests | 650 executions; zero failures, errors or skips. |
+| Android host tests | 426 executions including 64 previews; zero failures, errors or skips. |
+| Native builds | Android assembly, shared iOS Arm64 compilation and Mac packaging passed. |
+| Mac package | Deep strict signature verification passed. The unchanged pinned helper's dry run starts no radios. |
+| Maintained-source detekt | Exit 0; zero findings in light analysis. |
+| Qodana | Deferred. The last completed scan reported one formatting diagnostic before subsequent expression cleanup. No clean final result is claimed. |
+| Render comparison | All 64 current previews recorded. PNGs remain byte-identical to their previously inspected versions. |
+| Physical iPhone | Replacement signed HDL6 build containing review fixes built and installed in place by CLI. The app was not launched or viewed; no UI acceptance is claimed. |
+
+Logs are `/tmp/huddle-recovery-reviewed-native.log`, `/tmp/huddle-recovery-reviewed-detekt.log` and
+`/tmp/huddle-recovery-reviewed-qodana.log`. Reports, source hashes and previews remain local ignored
+artifacts. Common tests overlap across targets; execution counts are not a distinct-specification total.
+
+### Corrected findings
+
+- **P1: recovered admission.** `NearbyCrashRecoveryPublication` previously classified an endpoint as
+  active using a retained binding and its public connected profile. It now requires the current
+  private proof-bound connection. An unproven restarted endpoint remains dormant. The new regression
+  reuses the old host's profile/endpoint, proves no canvas delivery before or after a surviving-majority
+  edit, then verifies fresh explicit invitation/acceptance.
+- **P2: pending local work.** Generic errors previously cleared every optimistic edit. They now report
+  advisory status without discarding completed work. Only pure host-validation failures produce
+  definitive, operation-correlated rejection. A fresh local emission token protects unrelated and
+  newer same-object edits, including identical updates/deletions; duplicate replies cannot roll back
+  later input. Correlation is bounded and reset on authority/document changes. Private views ignore
+  live-room rejection rollback, and recovery pauses input before capturing the just-completed stroke.
+  Eleven regressions cover controller identity, native feedback/budgets, ambiguous durable outcomes
+  and actual runtime/Room preservation.
+
+The earlier focused download review found no actionable issues in transactional chunks, hashes,
+consent, fresh admission/ancestry binding, readiness-triggered resume or migration/reopening. Final
+follow-up review of the corrected admission and intent paths is deferred until feature coding is complete.
+Root also inspected Room registration/migration, DI, archive participant retention, commit ownership,
+lineage framing/budgets and error classification. Two declaration-local SQLite JSON1 inspection
+exceptions match the existing bundled-SQLite limitation and have actual Room test coverage; no global
+inspection disable, baseline or raised threshold was introduced.
+
+An integrated packaged Mac build preserved its saved profile and reopened an existing accepted
+archive read-only. Live screen access was then stopped at the entrant's request; remaining work uses
+background commands. No new phone UI, native picker, independently verified radio, latency or positive
+three-device takeover result is claimed. Majority recovery requires two of three voters; one of two
+stays frozen. Full process restart needs fresh admission, downloads never reopen a save picker
+automatically, and descendant merges retain the original private copy/base and Clear boundaries.
+Physical F9–F15 acceptance remains in `../CONTEST_ACCEPTANCE.md`.
+
 ## Selected feature review — November 29, 2026
 
 The new photo settings, resumable explicit files, Connect Four, graceful host handoff and offline-copy

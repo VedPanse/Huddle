@@ -91,7 +91,7 @@ class StudioWaitingScreenTest {
             onNodeWithTag("nearby-cancel-huddle").performScrollTo().assertIsEnabled().performClick()
             assertEquals(HuddleUiEvent.CancelWaitingHuddle, events.last())
             onNodeWithTag("nearby-history-grid").performScrollToIndex(1)
-            onNodeWithText("New private canvas").performScrollTo().assertIsNotEnabled()
+            onNodeWithText("New private canvas").assertDoesNotExist()
         }
 
     @Test

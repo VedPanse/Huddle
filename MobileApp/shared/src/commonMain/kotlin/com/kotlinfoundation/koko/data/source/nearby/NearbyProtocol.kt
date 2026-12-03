@@ -10,14 +10,14 @@ import kotlin.time.TimeSource
 object NearbyProtocol {
     fun announcement(profileId: String): ByteArray {
         requireValidDrawingId(profileId)
-        return "HDL5:$profileId".encodeToByteArray().also { require(it.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) }
+        return "HDL9:$profileId".encodeToByteArray().also { require(it.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) }
     }
 
     fun announcedProfileId(bytes: ByteArray): String {
         require(bytes.size in MIN_ANNOUNCEMENT_BYTES..NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) { "Invalid nearby announcement." }
         val text = bytes.decodeToString(throwOnInvalidSequence = true)
-        require(text.startsWith("HDL5:")) { "Unsupported nearby version." }
-        return text.removePrefix("HDL5:").also(::requireValidDrawingId)
+        require(text.startsWith("HDL9:")) { "Unsupported nearby version. Update Huddle on both devices." }
+        return text.removePrefix("HDL9:").also(::requireValidDrawingId)
     }
 
     fun encode(message: NearbyMessage): ByteArray =
@@ -27,12 +27,13 @@ object NearbyProtocol {
 
     fun decode(bytes: ByteArray): NearbyMessage {
         require(bytes.size in 1..DrawingProtocol.MAX_FRAME_BYTES) { "Invalid nearby message size." }
-        return DrawingProtocol.json.decodeFromString<NearbyMessage>(bytes.decodeToString(throwOnInvalidSequence = true))
+        val raw = NearbyWireCompression.decode(bytes)
+        return DrawingProtocol.json.decodeFromString<NearbyMessage>(raw.decodeToString(throwOnInvalidSequence = true))
     }
 }
 
 /**
- * Binary framing permits existing 256 KiB drawing snapshots over <=24 KiB native payloads.
+ * Bounded framing permits 256 KiB logical messages with independently scheduled 484-byte bodies (512 bytes including framing).
  * Each peer can reserve at most two incomplete transfers; old and duplicate chunks are bounded.
  */
 class NearbyFramer(
@@ -40,28 +41,43 @@ class NearbyFramer(
 ) {
     private val pending = mutableMapOf<String, MutableMap<String, Transfer>>()
     private val completed = mutableMapOf<String, MutableMap<String, Long>>()
+    internal var progressSequence: Long = 0L
+        private set
 
-    fun split(bytes: ByteArray): List<ByteArray> {
-        require(bytes.size in 1..DrawingProtocol.MAX_FRAME_BYTES) { "Invalid nearby message size." }
-        val id =
-            uuid4()
-                .toString()
-                .replace("-", "")
-                .chunked(2)
-                .map { it.toInt(16).toByte() }
-                .toByteArray()
-        val count = (bytes.size + CHUNK_BYTES - 1) / CHUNK_BYTES
-        return List(count) { index ->
-            val length = minOf(CHUNK_BYTES, bytes.size - index * CHUNK_BYTES)
+    fun split(bytes: ByteArray, chunkBytes: Int = CHUNK_BYTES): List<ByteArray> =
+        outgoing(bytes, chunkBytes).let { transfer -> List(transfer.count, transfer::frame) }
+
+    /** Retains one message and constructs only its current physical frame. */
+    internal fun outgoing(bytes: ByteArray, chunkBytes: Int): Outgoing = Outgoing(bytes, chunkBytes)
+
+    internal class Outgoing(private val bytes: ByteArray, val chunkBytes: Int) {
+        private val id = uuid4().toString().replace("-", "").chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val count: Int
+
+        init {
+            require(bytes.size in 1..DrawingProtocol.MAX_FRAME_BYTES) { "Invalid nearby message size." }
+            require(chunkBytes == CHUNK_BYTES || chunkBytes == PREFERRED_CHUNK_BYTES) { "Unsupported nearby frame size." }
+            count = (bytes.size + chunkBytes - 1) / chunkBytes
+        }
+
+        fun frame(index: Int): ByteArray {
+            require(index in 0 until count)
+            val offset = index * chunkBytes
+            val length = minOf(chunkBytes, bytes.size - offset)
+            return header(index, count, bytes.size, length).also { bytes.copyInto(it, HEADER_BYTES, offset, offset + length) }
+        }
+
+        /** Negotiated small-frame peers can retire a partial transfer without sending stale document bytes. */
+        fun abort(): ByteArray = header(0, 0, 0, 0)
+
+        private fun header(index: Int, count: Int, total: Int, length: Int): ByteArray =
             ByteArray(HEADER_BYTES + length).apply {
                 MAGIC.copyInto(this)
                 id.copyInto(this, TRANSFER_ID_OFFSET)
                 putInt(CHUNK_INDEX_OFFSET, index, SHORT_BYTES)
                 putInt(CHUNK_COUNT_OFFSET, count, SHORT_BYTES)
-                putInt(TRANSFER_SIZE_OFFSET, bytes.size, INTEGER_BYTES)
-                bytes.copyInto(this, HEADER_BYTES, index * CHUNK_BYTES, index * CHUNK_BYTES + length)
+                putInt(TRANSFER_SIZE_OFFSET, total, INTEGER_BYTES)
             }
-        }
     }
 
     fun accept(
@@ -72,7 +88,7 @@ class NearbyFramer(
         require(endpointId in pending || endpointId in completed || (pending.keys + completed.keys).size < NearbyLimits.MAX_PEOPLE) {
             "Too many nearby transfer sources."
         }
-        require(bytes.size in HEADER_BYTES + 1..NearbyConfiguration.MAX_PAYLOAD_BYTES) { "Invalid nearby frame size." }
+        require(bytes.size in HEADER_BYTES..NearbyConfiguration.MAX_PAYLOAD_BYTES) { "Invalid nearby frame size." }
         require(MAGIC.indices.all { bytes[it] == MAGIC[it] }) { "Unsupported nearby framing." }
         val id =
             bytes.copyOfRange(TRANSFER_ID_OFFSET, CHUNK_INDEX_OFFSET).joinToString("") {
@@ -81,33 +97,54 @@ class NearbyFramer(
         val index = bytes.readInt(CHUNK_INDEX_OFFSET, SHORT_BYTES)
         val count = bytes.readInt(CHUNK_COUNT_OFFSET, SHORT_BYTES)
         val total = bytes.readInt(TRANSFER_SIZE_OFFSET, INTEGER_BYTES)
+        if (count == 0) {
+            require(index == 0 && total == 0 && bytes.size == HEADER_BYTES) { "Invalid nearby transfer cancellation." }
+            pending[endpointId]?.let { transfers ->
+                transfers.remove(id)
+                if (transfers.isEmpty()) pending.remove(endpointId)
+            }
+            rememberCompleted(endpointId, id)
+            return null
+        }
         require(total in 1..DrawingProtocol.MAX_FRAME_BYTES) { "Invalid nearby transfer size." }
-        require(count == (total + CHUNK_BYTES - 1) / CHUNK_BYTES && index in 0 until count) { "Invalid nearby chunk index." }
-        val expected = minOf(CHUNK_BYTES, total - index * CHUNK_BYTES)
+        val smallCount = (total + PREFERRED_CHUNK_BYTES - 1) / PREFERRED_CHUNK_BYTES
+        val legacyCount = (total + CHUNK_BYTES - 1) / CHUNK_BYTES
+        require(count == smallCount || count == legacyCount) { "Invalid nearby chunk count." }
+        val chunkBytes = if (count == smallCount) PREFERRED_CHUNK_BYTES else CHUNK_BYTES
+        require(index in 0 until count) { "Invalid nearby chunk index." }
+        val expected = minOf(chunkBytes, total - index * chunkBytes)
         require(bytes.size == HEADER_BYTES + expected) { "Invalid nearby chunk length." }
         if (completed[endpointId]?.containsKey(id) == true) return null
+        // Complete control messages need no incomplete-transfer reservation, even between two paged streams.
+        if (count == 1) {
+            rememberCompleted(endpointId, id)
+            progressSequence++
+            return bytes.copyOfRange(HEADER_BYTES, bytes.size)
+        }
         require(endpointId in pending || pending.size < NearbyLimits.MAX_PEOPLE) { "Too many nearby transfers." }
         val transfers = pending.getOrPut(endpointId) { mutableMapOf() }
         val transfer =
             transfers.getOrPut(id) {
                 require(transfers.size < MAX_TRANSFERS_PER_PEER) { "Too many incomplete nearby transfers." }
-                Transfer(total, count, nowMillis())
+                Transfer(total, count, chunkBytes, nowMillis())
             }
-        require(transfer.total == total && transfer.parts.size == count) { "Conflicting nearby transfer header." }
+        require(transfer.total == total && transfer.parts.size == count && transfer.chunkBytes == chunkBytes) { "Conflicting nearby transfer header." }
         val part = bytes.copyOfRange(HEADER_BYTES, bytes.size)
         val previous = transfer.parts[index]
         require(previous == null || previous.contentEquals(part)) { "Conflicting duplicate nearby chunk." }
         transfer.parts[index] = part
+        if (previous == null) {
+            transfer.lastProgress = nowMillis()
+            progressSequence++
+        }
         return if (transfer.parts.any { it == null }) {
             null
         } else {
             val result = ByteArray(total)
-            transfer.parts.forEachIndexed { partIndex, data -> data!!.copyInto(result, partIndex * CHUNK_BYTES) }
+            transfer.parts.forEachIndexed { partIndex, data -> data!!.copyInto(result, partIndex * chunkBytes) }
             transfers.remove(id)
             if (transfers.isEmpty()) pending.remove(endpointId)
-            val recent = completed.getOrPut(endpointId) { mutableMapOf() }
-            while (recent.size >= MAX_COMPLETED_PER_PEER) recent.remove(recent.keys.first())
-            recent[id] = nowMillis()
+            rememberCompleted(endpointId, id)
             result
         }
     }
@@ -124,25 +161,38 @@ class NearbyFramer(
 
     private fun expire() {
         val now = nowMillis()
-        pending.values.forEach { values -> values.entries.removeAll { now - it.value.started >= TIMEOUT_MILLIS } }
+        pending.values.forEach { values -> values.entries.removeAll {
+            now - it.value.lastProgress >= TIMEOUT_MILLIS || now - it.value.started >= MAX_TRANSFER_MILLIS
+        } }
         pending.entries.removeAll { it.value.isEmpty() }
         completed.values.forEach { values -> values.entries.removeAll { now - it.value >= TIMEOUT_MILLIS } }
         completed.entries.removeAll { it.value.isEmpty() }
     }
 
+    private fun rememberCompleted(endpointId: String, id: String) {
+        val recent = completed.getOrPut(endpointId) { mutableMapOf() }
+        if (id in recent) return
+        while (recent.size >= MAX_COMPLETED_PER_PEER) recent.remove(recent.keys.first())
+        recent[id] = nowMillis()
+    }
+
     private class Transfer(
         val total: Int,
         count: Int,
+        val chunkBytes: Int,
         val started: Long,
     ) {
         val parts = arrayOfNulls<ByteArray>(count)
+        var lastProgress = started
     }
 
     companion object {
         const val CHUNK_BYTES = 20 * 1024
+        const val PREFERRED_CHUNK_BYTES = 484
         const val HEADER_BYTES = 28
         const val TIMEOUT_MILLIS = 30_000L
-        private const val MAX_TRANSFERS_PER_PEER = 2
+        internal const val MAX_TRANSFERS_PER_PEER = 2
+        private const val MAX_TRANSFER_MILLIS = 120_000L
         private const val MAX_COMPLETED_PER_PEER = 32
         private val MAGIC = byteArrayOf(0x48, 0x44, 0x4c, 0x31)
     }

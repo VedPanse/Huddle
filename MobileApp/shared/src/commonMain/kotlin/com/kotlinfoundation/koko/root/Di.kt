@@ -3,7 +3,10 @@ package com.kotlinfoundation.koko.root
 import com.kotlinfoundation.koko.data.BackgroundExecutor
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
 import com.kotlinfoundation.koko.data.repository.CanvasBranchRepository
+import com.kotlinfoundation.koko.data.repository.CanvasHuddleLineageRepository
+import com.kotlinfoundation.koko.data.repository.CanvasRecoveryCheckpointRepository
 import com.kotlinfoundation.koko.data.repository.CanvasStorageRepository
+import com.kotlinfoundation.koko.data.repository.CanvasTransferCheckpointRepository
 import com.kotlinfoundation.koko.data.repository.HuddleHistoryRepository
 import com.kotlinfoundation.koko.data.repository.NearbyRoomRepository
 import com.kotlinfoundation.koko.data.repository.PeerProfileRepository
@@ -27,6 +30,9 @@ private val huddleModule =
         single { CanvasStorageRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
         single { CanvasAssetRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
         single { CanvasBranchRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
+        single { CanvasHuddleLineageRepository(get(), get(), BackgroundExecutor(defaultAsyncDispatcher)) }
+        single { CanvasRecoveryCheckpointRepository(get(), BackgroundExecutor(defaultAsyncDispatcher)) }
+        single { CanvasTransferCheckpointRepository(get(), get(), BackgroundExecutor(defaultAsyncDispatcher)) }
         factory { ProfilePhotoLoader(BackgroundExecutor(defaultAsyncDispatcher)) }
         factory {
             NearbyRoomRepository(
@@ -36,6 +42,10 @@ private val huddleModule =
                 BackgroundExecutor(defaultAsyncDispatcher),
                 historyRepository = get(),
                 assets = get(),
+                canvasStorage = get(),
+                recoveryCheckpoints = get(),
+                transferCheckpoints = get(),
+                canvasLineages = get(),
             )
         }
         // Add new view models below
@@ -48,6 +58,7 @@ private val huddleModule =
                 get<CanvasAssetRepository>(),
                 showProfileOnLaunch = AppConfiguration.REPLAY_PROFILE_SETUP_ON_LAUNCH,
                 branches = get<CanvasBranchRepository>(),
+                lineage = get<CanvasHuddleLineageRepository>(),
             )
         }
     }

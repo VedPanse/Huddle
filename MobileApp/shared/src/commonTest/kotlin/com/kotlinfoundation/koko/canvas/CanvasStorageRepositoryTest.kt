@@ -134,12 +134,17 @@ private class MemoryCanvasWorkDao : CanvasSavedWorkDao {
         rows.value.values
             .filter { row ->
                 val people = row.toModel().participants
-                row.kind == CanvasSavedWorkKind.HUDDLE.name && people.size == participantCount &&
-                    people.map { it.id }.toSet() == participantIds.toSet() &&
-                    (
+                val matchesPeople =
+                    row.kind == CanvasSavedWorkKind.HUDDLE.name && people.size == participantCount &&
+                        people.map { it.id }.toSet() == participantIds.toSet()
+                if (matchesPeople) {
+                    val matchesCursor =
                         beforeUpdatedAt == null || row.updatedAtEpochMillis < beforeUpdatedAt ||
                             (row.updatedAtEpochMillis == beforeUpdatedAt && row.id < requireNotNull(beforeId))
-                    )
+                    matchesCursor
+                } else {
+                    false
+                }
             }.sortedWith(compareByDescending<CanvasSavedWorkEntity> { it.updatedAtEpochMillis }.thenByDescending { it.id })
             .take(limit)
             .map { row ->

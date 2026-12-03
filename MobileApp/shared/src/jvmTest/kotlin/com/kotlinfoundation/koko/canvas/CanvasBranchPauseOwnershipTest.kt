@@ -110,13 +110,9 @@ private class PauseRace(
         releaseB.complete(Unit)
         await { opened.isNotEmpty() && !editor.uiState.value.inputPaused }
         assertEquals("B current scene", opened.single().title)
-        assertEquals(
-            listOf(opened.single().id),
-            source.branches
-                .observePending(source.liveId, source.guest.id)
-                .first()
-                .map { it.id },
-        )
+        val retained = source.branches.observePending(source.liveId, source.guest.id).first()
+        assertEquals(setOf("A obsolete scene", "B current scene"), retained.map { it.title }.toSet())
+        assertEquals(opened.single().id, retained.single { it.title == "B current scene" }.id)
     }
 
     suspend fun close() {

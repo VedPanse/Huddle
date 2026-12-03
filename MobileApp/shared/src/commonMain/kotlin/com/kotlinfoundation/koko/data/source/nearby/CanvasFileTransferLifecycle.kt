@@ -7,10 +7,11 @@ internal class CanvasFileTransferLifecycle(
     private val session: CanvasFileTransferSession,
     private val requests: CanvasFileRequests,
 ) {
-    fun disconnected(
+    suspend fun disconnected(
         endpoint: String,
         revoked: Boolean,
     ) {
+        if (revoked && !session.context().isHost && endpoint == session.context().hostEndpoint) session.persistence.revoke()
         val peerId = session.context().peerId(endpoint)
         session.chunks.forget(endpoint)
         session.deferred.entries.removeAll { it.value.endpoint == endpoint || (revoked && it.value.peerId == peerId) }
@@ -80,6 +81,7 @@ internal class CanvasFileTransferLifecycle(
         val ids = session.state.value.document.assetIds
         pruneIncoming(generation, ids)
         pruneQueuedTransfers(generation, ids)
+        session.persistence.synchronize(freshSnapshot)
         session.state.value =
             session.state.value.copy(
                 availableFileIds =
@@ -126,10 +128,20 @@ internal class CanvasFileTransferLifecycle(
     fun tick() {
         val now = session.nowMillis()
         session.incoming.values.filter { now - it.lastActivityMillis >= FILE_IDLE_TIMEOUT_MILLIS }.toList().forEach { file ->
-            session.retire(file.transferId, file.peerId)
-            session.incoming.remove(file.manifest.assetId)
-            session.requests.remove(file.manifest.assetId)
-            session.progress(file, CanvasAssetTransferStatus.FAILED, "The file transfer expired. Retry to start again.")
+            if (file.checkpointId != null) {
+                file.endpoint = null
+                file.lastActivityMillis = now
+                session.progress(
+                    file,
+                    CanvasAssetTransferStatus.PAUSED,
+                    "The file download paused. Retry or rejoin the huddle to continue.",
+                )
+            } else {
+                session.retire(file.transferId, file.peerId)
+                session.incoming.remove(file.manifest.assetId)
+                session.requests.remove(file.manifest.assetId)
+                session.progress(file, CanvasAssetTransferStatus.FAILED, "The file transfer expired. Retry to start again.")
+            }
         }
         session.requests.values
             .filter { it.assetId !in session.incoming && now - it.lastActivityMillis >= FILE_IDLE_TIMEOUT_MILLIS }
@@ -149,9 +161,8 @@ internal class CanvasFileTransferLifecycle(
     }
 
     suspend fun cancel(id: String) {
-        val intent = session.requests.remove(id) ?: return
-        val file = session.incoming[id]?.takeIf { it.peerId == intent.peerId && it.generation == intent.generation }
-        session.incoming.remove(id)
+        session.persistence.cancel(id)
+        val intent = session.requests.remove(id)
         session.state.value =
             session.state.value.copy(
                 assetTransfers = session.state.value.assetTransfers - id,
@@ -159,6 +170,14 @@ internal class CanvasFileTransferLifecycle(
                     session.state.value.error
                         .takeUnless { it == UNAVAILABLE_MEDIA_MESSAGE },
             )
+        if (intent != null) cancelSource(intent)
+        session.persistence.synchronize(advance = true)
+    }
+
+    private suspend fun cancelSource(intent: CanvasFileTransferSession.DownloadIntent) {
+        val id = intent.assetId
+        val file = session.incoming[id]?.takeIf { it.peerId == intent.peerId && it.generation == intent.generation }
+        if (file != null) session.incoming.remove(id)
         session.retire(intent.transferId, intent.peerId)
         file?.let { session.retire(it.transferId, it.peerId) }
         val endpoint = file?.endpoint ?: session.context().hostEndpoint

@@ -1,0 +1,176 @@
+--- a/internal/platform/implementation/apple/Mediums/BLE/GNCBLEMedium.m
++++ b/internal/platform/implementation/apple/Mediums/BLE/GNCBLEMedium.m
+@@ -427,33 +427,33 @@
+       strongSelf->_gattDisconnectionHandlers[identifier] = disconnectionHandler;
+       strongSelf->_gattConnectionCompletionHandlers[identifier] = completionHandler;
+     }
+-    if (GNCFeatureFlags.bleL2capEnabled) {
+-      __weak GNCQueuedGATTConnectionAttempt *weakQueuedAttempt = queuedAttempt;
+-      [strongSelf
+-          scheduleTimeoutInMap:strongSelf->_gattConnectionTimeoutBlocks
+-                 forPeripheral:remotePeripheral
+-                       timeout:strongSelf->_peripheralConnectTimeout
+-               timeoutCallback:^(NSError *error) {
+-                 __strong __typeof__(self) innerSelf = weakSelf;
+-                 if (!innerSelf) {
+-                   return;
++    // A pending GATT advertisement read must be bounded even when BLE L2CAP is disabled.
++    // The outer synchronous adapter deadline cannot cancel Core Bluetooth's pending connection.
++    __weak GNCQueuedGATTConnectionAttempt *weakQueuedAttempt = queuedAttempt;
++    [strongSelf
++        scheduleTimeoutInMap:strongSelf->_gattConnectionTimeoutBlocks
++               forPeripheral:remotePeripheral
++                     timeout:strongSelf->_peripheralConnectTimeout
++             timeoutCallback:^(NSError *error) {
++               __strong __typeof__(self) innerSelf = weakSelf;
++               if (!innerSelf) {
++                 return;
++               }
++               GNCQueuedGATTConnectionAttempt *strongQueuedAttempt = weakQueuedAttempt;
++               if (strongQueuedAttempt &&
++                   innerSelf->_queuedGATTConnectionAttempts[identifier] == strongQueuedAttempt) {
++                 [innerSelf->_queuedGATTConnectionAttempts removeObjectForKey:identifier];
++                 if (!innerSelf->_l2capOpenAttempts[identifier]) {
++                   [innerSelf->_queuedConnectPeripherals removeObjectForKey:identifier];
+                  }
+-                 GNCQueuedGATTConnectionAttempt *strongQueuedAttempt = weakQueuedAttempt;
+-                 if (strongQueuedAttempt &&
+-                     innerSelf->_queuedGATTConnectionAttempts[identifier] == strongQueuedAttempt) {
+-                   [innerSelf->_queuedGATTConnectionAttempts removeObjectForKey:identifier];
+-                   if (!innerSelf->_l2capOpenAttempts[identifier]) {
+-                     [innerSelf->_queuedConnectPeripherals removeObjectForKey:identifier];
+-                   }
+-                   completionHandler(nil, error);
+-                   return;
+-                 }
+-                 [innerSelf->_gattConnectionCompletionHandlers removeObjectForKey:identifier];
+-                 [innerSelf->_gattDisconnectionHandlers removeObjectForKey:identifier];
+-                 [innerSelf cancelPeripheralConnectionIfUnused:remotePeripheral];
+                  completionHandler(nil, error);
+-               }];
+-    }
++                 return;
++               }
++               [innerSelf->_gattConnectionCompletionHandlers removeObjectForKey:identifier];
++               [innerSelf->_gattDisconnectionHandlers removeObjectForKey:identifier];
++               [innerSelf cancelPeripheralConnectionIfUnused:remotePeripheral];
++               completionHandler(nil, error);
++             }];
+     if (!queuedAttempt) {
+       [strongSelf->_centralManager connectPeripheral:remotePeripheral options:@{}];
+     }
+--- a/internal/platform/implementation/apple/Mediums/BLE/Tests/GNCBLEMediumTest.mm
++++ b/internal/platform/implementation/apple/Mediums/BLE/Tests/GNCBLEMediumTest.mm
+@@ -628,10 +628,52 @@
+   }
+ }
+ 
++- (void)testFailedGATTConnectCancelsTimeoutWithL2capEnabledAndDisabled {
++  for (NSNumber *l2capEnabled in @[ @NO, @YES ]) {
++    nearby::NearbyFlags::GetInstance().OverrideBoolFlagValue(
++        nearby::connections::config_package_nearby::nearby_connections_feature::kEnableBleL2cap,
++        l2capEnabled.boolValue);
++    GNCFakeCentralManager *central = [[GNCFakeCentralManager alloc] init];
++    central.didFailToConnectPeripheralError = [NSError errorWithDomain:CBErrorDomain
++                                                                code:CBErrorConnectionFailed
++                                                            userInfo:nil];
++    GNCBLEMedium *medium = [[GNCBLEMedium alloc] initWithCentralManager:central
++                                                  peripheralManager:[[GNCFakePeripheralManager alloc] init]
++                                                              queue:dispatch_get_main_queue()];
++    [medium setPeripheralConnectTimeout:0.05];
++    GNCFakePeripheral *peripheral = [[GNCFakePeripheral alloc] init];
++    XCTestExpectation *failed = [[XCTestExpectation alloc] initWithDescription:@"Connect fails once"];
++    __block NSUInteger completions = 0;
++    [medium connectToGATTServerForPeripheral:peripheral
++                        disconnectionHandler:nil
++                           completionHandler:^(GNCBLEGATTClient *client, NSError *error) {
++                             completions++;
++                             XCTAssertNil(client);
++                             XCTAssertEqualObjects(error, central.didFailToConnectPeripheralError);
++                             [failed fulfill];
++                           }];
++    [self waitForExpectations:@[ failed ] timeout:1];
++    XCTestExpectation *pastDeadline = [[XCTestExpectation alloc] initWithDescription:@"Past timer deadline"];
++    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)),
++                   dispatch_get_main_queue(), ^{ [pastDeadline fulfill]; });
++    [self waitForExpectations:@[ pastDeadline ] timeout:1];
++    XCTAssertEqual(completions, 1u);
++    XCTAssertEqual(central.canceledPeripherals.count, 0u);
++    NSDictionary *timeouts = [medium valueForKey:@"_gattConnectionTimeoutBlocks"];
++    XCTAssertNil(timeouts[peripheral.identifier]);
++  }
++}
++
+ - (void)testConnectToGATTServerTimeoutCancelsConnectionAndClearsHandler {
+-  nearby::NearbyFlags::GetInstance().OverrideBoolFlagValue(
+-      nearby::connections::config_package_nearby::nearby_connections_feature::kEnableBleL2cap,
+-      true);
++  for (NSNumber *l2capEnabled in @[ @NO, @YES ]) {
++    nearby::NearbyFlags::GetInstance().OverrideBoolFlagValue(
++        nearby::connections::config_package_nearby::nearby_connections_feature::kEnableBleL2cap,
++        l2capEnabled.boolValue);
++    [self assertGATTConnectTimeoutCancelsConnectionAndClearsHandler];
++  }
++}
++
++- (void)assertGATTConnectTimeoutCancelsConnectionAndClearsHandler {
+   GNCFakeCentralManager *fakeCentralManager = [[GNCFakeCentralManager alloc] init];
+   fakeCentralManager.shouldPendConnectPeripheral = YES;
+   GNCFakePeripheralManager *fakePeripheralManager = [[GNCFakePeripheralManager alloc] init];
+@@ -703,9 +745,15 @@
+ }
+ 
+ - (void)testConnectToGATTServerWithNilCompletionHandlerCancelsTimeoutOnConnect {
+-  nearby::NearbyFlags::GetInstance().OverrideBoolFlagValue(
+-      nearby::connections::config_package_nearby::nearby_connections_feature::kEnableBleL2cap,
+-      true);
++  for (NSNumber *l2capEnabled in @[ @NO, @YES ]) {
++    nearby::NearbyFlags::GetInstance().OverrideBoolFlagValue(
++        nearby::connections::config_package_nearby::nearby_connections_feature::kEnableBleL2cap,
++        l2capEnabled.boolValue);
++    [self assertGATTConnectWithNilCompletionCancelsTimeoutOnConnect];
++  }
++}
++
++- (void)assertGATTConnectWithNilCompletionCancelsTimeoutOnConnect {
+   GNCFakeCentralManager *fakeCentralManager = [[GNCFakeCentralManager alloc] init];
+   GNCFakePeripheralManager *fakePeripheralManager = [[GNCFakePeripheralManager alloc] init];
+   GNCBLEMedium *medium = [[GNCBLEMedium alloc] initWithCentralManager:fakeCentralManager
+@@ -1041,9 +1089,15 @@
+ }
+ 
+ - (void)testDisconnectFailsPendingGATTAndL2CAPHandlersWithFallbackErrorAndClearsState {
+-  nearby::NearbyFlags::GetInstance().OverrideBoolFlagValue(
+-      nearby::connections::config_package_nearby::nearby_connections_feature::kEnableBleL2cap,
+-      true);
++  for (NSNumber *l2capEnabled in @[ @NO, @YES ]) {
++    nearby::NearbyFlags::GetInstance().OverrideBoolFlagValue(
++        nearby::connections::config_package_nearby::nearby_connections_feature::kEnableBleL2cap,
++        l2capEnabled.boolValue);
++    [self assertDisconnectFailsPendingHandlersAndClearsTimeouts];
++  }
++}
++
++- (void)assertDisconnectFailsPendingHandlersAndClearsTimeouts {
+   GNCFakeCentralManager *fakeCentralManager = [[GNCFakeCentralManager alloc] init];
+   fakeCentralManager.shouldPendConnectPeripheral = YES;
+   GNCFakePeripheralManager *fakePeripheralManager = [[GNCFakePeripheralManager alloc] init];
+@@ -1918,9 +1972,15 @@
+ }
+ 
+ - (void)testAdapterPoweredOffAndResettingClearsCancelingStateAndFailsPendingAttempts {
+-  nearby::NearbyFlags::GetInstance().OverrideBoolFlagValue(
+-      nearby::connections::config_package_nearby::nearby_connections_feature::kEnableBleL2cap,
+-      true);
++  for (NSNumber *l2capEnabled in @[ @NO, @YES ]) {
++    nearby::NearbyFlags::GetInstance().OverrideBoolFlagValue(
++        nearby::connections::config_package_nearby::nearby_connections_feature::kEnableBleL2cap,
++        l2capEnabled.boolValue);
++    [self assertUnavailableAdapterClearsPendingAttemptsAndTimeouts];
++  }
++}
++
++- (void)assertUnavailableAdapterClearsPendingAttemptsAndTimeouts {
+   for (NSNumber *unavailableState in @[ @(CBManagerStatePoweredOff), @(CBManagerStateResetting) ]) {
+     GNCMediumAsyncCancelFakeCentralManager *fakeCentralManager =
+         [[GNCMediumAsyncCancelFakeCentralManager alloc] init];

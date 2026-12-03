@@ -138,7 +138,12 @@ class HuddleHistoryDatabaseTest {
         Room
             .databaseBuilder<AppDatabase>(name = path.toString())
             .setDriver(BundledSQLiteDriver())
-            .addMigrations(profileMigration, orbitalHistoryMigration, canvasWorkspaceMigration, canvasBranchMigration)
-            .setQueryCoroutineContext(Dispatchers.Default)
+            .addMigrations(
+                profileMigration,
+                orbitalHistoryMigration,
+                canvasWorkspaceMigration,
+                canvasBranchMigration,
+                canvasRecoveryMigration,
+            ).setQueryCoroutineContext(Dispatchers.Default)
             .build()
 }

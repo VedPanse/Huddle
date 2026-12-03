@@ -12,12 +12,18 @@ bundle_dir="$package_dir/build/HuddleNearbyHelper.app"
 resources_dir="$package_dir/build/app-resources/macos/nearby"
 
 # Four jobs keeps the native dependency build from starving the Kotlin build.
+swift package --package-path "$package_dir" --scratch-path "$scratch_dir" resolve
+python3 "$package_dir/../scripts/prepare_nearby_apple_sdk.py" --checkout "$scratch_dir/checkouts/nearby"
+python3 "$package_dir/../scripts/prepare_nearby_apple_sdk.py" --checkout "$scratch_dir/checkouts/nearby" \
+  --manifest "$package_dir/../nearby-apple-patches/metrics-manifest.json"
 swift build --package-path "$package_dir" --scratch-path "$scratch_dir" --configuration "$configuration" -j 4
 mkdir -p "$bundle_dir/Contents/MacOS"
+mkdir -p "$bundle_dir/Contents/Resources"
 cp "$scratch_dir/$configuration/huddle-nearby-bridge" "$bundle_dir/Contents/MacOS/huddle-nearby-bridge"
 cp "$package_dir/Info.plist" "$bundle_dir/Contents/Info.plist"
+cp "$package_dir/../branding/icons/huddle-macos.icns" "$bundle_dir/Contents/Resources/Huddle.icns"
 /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle_dir/Contents/Info.plist" >/dev/null
-/usr/bin/codesign --force --sign - --options runtime "$bundle_dir"
+/usr/bin/codesign --force --sign "${HUDDLE_MAC_SIGNING_IDENTITY:--}" --options runtime "$bundle_dir"
 /usr/bin/codesign --verify --strict "$bundle_dir"
 
 # Compose copies macos/* into compose.application.resources.dir on this OS.

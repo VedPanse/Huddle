@@ -6,6 +6,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasIntentRejection
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPhotoAdjustments
@@ -224,7 +225,17 @@ class CanvasPhotoExportSnapshotTest {
             assertFailsWith<IllegalArgumentException> {
                 host.apply(CanvasOperation("pending-add", 0, fixture.pending), "host", 0)
             }
-        fixture.editor.reportError(rejection.message)
+        val intent = fixture.effects.filterIsInstance<CanvasWorkspaceEffect.Commit>().single { it.command == fixture.pending }
+        fixture.editor.reportError(
+            rejection.message,
+            CanvasIntentRejection(
+                "pending-add",
+                assertNotNull(intent.intentId),
+                fixture.canonical.id,
+                fixture.canonical.generation,
+                assertNotNull(rejection.message),
+            ),
+        )
         fixture.editor.onUiEvent(CanvasWorkspaceUiEvent.DismissError)
         fixture.editor.onUiEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.ALL))
         fixture.editor.onUiEvent(CanvasWorkspaceUiEvent.SavePrivateDraft)

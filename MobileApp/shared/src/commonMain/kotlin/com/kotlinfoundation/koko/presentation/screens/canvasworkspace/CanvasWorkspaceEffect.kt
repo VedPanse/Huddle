@@ -4,6 +4,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkEmission
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 
 /** Editor requests executed by the owning runtime, outside composables. */
@@ -14,11 +15,13 @@ sealed interface CanvasWorkspaceEffect {
 
     data class Commit(
         val command: CanvasCommand,
+        val intentId: String? = null,
     ) : CanvasWorkspaceEffect
 
     data class InkPreview(
         val element: CanvasElement?,
         val gameId: String? = null,
+        val emission: CanvasInkEmission? = null,
     ) : CanvasWorkspaceEffect
 
     data class ImportPhoto(

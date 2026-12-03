@@ -11,6 +11,7 @@ import com.kotlinfoundation.koko.data.repository.CanvasBranchRepository
 import com.kotlinfoundation.koko.data.source.local.AppDatabase
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.data.source.local.canvasBranchMigration
+import com.kotlinfoundation.koko.data.source.local.canvasRecoveryMigration
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasSavedWorkEntity
 import com.kotlinfoundation.koko.domain.model.CanvasBranchSource
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWork
@@ -64,7 +65,7 @@ internal fun openBranchDatabase(
     Room
         .databaseBuilder<AppDatabase>(name = path.toString())
         .setDriver(driver)
-        .addMigrations(canvasBranchMigration)
+        .addMigrations(canvasBranchMigration, canvasRecoveryMigration)
         .setQueryCoroutineContext(Dispatchers.Default)
         .build()
 
@@ -91,13 +92,20 @@ internal class BranchRecordingDriver(
     private val delegate: SQLiteDriver = BundledSQLiteDriver(),
 ) : SQLiteDriver by delegate {
     val queries = CopyOnWriteArrayList<String>()
+    val executions = CopyOnWriteArrayList<String>()
 
     override fun open(fileName: String): SQLiteConnection {
         val connection = delegate.open(fileName)
         return object : SQLiteConnection by connection {
             override fun prepare(sql: String): SQLiteStatement {
                 queries += sql
-                return connection.prepare(sql)
+                val statement = connection.prepare(sql)
+                return object : SQLiteStatement by statement {
+                    override fun step(): Boolean {
+                        executions += sql
+                        return statement.step()
+                    }
+                }
             }
         }
     }

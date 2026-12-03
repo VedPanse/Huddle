@@ -19,15 +19,18 @@ data class CanvasPhotoPreview(
     fun matches(
         state: CanvasWorkspaceUiState,
         element: CanvasElement,
-    ): Boolean =
-        matchesContext(state) && element == source &&
-            state.document.elements
-                .firstOrNull { it.id == elementId }
-                .let { it == accepted || it == source } &&
-            element.content is CanvasContent.Photo && state.shared.leases[elementId].let { it == null || it == userId }
+    ): Boolean {
+        if (!matchesContext(state) || element != source || element.content !is CanvasContent.Photo) return false
+        val current = state.document.elements.firstOrNull { it.id == elementId }
+        val leaseOwner = state.shared.leases[elementId]
+        return (current == accepted || current == source) && (leaseOwner == null || leaseOwner == userId)
+    }
 
-    private fun matchesContext(state: CanvasWorkspaceUiState): Boolean =
-        state.canEdit && state.shared.isConnected && state.activeGameId == null && state.panel == CanvasPanel.PHOTO &&
-            state.selection == setOf(elementId) && state.document.id == documentId && state.document.generation == documentGeneration &&
-            state.shared.userId == userId
+    private fun matchesContext(state: CanvasWorkspaceUiState): Boolean {
+        val editableCanvas = state.canEdit && state.shared.isConnected && state.activeGameId == null
+        val selectedPhoto = state.panel == CanvasPanel.PHOTO && state.selection == setOf(elementId) && state.shared.userId == userId
+        if (!editableCanvas || !selectedPhoto) return false
+        val document = state.document
+        return document.id == documentId && document.generation == documentGeneration
+    }
 }

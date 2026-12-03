@@ -70,10 +70,10 @@ class HuddleHandoffViewModelTest {
                 val oldId = fixture.room.host.repository.canvasState.value.document.id
                 fixture.room.network.packetDelivery = { packet ->
                     val message = packet.message
-                    !(
+                    val successorDocument =
                         packet.to == fixture.room.member.endpoint && message is CanvasBlobResponse &&
                             message.kind == "document" && message.activityId != oldId
-                    )
+                    !successorDocument
                 }
                 fixture.handoff(fixture.host, CanvasHostHandoffUiEvent.Request(fixture.room.successor.id))
                 runCurrent()

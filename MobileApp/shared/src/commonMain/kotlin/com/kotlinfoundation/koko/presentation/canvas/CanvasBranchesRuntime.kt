@@ -2,14 +2,17 @@ package com.kotlinfoundation.koko.presentation.canvas
 
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
 import com.kotlinfoundation.koko.data.repository.CanvasBranchRepository
+import com.kotlinfoundation.koko.data.repository.CanvasHuddleLineageRepository
 import com.kotlinfoundation.koko.data.repository.CanvasStorageRepository
 import com.kotlinfoundation.koko.data.repository.NearbyRoomRepository
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.domain.canvas.CanvasMergePlanner
-import com.kotlinfoundation.koko.domain.model.CanvasBranchSource
+import com.kotlinfoundation.koko.domain.canvas.planCanvasBranchMerge
 import com.kotlinfoundation.koko.domain.model.CanvasBranchSummary
+import com.kotlinfoundation.koko.domain.model.CanvasHuddleLineage
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWork
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkKind
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasBranchMergeTarget
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasMergeChange
@@ -41,6 +44,7 @@ internal data class CanvasBranchServices(
     val saved: CanvasStorageRepository,
     val assets: CanvasAssetRepository?,
     val dispatcher: CoroutineDispatcher = defaultAsyncDispatcher,
+    val lineage: CanvasHuddleLineageRepository? = null,
 )
 
 internal data class CanvasBranchNavigation(
@@ -49,6 +53,7 @@ internal data class CanvasBranchNavigation(
     val openWork: (CanvasSavedWork) -> Unit,
     val openLive: () -> Unit,
     val pause: (Boolean) -> Unit,
+    val prepareCopy: suspend () -> Unit = flush,
 )
 
 /** Owns durable fork/review effects. The editor renders state and host-confirmed commands remain authoritative. */
@@ -162,19 +167,36 @@ internal class CanvasBranchesRuntime(
         if (next.ready) readyActivityId = next.activityId
         if (readyActivityId != next.activityId) readyActivityId = null
         val currentBranch = next.privateOwnerId?.let { data.branches.summary(next.documentId, it).getOrThrow() }
+        val pendingSource = next.pendingSource
+        val nativeDocument = nearby.canvasState.value.document
+        val lineage =
+            pendingSource?.takeIf { it.first == nativeDocument.id }?.let {
+                data.recordedLineage(nativeDocument, it.second, requireNotNull(next.hostId))
+            }
+        val sources = lineage?.sourceDocumentIds ?: listOfNotNull(next.activityId)
+        val canReturn =
+            if (next.canReturnTo(currentBranch, sources)) {
+                data.branches
+                    .allowsHost(
+                        requireNotNull(currentBranch).id,
+                        requireNotNull(next.ownerId),
+                        requireNotNull(next.hostId),
+                    ).getOrThrow()
+            } else {
+                false
+            }
         state.update {
             it.copy(
                 currentBranch = currentBranch,
                 canCreate = next.canCreate(readyActivityId),
                 canReview = next.canReview,
-                canReturnToShared = next.canReturnTo(currentBranch),
+                canReturnToShared = canReturn,
             )
         }
-        val pendingSource = next.pendingSource
         if (pendingSource != null) {
-            data.branches.observePending(pendingSource.first, pendingSource.second).collect { pending ->
-                state.update { it.copy(pending = pending) }
-            }
+            data.branches
+                .observePending(sources, pendingSource.first, pendingSource.second, requireNotNull(next.hostId))
+                .collect { pending -> state.update { it.copy(pending = pending) } }
         } else {
             state.update { it.copy(pending = emptyList()) }
         }
@@ -214,23 +236,24 @@ internal class CanvasBranchesRuntime(
         val workspace = editor.uiState.value
         val source = requireNotNull(nearby.peopleState.value.activity)
         val owner = requireNotNull(nearby.peopleState.value.profile).id
-        val base = workspace.shared.document
         val captured = currentScene()
         val sourceEpoch = epoch
+        require(workspace.shared.userId == owner && workspace.shared.document.id == source.id) {
+            "The accepted canvas changed before its private copy was captured."
+        }
+        navigation.pause(true)
         val origin =
-            CanvasBranchSource(
-                base,
+            data.saved.captureCanvasBranchSource(
+                workspace,
                 source.id,
                 source.hostProfileId,
-                owner,
                 title,
                 workspace.shared.people.map { Participant(it.id, it.name) },
-                base.copy(elements = workspace.elements),
             )
-        navigation.pause(true)
-        navigation.flush()
         requireCurrent(sourceEpoch, captured)
         val saved = data.branches.create(origin).getOrThrow()
+        requireCurrent(sourceEpoch, captured)
+        navigation.prepareCopy()
         requireCurrent(sourceEpoch, captured)
         navigation.openWork(saved)
         editor.onUiEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.OFFLINE))
@@ -242,19 +265,29 @@ internal class CanvasBranchesRuntime(
         require(captured.ready && captured.ordinaryView) { "Rejoin the source huddle's canvas before reviewing offline changes." }
         val owner = requireNotNull(captured.ownerId)
         val branch = data.branches.get(id, owner).getOrThrow() ?: error("This offline merge base is not available.")
-        require(branch.sourceActivityId == captured.activityId && branch.sourceHostProfileId == captured.hostId) {
-            "Rejoin this offline copy's original huddle before merging."
-        }
         val saved = data.saved.get(id).getOrThrow() ?: error("This offline copy is no longer saved.")
         require(saved.kind == CanvasSavedWorkKind.DRAFT && saved.ownerId == owner) { "Only your private offline copies can be merged." }
         val remote = nearby.canvasState.value.document
+        val target =
+            CanvasBranchMergeTarget(
+                remote,
+                owner,
+                requireNotNull(captured.hostId),
+                data.recordedLineage(
+                    remote,
+                    owner,
+                    requireNotNull(captured.hostId),
+                ),
+            )
         val sourceEpoch = epoch
         val plan =
             withContext(data.dispatcher) {
-                CanvasMergePlanner.plan(
+                planCanvasBranchMerge(
+                    branch,
                     CanvasDocumentCodec.decode(branch.baseDocumentJson),
                     CanvasDocumentCodec.decode(saved.documentJson),
-                    remote,
+                    target,
+                    saved.participants,
                 )
             }
         requireCurrent(sourceEpoch, captured)
@@ -309,7 +342,14 @@ internal class CanvasBranchesRuntime(
                 resolution.expectedRevision
             }
         requireCurrent(sourceEpoch, captured)
-        data.branches.markMerged(review.branch.id, requireNotNull(captured.ownerId), review.plan.local.revision, revision).getOrThrow()
+        data.branches
+            .markMerged(
+                review.branch.id,
+                requireNotNull(captured.ownerId),
+                review.plan.local.revision,
+                revision,
+                review.plan.remote.id,
+            ).getOrThrow()
         state.update { it.copy(review = null, error = null) }
         navigation.openLive()
         editor.onUiEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.NONE))
@@ -335,7 +375,8 @@ internal class CanvasBranchesRuntime(
             workspace.document.id,
             navigation.isPrivate(),
             workspace.activeGameId == null && workspace.replayIndex == null,
-            activity != null && nearby.canvasState.value.ready && nearby.state.value.status == RoomConnectionStatus.CONNECTED,
+            activity != null && nearby.canvasState.value.document.id == activity.id && nearby.canvasState.value.ready &&
+                nearby.state.value.status == RoomConnectionStatus.CONNECTED,
             people.hostHandoff?.blocksEditing == true,
         )
     }
@@ -359,13 +400,28 @@ private data class BranchScene(
     /** A previously ready shared canvas can be copied during a disconnect without inventing a new source. */
     fun canCreate(lastReadyActivityId: String?): Boolean = visibleSharedCanvas && lastReadyActivityId == activityId && !blocked
 
-    fun canReturnTo(branch: CanvasBranchSummary?): Boolean =
-        branch != null && branch.sourceActivityId == activityId && branch.sourceHostProfileId == hostId && ready
+    fun canReturnTo(
+        branch: CanvasBranchSummary?,
+        sourceDocumentIds: List<String>,
+    ): Boolean =
+        branch != null && branch.sourceDocumentId in sourceDocumentIds && ready &&
+            (branch.sourceDocumentId != activityId || branch.sourceHostProfileId == hostId)
 
     fun sameOwner(other: BranchScene): Boolean = copy(ready = other.ready) == other
 
     private val visibleSharedCanvas: Boolean
         get() = !privateMode && ordinaryView && activityId != null && documentId == activityId
+}
+
+private suspend fun CanvasBranchServices.recordedLineage(
+    document: CanvasDocument,
+    ownerId: String,
+    hostProfileId: String,
+): CanvasHuddleLineage? {
+    val value = lineage?.get(document.id, ownerId)?.getOrThrow()
+    require(value == null || value.hostProfileId == hostProfileId) { "The huddle ancestry belongs to another admitted host." }
+    value?.requireCompatible(document)
+    return value
 }
 
 /** Resolve durable media before requesting host acceptance; cancellation propagates through each awaited effect. */

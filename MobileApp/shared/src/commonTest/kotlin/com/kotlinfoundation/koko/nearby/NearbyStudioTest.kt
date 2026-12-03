@@ -218,6 +218,38 @@ class NearbyStudioTest {
             }
         }
 
+    @Test
+    fun `rediscovering the admitted host resumes the same canvas without a manual reconnect`() =
+        runTest {
+            val network = GroupNearbyFixture(StandardTestDispatcher(testScheduler))
+            val host = network.node("host")
+            val guest = network.node("guest")
+            try {
+                listOf(host, guest).forEach { it.discover() }
+                runCurrent()
+                host.repository.invite(guest.endpoint).getOrThrow()
+                runCurrent()
+                guest.repository.acceptInvitation(assertNotNull(guest.repository.peopleState.value.invitation).id).getOrThrow()
+                runCurrent()
+                val activity = assertNotNull(host.repository.peopleState.value.activity)
+                host.repository.openHostedCanvas(activity.id, setOf(guest.id), savedBoard()).getOrThrow()
+                advanceTimeBy(30)
+                runCurrent()
+                guest.transport.disconnect(host.endpoint)
+                runCurrent()
+                assertEquals(RoomConnectionStatus.DISCONNECTED, guest.repository.state.value.status)
+                host.transport.refreshDiscovery()
+                advanceTimeBy(5_000)
+                runCurrent()
+                assertEquals(RoomConnectionStatus.CONNECTED, guest.repository.state.value.status)
+                assertEquals(activity.id, guest.repository.peopleState.value.activity?.id)
+                assertEquals(NearbyActivityPhase.CANVAS, guest.repository.peopleState.value.activity?.phase)
+                assertEquals(host.repository.canvasState.value.document, guest.repository.canvasState.value.document)
+            } finally {
+                network.close()
+            }
+        }
+
     private suspend fun TestScope.openAndJoinLater(
         network: GroupNearbyFixture,
         host: GroupNearbyFixture.Node,

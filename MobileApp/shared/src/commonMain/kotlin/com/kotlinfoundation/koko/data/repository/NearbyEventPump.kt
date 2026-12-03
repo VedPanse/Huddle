@@ -3,8 +3,6 @@ package com.kotlinfoundation.koko.data.repository
 import com.kotlinfoundation.koko.data.BackgroundExecutor
 import com.kotlinfoundation.koko.data.source.nearby.NearbyMessage
 import com.kotlinfoundation.koko.data.source.nearby.NearbyTransportEvent
-import com.kotlinfoundation.koko.data.source.nearby.PublicProfileResponse
-import com.kotlinfoundation.koko.data.source.nearby.asResponse
 import com.kotlinfoundation.koko.domain.model.PeerProfile
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import kotlinx.coroutines.flow.Flow
@@ -19,40 +17,61 @@ internal class NearbyEventPump(
     private val ownProfile: () -> PeerProfile,
     private val receiveMessage: suspend (String, NearbyMessage) -> Unit,
     private val disconnected: suspend (String) -> Unit,
-    private val nativeFailure: (String) -> Unit,
+    private val nativeFailure: (NearbyTransportEvent.Failure) -> Unit,
+    private val discoveryReady: () -> Unit,
     private val operations: Mutex,
     private val backgroundExecutor: BackgroundExecutor,
     private val closing: StateFlow<Boolean>,
     private val reportError: (Throwable) -> Unit,
     private val disconnectInvalid: suspend (String) -> Unit,
+    private val isActivityEndpoint: (String) -> Boolean,
+    private val isDiscoveryRequested: () -> Boolean,
+    private val publicEffects: suspend (PublicProfileEffects) -> Unit = {},
+    private val discoveryStateChanged: (NearbyTransportEvent.DiscoveryStateChanged) -> Unit = {},
+    private val diagnostic: (NearbyDiagnosticEvent) -> Unit = {},
 ) {
     suspend fun consume(source: Flow<NearbyTransportEvent>) {
         source.collect { event ->
             if (closing.value) return@collect
+            var decodedPacket = false
             backgroundExecutor
                 .execute {
-                    operations.withLock { receive(event) }
+                    operations.withLock { receive(event) { decodedPacket = true } }
                     Result.success(Unit)
                 }.onFailure { error ->
+                    if (event is NearbyTransportEvent.BytesReceived) {
+                        diagnostic(if (decodedPacket) NearbyDiagnosticEvent.PACKET_REJECTED else NearbyDiagnosticEvent.FRAME_REJECTED)
+                    }
                     val endpoint =
                         when (event) {
+                            is NearbyTransportEvent.Found -> event.endpointId
                             is NearbyTransportEvent.BytesReceived -> event.endpointId
                             is NearbyTransportEvent.Connected -> event.endpointId
                             is NearbyTransportEvent.ConnectionRequested -> event.endpointId
                             else -> null
                         }
                     operations.withLock {
-                        reportError(error)
-                        if (endpoint != null) disconnectInvalid(endpoint)
+                        if (endpoint == null || isActivityEndpoint(endpoint)) reportError(error)
+                        if (endpoint != null) {
+                            if (directory.hasPublicCommandDispatcher) {
+                                directory.disconnectPublic(endpoint)
+                                disconnected(endpoint)
+                            } else {
+                                disconnectInvalid(endpoint)
+                            }
+                        }
                     }
                 }
         }
     }
 
-    private suspend fun receive(event: NearbyTransportEvent) {
+    private suspend fun receive(event: NearbyTransportEvent, packetDecoded: () -> Unit) {
         when (event) {
+            NearbyTransportEvent.DiscoveryReady -> discoveryReady()
+            is NearbyTransportEvent.DiscoveryStateChanged -> discoveryStateChanged(event)
             is NearbyTransportEvent.Found -> {
-                if (people.value.isDiscovering) {
+                if (isDiscoveryRequested()) {
+                    diagnostic(NearbyDiagnosticEvent.NATIVE_FOUND)
                     directory.found(event.endpointId, event.endpointInfo, ownProfile())
                 }
             }
@@ -65,27 +84,35 @@ internal class NearbyEventPump(
                 directory.requested(
                     event.endpointId,
                     event.endpointInfo,
-                    people.value.isDiscovering,
+                    isDiscoveryRequested(),
                     people.value.profile,
                 )
             }
 
             is NearbyTransportEvent.Connected -> {
-                directory.connected(event.endpointId)
-                directory.send(event.endpointId, PublicProfileResponse(ownProfile().asResponse()))
+                diagnostic(NearbyDiagnosticEvent.NATIVE_CONNECTED)
+                if (directory.connected(event.endpointId)) publicEffects(directory.beginPublicProfile(event.endpointId, ownProfile()))
             }
 
             is NearbyTransportEvent.Disconnected -> {
+                diagnostic(NearbyDiagnosticEvent.NATIVE_DISCONNECTED)
                 disconnected(event.endpointId)
             }
 
             is NearbyTransportEvent.BytesReceived -> {
-                directory.decodeFrame(event.endpointId, event.bytes)?.let { receiveMessage(event.endpointId, it) }
+                directory.decodeFrame(event.endpointId, event.bytes)?.let { message ->
+                    packetDecoded()
+                    val effects = directory.receivePublicProfile(event.endpointId, message, ownProfile())
+                    if (effects != null) publicEffects(effects) else {
+                        receiveMessage(event.endpointId, message)
+                        directory.publicProgress(event.endpointId)
+                    }
+                }
             }
 
             // Native connection rejection does not mean the advertiser/discoverer stopped.
             is NearbyTransportEvent.Failure -> {
-                nativeFailure(event.message)
+                if (event.endpointId == null || isActivityEndpoint(event.endpointId)) nativeFailure(event)
             }
         }
     }

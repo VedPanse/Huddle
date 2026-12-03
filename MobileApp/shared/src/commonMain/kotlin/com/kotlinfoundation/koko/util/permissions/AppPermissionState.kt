@@ -11,4 +11,6 @@ interface AppPermissionState {
     fun request()
 
     fun openSettings()
+
+    fun openBluetoothSettings() = openSettings()
 }

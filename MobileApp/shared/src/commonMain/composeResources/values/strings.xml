@@ -93,7 +93,6 @@
     <string name="orbital_brush_coral">Coral</string>
     <string name="orbital_brush_honey">Honey</string>
     <string name="nearby_heading">NEARBY</string>
-    <string name="nearby_empty_title">Your people, right here.</string>
     <string name="nearby_empty_caption">When someone opens Huddle nearby, they’ll appear here.</string>
     <string name="nearby_edit_profile">Edit your profile</string>
     <string name="nearby_profile_title">Your profile</string>
@@ -111,14 +110,14 @@
     <string name="nearby_allow">Allow nearby devices</string>
     <string name="nearby_unavailable">Nearby isn’t available on this device yet.</string>
     <string name="nearby_retry">Try again</string>
-    <string name="orbital_profile_color">Your planet</string>
+    <string name="orbital_profile_color">Your icon</string>
     <string name="orbital_color_emerald">Emerald</string>
     <string name="orbital_color_lava">Lava</string>
     <string name="orbital_color_amber">Amber</string>
     <string name="orbital_color_rose">Rose</string>
     <string name="orbital_color_glacier">Glacier</string>
     <string name="orbital_color_violet">Violet</string>
-    <string name="orbital_color_hint">Your planet appears when you haven’t chosen a photo.</string>
+    <string name="orbital_color_hint">Your icon appears when you haven’t chosen a photo.</string>
     <string name="orbital_past_huddles">Past huddles</string>
     <string name="orbital_history_empty">A little space for what you make together.</string>
     <string name="orbital_history_empty_caption">Your shared canvases will be saved here.</string>
@@ -248,6 +247,7 @@
     <string name="canvas_start_private">Start a private canvas</string>
     <string name="canvas_new_draft">New private canvas</string>
     <string name="canvas_saved_draft">Private draft</string>
+    <string name="canvas_saved_private_short">Private</string>
     <string name="canvas_saved_huddle">Saved huddle</string>
     <string name="canvas_saved_open">Open %1$s</string>
     <string name="canvas_saved_more">Show more saved canvases</string>
@@ -397,4 +397,22 @@
     <string name="canvas_handoff_reject">Decline</string>
     <string name="canvas_handoff_cancel">Cancel transfer</string>
     <string name="canvas_handoff_retry">Retry transfer</string>
+    <string name="canvas_recovery_title">Recovering huddle</string>
+    <string name="nearby_searching">Searching nearby…</string>
+    <string name="nearby_discovery_paused">Discovery paused</string>
+    <string name="nearby_start_searching">Start searching</string>
+    <string name="nearby_retry_now">Retry now</string>
+    <string name="nearby_resuming_title">Resuming nearby search</string>
+    <string name="nearby_resuming_body">Huddle will try again automatically. Keep the app open.</string>
+    <string name="nearby_stopped_title">Nearby search stopped</string>
+    <string name="nearby_reopen_body">Close and reopen Huddle to restart nearby search.</string>
+    <string name="problem_bluetooth_off_title">Bluetooth is off</string>
+    <string name="problem_bluetooth_off_body">Turn on Bluetooth on both devices, then try again.</string>
+    <string name="problem_bluetooth_permission_title">Allow Bluetooth for Huddle</string>
+    <string name="problem_bluetooth_permission_body">Allow Huddle to use Bluetooth in Settings, then try again.</string>
+    <string name="problem_nearby_title">Huddle needs a moment</string>
+    <string name="problem_nearby_body">A nearby connection was interrupted. Keep Huddle open on both devices.</string>
+    <string name="problem_generic_title">We couldn’t finish that</string>
+    <string name="problem_generic_body">Please try again in a moment.</string>
+    <string name="canvas_opening_huddle">Opening huddle…</string>
 </resources>

@@ -19,7 +19,8 @@ abstract class CanvasBranchDao {
     @Query(
         """
         SELECT b.id, w.title, b.source_activity_id, b.source_document_id, b.source_host_profile_id,
-            b.owner_id, w.updated_at_epoch_millis, w.document_revision AS local_revision, b.merged_local_revision
+            b.owner_id, w.updated_at_epoch_millis, w.document_revision AS local_revision,
+            b.merged_local_revision, b.merged_target_document_id
         FROM canvas_branch b JOIN canvas_saved_work w ON w.id = b.id
         WHERE b.id = :id AND b.owner_id = :ownerId AND w.kind = 'DRAFT'
         """,
@@ -32,10 +33,12 @@ abstract class CanvasBranchDao {
     @Query(
         """
         SELECT b.id, w.title, b.source_activity_id, b.source_document_id, b.source_host_profile_id,
-            b.owner_id, w.updated_at_epoch_millis, w.document_revision AS local_revision, b.merged_local_revision
+            b.owner_id, w.updated_at_epoch_millis, w.document_revision AS local_revision,
+            b.merged_local_revision, b.merged_target_document_id
         FROM canvas_branch b JOIN canvas_saved_work w ON w.id = b.id
         WHERE b.source_activity_id = :activityId AND b.owner_id = :ownerId AND w.kind = 'DRAFT'
-            AND (b.merged_local_revision IS NULL OR w.document_revision > b.merged_local_revision)
+            AND (b.merged_local_revision IS NULL OR w.document_revision > b.merged_local_revision
+                OR COALESCE(b.merged_target_document_id, b.source_document_id) != b.source_document_id)
         ORDER BY w.updated_at_epoch_millis DESC, b.id DESC LIMIT 32
         """,
     )
@@ -43,6 +46,45 @@ abstract class CanvasBranchDao {
         activityId: String,
         ownerId: String,
     ): Flow<List<CanvasBranchSummaryEntity>>
+
+    // Bundled SQLite's JSON1 json_each builtin is verified by real Room branch eligibility tests.
+    @Suppress("AndroidUnresolvedRoomSqlReference")
+    @Query(
+        """
+        SELECT b.id, w.title, b.source_activity_id, b.source_document_id, b.source_host_profile_id,
+            b.owner_id, w.updated_at_epoch_millis, w.document_revision AS local_revision,
+            b.merged_local_revision, b.merged_target_document_id
+        FROM canvas_branch b JOIN canvas_saved_work w ON w.id = b.id
+        WHERE b.source_document_id IN (:sourceDocumentIds) AND b.owner_id = :ownerId AND w.owner_id = :ownerId AND w.kind = 'DRAFT'
+            AND EXISTS (SELECT 1 FROM json_each(w.participants_json) participant
+                WHERE json_extract(participant.value, '$.id') = :hostProfileId)
+            AND (b.merged_local_revision IS NULL OR w.document_revision > b.merged_local_revision
+                OR COALESCE(b.merged_target_document_id, b.source_document_id) != :targetDocumentId)
+        ORDER BY w.updated_at_epoch_millis DESC, b.id DESC LIMIT 32
+        """,
+    )
+    abstract fun observeEligible(
+        sourceDocumentIds: List<String>,
+        targetDocumentId: String,
+        ownerId: String,
+        hostProfileId: String,
+    ): Flow<List<CanvasBranchSummaryEntity>>
+
+    // Bundled SQLite's JSON1 json_each builtin is verified by real Room original-host membership tests.
+    @Suppress("AndroidUnresolvedRoomSqlReference")
+    @Query(
+        """
+        SELECT EXISTS(SELECT 1 FROM canvas_branch b JOIN canvas_saved_work w ON w.id = b.id
+            WHERE b.id = :id AND b.owner_id = :ownerId AND w.owner_id = :ownerId AND w.kind = 'DRAFT'
+                AND EXISTS (SELECT 1 FROM json_each(w.participants_json) participant
+                    WHERE json_extract(participant.value, '$.id') = :hostProfileId))
+        """,
+    )
+    abstract suspend fun allowsHost(
+        id: String,
+        ownerId: String,
+        hostProfileId: String,
+    ): Boolean
 
     @Query(
         """
@@ -78,7 +120,8 @@ abstract class CanvasBranchDao {
 
     @Query(
         """
-        UPDATE canvas_branch SET merged_local_revision = :localRevision, merged_shared_revision = :sharedRevision
+        UPDATE canvas_branch SET merged_local_revision = :localRevision, merged_shared_revision = :sharedRevision,
+            merged_target_document_id = COALESCE(:targetDocumentId, source_document_id)
         WHERE id = :id AND owner_id = :ownerId AND EXISTS (
             SELECT 1 FROM canvas_saved_work w WHERE w.id = :id AND w.kind = 'DRAFT' AND w.document_revision = :localRevision
         )
@@ -89,5 +132,6 @@ abstract class CanvasBranchDao {
         ownerId: String,
         localRevision: Long,
         sharedRevision: Long,
+        targetDocumentId: String? = null,
     ): Int
 }

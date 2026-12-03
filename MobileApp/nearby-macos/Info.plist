@@ -16,8 +16,10 @@
     <string>1</string>
     <key>LSMinimumSystemVersion</key>
     <string>10.15</string>
-    <key>LSBackgroundOnly</key>
+    <key>LSUIElement</key>
     <true/>
+    <key>CFBundleIconFile</key>
+    <string>Huddle.icns</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>Huddle uses Bluetooth to discover people nearby and exchange your chosen public profile without internet.</string>
 </dict>

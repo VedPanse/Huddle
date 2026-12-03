@@ -34,6 +34,12 @@ internal class NearbyInvitations(
         outgoingById[invitation.id] = invitation
     }
 
+    /** Optional public presentation changes never alter consent, expiry, or admission. */
+    fun refresh(person: NearbyPerson) {
+        incomingById.entries.forEach { entry -> if (entry.value.endpointId == person.endpointId) entry.setValue(entry.value.copy(person = person)) }
+        outgoingById.entries.forEach { entry -> if (entry.value.endpointId == person.endpointId) entry.setValue(entry.value.copy(person = person)) }
+    }
+
     fun sent(id: String) {
         expiry.schedule(id, outgoing = true, remove = { outgoingById.remove(id) }) { invitation ->
             outgoingExpired(invitation)

@@ -78,6 +78,10 @@ actual fun rememberNearbyPermissionState(onResult: (Boolean) -> Unit): AppPermis
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             }
+
+            override fun openBluetoothSettings() {
+                context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
         }
     }
 }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Archives only accepted host state, flushing it before lifecycle cleanup can discard the activity. */
@@ -63,6 +64,7 @@ class NearbyHistoryIntegrationTest {
                 val beforeEnd = guest.state.value.board
                 host.leave().getOrThrow()
                 runCurrent()
+                assertNull(guest.state.value.error)
                 assertTrue(
                     guestHistory.observeHistory().first().any { summary ->
                         guestHistory.get(summary.id).getOrThrow()?.board ==

@@ -147,13 +147,9 @@ internal class NearbyHostHandoff(
 
     /** Sending this decision is irreversible even if native delivery or its acknowledgement fails. */
     fun commit(proposalId: String) {
+        freezeCommit(proposalId)
         val pending = requireNotNull(source?.takeIf { it.descriptor.proposalId == proposalId })
-        require(pending.commitDecided || !hasExpired()) { "This hosting transfer has expired. Cancel before retrying." }
-        require(pending.prepared && pending.allFinalReady) { "Wait until every person is ready." }
-        requireSourceMembers(pending)
-        pending.commitDecided = true
-        watchdog?.cancel()
-        changed(watch = false)
+        pending.commitFenced = true
         recovery?.cancel()
         val decision = HostHandoffCommit(proposalId, pending.descriptor.activityId, pending.commitToken)
         recovery =
@@ -173,6 +169,17 @@ internal class NearbyHostHandoff(
                     }
                 }
             }
+    }
+
+    /** Freezes before the recovery group's durable terminal fence; cancellation cannot reopen this gap. */
+    fun freezeCommit(proposalId: String) {
+        val pending = requireNotNull(source?.takeIf { it.descriptor.proposalId == proposalId })
+        require(pending.commitDecided || !hasExpired()) { "This hosting transfer has expired. Cancel before retrying." }
+        require(pending.prepared && pending.allFinalReady) { "Wait until every person is ready." }
+        requireSourceMembers(pending)
+        pending.commitDecided = true
+        watchdog?.cancel()
+        changed(watch = false)
     }
 
     suspend fun receive(
@@ -274,7 +281,7 @@ internal class NearbyHostHandoff(
         source?.let {
             if (!it.commitDecided) {
                 abortSource("The host ended this hosting transfer.")
-            } else {
+            } else if (it.commitFenced) {
                 bestEffort(it.successorEndpoint, HostHandoffCommit(it.descriptor.proposalId, it.descriptor.activityId, it.commitToken))
                 it.members.keys.filterNot { endpoint -> endpoint == it.successorEndpoint }.forEach { endpoint ->
                     bestEffort(endpoint, HostHandoffNotice(it.descriptor.proposalId, it.descriptor.activityId, it.commitToken))
@@ -376,6 +383,15 @@ internal class NearbyHostHandoff(
         } catch (error: Exception) {
             if (error is CancellationException) throw error
         }
+    }
+
+    /** Page delivery retains backpressure without holding admission ownership across the native receipt. */
+    internal suspend fun sendDelivered(endpoint: String, message: HostHandoffMessage, current: () -> Boolean) {
+        val ticket = operations.withLock {
+            check(current()) { "This hosting transfer changed before its next page." }
+            directory.enqueue(endpoint, message, NearbyOutboundGuard(current))
+        }
+        ticket.await()
     }
 
     internal suspend fun abortSource(message: String) {

@@ -16,6 +16,7 @@ data class CanvasBranch(
     val createdAtEpochMillis: Long,
     val mergedLocalRevision: Long? = null,
     val mergedSharedRevision: Long? = null,
+    val mergedTargetDocumentId: String? = null,
 ) {
     init {
         listOf(id, sourceActivityId, sourceDocumentId, sourceHostProfileId, ownerId).forEach(::requireValidDrawingId)
@@ -31,6 +32,8 @@ data class CanvasBranch(
                 (mergedSharedRevision == null || mergedSharedRevision >= 0),
         ) { "Invalid offline branch metadata." }
         require((mergedLocalRevision == null) == (mergedSharedRevision == null)) { "Incomplete offline merge receipt." }
+        mergedTargetDocumentId?.let(::requireValidDrawingId)
+        require(mergedTargetDocumentId == null || mergedLocalRevision != null) { "A target merge receipt needs its accepted revisions." }
     }
 }
 
@@ -45,6 +48,7 @@ data class CanvasBranchSummary(
     val updatedAtEpochMillis: Long,
     val localRevision: Long,
     val mergedLocalRevision: Long?,
+    val mergedTargetDocumentId: String? = null,
 )
 
 object CanvasBranchLimits {

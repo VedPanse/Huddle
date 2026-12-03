@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.Properties
 
 plugins {
     kotlin("jvm")
@@ -17,12 +18,19 @@ dependencies {
 // Keep its build outside shared compilation so headless tests never need Swift or Bluetooth.
 val hostIsMac = System.getProperty("os.name").lowercase().contains("mac")
 val nativeHelperDirectory = rootProject.layout.projectDirectory.dir("nearby-macos")
+val macSigningIdentity = providers.environmentVariable("HUDDLE_MAC_SIGNING_IDENTITY").orElse(
+    providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.map { text ->
+        Properties().apply { load(text.reader()) }.getProperty("huddle.macSigningIdentity", "")
+    },
+).getOrElse("").trim()
 val buildNearbyMacHelper by tasks.registering(Exec::class) {
     group = "compose desktop"
     description = "Builds and signs Huddle's local macOS Bluetooth helper."
     enabled = hostIsMac
     workingDir(nativeHelperDirectory)
     commandLine("/bin/bash", nativeHelperDirectory.file("scripts/build-helper.sh").asFile.absolutePath, "debug")
+    if (macSigningIdentity.isNotEmpty()) environment("HUDDLE_MAC_SIGNING_IDENTITY", macSigningIdentity)
+    inputs.property("macSigningIdentity", macSigningIdentity)
     inputs.files(
         nativeHelperDirectory.file("Package.swift"),
         nativeHelperDirectory.file("Package.resolved"),
@@ -30,6 +38,9 @@ val buildNearbyMacHelper by tasks.registering(Exec::class) {
     )
     inputs.dir(nativeHelperDirectory.dir("Sources"))
     inputs.file(nativeHelperDirectory.file("scripts/build-helper.sh"))
+    inputs.file(rootProject.file("scripts/prepare_nearby_apple_sdk.py"))
+    inputs.dir(rootProject.file("nearby-apple-patches"))
+    inputs.file(rootProject.file("branding/icons/huddle-macos.icns"))
     outputs.dir(nativeHelperDirectory.dir("build/HuddleNearbyHelper.app"))
     outputs.dir(nativeHelperDirectory.dir("build/app-resources"))
 }
@@ -81,10 +92,21 @@ tasks.matching { it.name in setOf("createDistributable", "createReleaseDistribut
                         "HuddleNearbyHelper.app/Contents/MacOS/huddle-nearby-bridge",
                 ).get()
                 .asFile
+        val appBundle = layout.buildDirectory.dir("compose/binaries/$distribution/app/Huddle.app").get().asFile
+        val developmentSigner = rootProject.layout.projectDirectory.file("scripts/sign_macos_dev.sh").asFile
+        val developmentIdentity = macSigningIdentity
+        inputs.property("macSigningIdentity", developmentIdentity)
+        inputs.file(developmentSigner)
+        inputs.dir(nativeHelperDirectory.dir("build/app-resources/macos"))
         outputs.upToDateWhen { helperExecutable.canExecute() }
         doLast {
             check(helperExecutable.isFile && helperExecutable.setExecutable(true, false)) {
                 "Could not make the bundled Huddle nearby helper executable."
+            }
+            if (developmentIdentity.isNotEmpty()) {
+                val signing = ProcessBuilder("/bin/bash", developmentSigner.absolutePath, appBundle.absolutePath, developmentIdentity)
+                    .inheritIO().start()
+                check(signing.waitFor() == 0) { "Could not sign Huddle with the configured development identity." }
             }
         }
     }

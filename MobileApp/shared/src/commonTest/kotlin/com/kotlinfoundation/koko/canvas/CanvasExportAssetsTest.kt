@@ -25,10 +25,14 @@ class CanvasExportAssetsTest {
             val available = (0..31).associate { "asset-$it" to asset("asset-$it") }.toMutableMap()
             val requests = mutableListOf<String>()
             val resolved =
-                resolveCanvasExportAssets(document, load = { available[it] }, request = {
-                    requests += it
-                    available[it] = asset(it)
-                })
+                resolveCanvasExportAssets(
+                    document,
+                    load = { available[it] },
+                    request = {
+                        requests += it
+                        available[it] = asset(it)
+                    },
+                )
             assertEquals(33, resolved.size)
             assertEquals(listOf("asset-32"), requests)
         }

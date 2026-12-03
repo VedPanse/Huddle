@@ -29,11 +29,15 @@ internal class NearbyAdmissionWatchdog(
         timer = null
     }
 
-    fun watch(activity: NearbyClientActivity) {
+    fun watch(
+        activity: NearbyClientActivity,
+        configuringRecovery: Boolean = false,
+    ) {
         timer?.cancel()
         timer =
             scope.launch {
-                delay(ADMISSION_TIMEOUT_MILLIS.milliseconds)
+                val timeout = if (configuringRecovery) RECOVERY_ADMISSION_TIMEOUT_MILLIS else ADMISSION_TIMEOUT_MILLIS
+                delay(timeout.milliseconds)
                 operations.withLock {
                     if (currentClient() === activity && activity.awaitingSnapshot) {
                         if (activity.credential.isEmpty()) {
@@ -55,3 +59,4 @@ internal class NearbyAdmissionWatchdog(
 }
 
 private const val ADMISSION_TIMEOUT_MILLIS = 20_000L
+private const val RECOVERY_ADMISSION_TIMEOUT_MILLIS = 90_000L

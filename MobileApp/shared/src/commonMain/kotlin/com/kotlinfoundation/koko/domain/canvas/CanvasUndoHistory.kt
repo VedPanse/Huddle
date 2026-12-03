@@ -72,6 +72,14 @@ internal class CanvasUndoHistory(
         redo.clear()
     }
 
+    /** History entries are immutable; independent stacks retain the exact conditional restore links. */
+    fun copyTo(target: CanvasUndoHistory) {
+        target.undo.clear()
+        target.redo.clear()
+        target.undo.putAll(undo.mapValues { (_, stack) -> stack.toMutableList() })
+        target.redo.putAll(redo.mapValues { (_, stack) -> stack.toMutableList() })
+    }
+
     private fun canRestore(action: HistoryAction?): Boolean =
         action != null && action.expectedVersions.all { (id, version) -> versions[id] == version }
 

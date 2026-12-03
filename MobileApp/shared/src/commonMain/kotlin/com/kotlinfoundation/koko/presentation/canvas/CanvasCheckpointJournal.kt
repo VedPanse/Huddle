@@ -5,9 +5,11 @@ import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasReplayCodec
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWork
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkKind
+import com.kotlinfoundation.koko.domain.model.SavedWorkLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplay
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
+import com.kotlinfoundation.koko.domain.model.withHistoricalParticipants
 import com.kotlinfoundation.koko.util.canvas.canvasSha256
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +76,7 @@ internal class CanvasCheckpointJournal(
                 if (kind == CanvasSavedWorkKind.HUDDLE) {
                     val currentIds = currentPeople.map { it.id }.toSet()
                     (currentPeople + knownParticipants[document.id].orEmpty().filterNot { it.id in currentIds }).take(
-                        MAX_SAVED_PARTICIPANTS,
+                        SavedWorkLimits.MAX_PARTICIPANTS,
                     )
                 } else {
                     currentPeople
@@ -143,11 +145,12 @@ internal class CanvasCheckpointJournal(
             expected: CanvasSavedWork,
         ): Result<Unit> =
             try {
-                repository.save(expected).getOrThrow()
+                val normalized = expected.withHistoricalParticipants(repository.get(expected.id).getOrThrow())
+                repository.save(normalized).getOrThrow()
                 val saved =
                     repository.get(expected.id).getOrThrow()
                         ?: error("The sealed canvas could not be read back from storage.")
-                requireReadback(expected, saved)
+                requireReadback(normalized, saved)
                 if (owner.pending[expected.id] === expected) owner.pending.remove(expected.id)
                 Result.success(Unit)
             } catch (error: Exception) {
@@ -241,7 +244,6 @@ internal class CanvasCheckpointJournal(
 }
 
 private const val MAX_PENDING_CHECKPOINTS = 100
-private const val MAX_SAVED_PARTICIPANTS = 48
 private const val MAX_SAVED_TITLE_LENGTH = 160
 private const val MAX_PENDING_CHECKPOINT_BYTES = 32L * 1024 * 1024
 private const val CHECKPOINT_COALESCE_MILLIS = 500L

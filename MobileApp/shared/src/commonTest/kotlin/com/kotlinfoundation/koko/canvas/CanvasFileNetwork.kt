@@ -114,7 +114,7 @@ internal class CanvasFileNetwork(
                 sent += envelope
             },
             assets,
-            { 1_000 + scope.testScheduler.currentTime },
+            nowMillis = { 1_000 + scope.testScheduler.currentTime },
         )
 
     companion object {

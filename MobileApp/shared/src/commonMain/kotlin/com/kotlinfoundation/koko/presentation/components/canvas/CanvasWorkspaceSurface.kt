@@ -11,6 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,8 +76,8 @@ private fun CanvasWorkspaceObjects(
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
     density: Float,
 ) {
-    val elements = state.elements
-    elements.forEach { element -> CanvasObject(element, state, onEvent, density) }
+    val elements = remember(state.document, state.optimistic, state.replayIndex) { state.elements }
+    elements.forEach { element -> key(element.id) { CanvasObject(element, state, onEvent, density) } }
     if (state.replayIndex ==
         null
     ) {
@@ -83,9 +85,16 @@ private fun CanvasWorkspaceObjects(
             .filter { preview ->
                 preview.authorId != state.shared.userId &&
                     elements.none { it.id == preview.id }
-            }.forEach { CanvasObject(it, state, onEvent, density) }
+            }.forEach { preview ->
+                key("remote-ink", preview.authorId, preview.id) { CanvasRemoteInk(preview, state.viewport, density) }
+            }
     }
-    state.draft?.let { CanvasObject(it, state, onEvent, density) }
+    val inkDraft = state.inkDraft
+    if (inkDraft != null) {
+        CanvasActiveInk(inkDraft, state.viewport, density)
+    } else {
+        state.draft?.let { CanvasObject(it, state, onEvent, density) }
+    }
 }
 
 @Composable
@@ -93,6 +102,7 @@ private fun CanvasSelectionOverlay(
     state: CanvasWorkspaceUiState,
     density: Float,
 ) {
+    if (state.selection.isEmpty() && state.selectionBox == null) return
     Canvas(Modifier.fillMaxSize()) {
         val camera = state.viewport
 

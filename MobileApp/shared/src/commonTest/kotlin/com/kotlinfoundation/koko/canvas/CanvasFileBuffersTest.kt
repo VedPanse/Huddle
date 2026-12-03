@@ -12,6 +12,7 @@ import com.kotlinfoundation.koko.domain.model.CanvasAssetLimits
 import com.kotlinfoundation.koko.domain.model.copyCanvasAssetBytes
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -38,33 +39,35 @@ class CanvasFileBuffersTest {
     }
 
     @Test
-    fun `declared incoming reservations bound both bytes and transfers per peer`() {
-        val state = MutableStateFlow(CanvasLiveState())
-        val context =
-            CanvasRoomContext(
-                "files",
-                "host",
-                Participant("host", "Host"),
-                mapOf(
-                    "alice" to Participant("alice", "Alice"),
-                    "bob" to Participant("bob", "Bob"),
-                ),
-                null,
-                true,
-            )
-        val session = CanvasFileTransferSession(state, { context }, null, { 0L }, { _, _ -> }, {}, {}, {})
-        val large = CanvasFileManifestResponse("large", "large.bin", "application/octet-stream", "0".repeat(64), 17 * 1024 * 1024)
-        session.receiveOffer("alice", CanvasFileOfferResponse("files", "first", 0, large, true))
-        assertFailsWith<IllegalArgumentException> {
-            session.receiveOffer("bob", CanvasFileOfferResponse("files", "second", 0, large.copy(assetId = "another"), true))
+    fun `declared incoming reservations bound both bytes and transfers per peer`() =
+        runTest {
+            val state = MutableStateFlow(CanvasLiveState())
+            val context =
+                CanvasRoomContext(
+                    "files",
+                    "host",
+                    Participant("host", "Host"),
+                    mapOf(
+                        "alice" to Participant("alice", "Alice"),
+                        "bob" to Participant("bob", "Bob"),
+                    ),
+                    null,
+                    true,
+                )
+            val session = CanvasFileTransferSession(state, { context }, null, { 0L }, { _, _ -> }, {}, {}, {})
+            val large = CanvasFileManifestResponse("large", "large.bin", "application/octet-stream", "0".repeat(64), 17 * 1024 * 1024)
+            session.receiveOffer("alice", CanvasFileOfferResponse("files", "first", 0, large, true))
+            assertFailsWith<IllegalArgumentException> {
+                session.receiveOffer("bob", CanvasFileOfferResponse("files", "second", 0, large.copy(assetId = "another"), true))
+            }
+            assertFailsWith<IllegalArgumentException> {
+                val smallest = large.copy(assetId = "small", byteCount = 1)
+                session.receiveOffer("alice", CanvasFileOfferResponse("files", "third", 0, smallest, true))
+            }
+            assertEquals(1, session.incoming.size)
+            assertEquals(17 * 1024 * 1024, session.incoming.values.sumOf { it.manifest.byteCount })
+            assertEquals(0, session.incoming.getValue("large").receivedBytes)
         }
-        assertFailsWith<IllegalArgumentException> {
-            session.receiveOffer("alice", CanvasFileOfferResponse("files", "third", 0, large.copy(assetId = "small", byteCount = 1), true))
-        }
-        assertEquals(1, session.incoming.size)
-        assertEquals(17 * 1024 * 1024, session.incoming.values.sumOf { it.manifest.byteCount })
-        assertEquals(0, session.incoming.getValue("large").receivedBytes)
-    }
 
     @Test
     fun `outgoing nonces remain scoped to admitted identities and requests cannot skip pages`() {

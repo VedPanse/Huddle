@@ -140,7 +140,9 @@ internal class CanvasFileOffers(
         asset: CanvasAsset,
     ) {
         val id = packet.manifest.assetId
+        session.persistence.pinOffer(packet, session.peer(endpoint))
         require(CanvasFileManifestResponse.from(asset) == packet.manifest) { "Conflicting stored file metadata." }
+        session.persistence.cancel(id)
         session.incoming.remove(id)
         session.requests.remove(id)
         session.state.value = session.state.value.copy(availableFileIds = session.state.value.availableFileIds + id)

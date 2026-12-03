@@ -118,7 +118,6 @@ private fun HuddleProfileForm(
             modifier = Modifier.size(if (expanded) 160.dp else 128.dp),
             color = uiState.orbColor,
         )
-        HuddleProfilePhotoActions(uiState, onUiEvent, onChoosePhoto)
         Spacer(Modifier.height(20.dp))
         OrbitalConnectionField(
             label = stringResource(Res.string.huddle_name),
@@ -141,6 +140,8 @@ private fun HuddleProfileForm(
             expanded = expanded,
             onColor = { onUiEvent(HuddleProfileUiEvent.ColorSelected(it)) },
         )
+        Spacer(Modifier.height(8.dp))
+        HuddleProfilePhotoActions(uiState, onUiEvent, onChoosePhoto)
         if (uiState.photo.isNotEmpty()) {
             Text(
                 stringResource(Res.string.orbital_color_hint),

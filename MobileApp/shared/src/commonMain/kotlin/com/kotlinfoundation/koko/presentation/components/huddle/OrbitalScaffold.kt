@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.group_heading
@@ -26,7 +28,6 @@ import com.kotlinfoundation.koko.generated.resources.huddle_reconnect
 import com.kotlinfoundation.koko.generated.resources.huddle_reconnect_description
 import com.kotlinfoundation.koko.generated.resources.huddle_reconnect_title
 import com.kotlinfoundation.koko.generated.resources.nearby_edit_profile
-import com.kotlinfoundation.koko.generated.resources.nearby_heading
 import com.kotlinfoundation.koko.generated.resources.orbital_back
 import com.kotlinfoundation.koko.generated.resources.orbital_canvas_heading
 import com.kotlinfoundation.koko.generated.resources.orbital_history_heading
@@ -80,7 +81,11 @@ internal fun OrbitalHeader(
                 OrbitalVectorIcon(OrbitalIcon.Back, stringResource(Res.string.orbital_back), Modifier.size(18.dp))
             }
         }
-        Text(title, style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.ink, modifier = Modifier.weight(1f))
+        if (title == null) {
+            Spacer(Modifier.weight(1f))
+        } else {
+            Text(title, style = MaterialTheme.typography.labelSmall, color = HuddleStyle.colors.ink, modifier = Modifier.weight(1f))
+        }
         if (state.stage == HuddleStage.NEARBY && state.nearby != null) {
             TextButton(
                 onClick = { onEvent(HuddleUiEvent.EditProfile) },
@@ -98,9 +103,12 @@ internal fun OrbitalHeader(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    stringResource(Res.string.nearby_edit_profile),
+                    state.nearby.profile?.displayName ?: stringResource(Res.string.nearby_edit_profile),
                     style = MaterialTheme.typography.labelMedium,
                     color = HuddleStyle.colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 200.dp),
                 )
             }
         }
@@ -145,11 +153,11 @@ private const val ROOM_WINE_STOP = .69f
 private const val ROOM_MID_STOP = .5f
 
 @Composable
-private fun orbitalHeaderTitle(stage: HuddleStage): String =
+private fun orbitalHeaderTitle(stage: HuddleStage): String? =
     when (stage) {
         HuddleStage.ENTRY -> "HUDDLE"
         HuddleStage.JOIN -> stringResource(Res.string.orbital_join_heading)
-        HuddleStage.NEARBY -> stringResource(Res.string.nearby_heading)
+        HuddleStage.NEARBY -> null
         HuddleStage.GROUP -> stringResource(Res.string.group_heading)
         HuddleStage.ROOM -> stringResource(Res.string.orbital_studio)
         HuddleStage.CANVAS -> stringResource(Res.string.orbital_canvas_heading)

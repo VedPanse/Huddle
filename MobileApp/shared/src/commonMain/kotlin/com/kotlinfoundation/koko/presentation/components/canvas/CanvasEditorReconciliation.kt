@@ -36,8 +36,12 @@ internal fun reconcileCanvasShared(
         beforeCancellation.activeGame?.let { game ->
             shared.games.firstOrNull { it.id == game.id }?.document
         } ?: shared.document
-    val accepted = acceptedDocument.elements.associateBy { it.id }
-    val remaining = remainingOptimisticElements(changedDocument, current, accepted)
+    val acceptedChanged = changedDocument || acceptedDocument !== beforeCancellation.document
+    val remaining = if (acceptedChanged) {
+        remainingOptimisticElements(changedDocument, current, acceptedDocument.elements.associateBy { it.id })
+    } else {
+        current.optimistic
+    }
     var next =
         current.copy(
             shared = shared,
@@ -65,7 +69,7 @@ internal fun reconcileCanvasShared(
     if (next.activeGameId != null && shared.games.none { it.id == next.activeGameId }) {
         next = next.copy(activeGameId = null, selection = emptySet(), optimistic = emptyMap())
     }
-    return reconcilePhotoState(next)
+    return if (acceptedChanged || shared.readOnly != beforeCancellation.shared.readOnly) reconcilePhotoState(next) else next
 }
 
 private fun reconcilePhotoState(state: CanvasWorkspaceUiState): CanvasWorkspaceUiState {

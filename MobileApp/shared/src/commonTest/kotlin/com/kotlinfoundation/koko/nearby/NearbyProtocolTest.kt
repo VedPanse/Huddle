@@ -3,10 +3,10 @@ package com.kotlinfoundation.koko.nearby
 import com.kotlinfoundation.koko.data.source.nearby.NearbyConfiguration
 import com.kotlinfoundation.koko.data.source.nearby.NearbyFramer
 import com.kotlinfoundation.koko.data.source.nearby.NearbyProtocol
-import com.kotlinfoundation.koko.data.source.nearby.PublicProfileResponse
-import com.kotlinfoundation.koko.data.source.nearby.asResponse
+import com.kotlinfoundation.koko.data.source.nearby.ProfileMetadataResponse
 import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.domain.model.PeerProfile
+import com.kotlinfoundation.koko.util.canvas.canvasSha256
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -56,13 +56,68 @@ class NearbyProtocolTest {
     }
 
     @Test
-    fun `public profiles and announcements preserve exact names photos and stable ids`() {
+    fun `public metadata and announcements preserve exact identity without embedding photo bytes`() {
         val profile = PeerProfile("abc-123", "Ved", jpegHeader(100, 100), OrbColor.VIOLET)
         assertEquals(profile.id, NearbyProtocol.announcedProfileId(NearbyProtocol.announcement(profile.id)))
-        val message = NearbyProtocol.decode(NearbyProtocol.encode(PublicProfileResponse(profile.asResponse()))) as PublicProfileResponse
-        assertEquals(profile, message.profile.asDomain())
+        val metadata = ProfileMetadataResponse(profile.id, profile.displayName, profile.orbColor.id, 1, canvasSha256(profile.photoBytes.toByteArray()), profile.photoBytes.size)
+        val message = NearbyProtocol.decode(NearbyProtocol.encode(metadata)) as ProfileMetadataResponse
+        assertEquals(metadata, message)
+        assertEquals(profile.copy(photoBytes = emptyList()), message.asPublicProfile())
         assertFailsWith<IllegalArgumentException> { NearbyProtocol.announcedProfileId("OTHER:abc".encodeToByteArray()) }
         assertFailsWith<IllegalArgumentException> { NearbyProtocol.announcedProfileId("HDL1:abc".encodeToByteArray()) }
+        assertFailsWith<IllegalArgumentException> { NearbyProtocol.announcedProfileId("HDL6:abc".encodeToByteArray()) }
+        assertFailsWith<IllegalArgumentException> { NearbyProtocol.announcedProfileId("HDL7:abc".encodeToByteArray()) }
+        assertFailsWith<IllegalArgumentException> { NearbyProtocol.announcedProfileId("HDL8:abc".encodeToByteArray()) }
+    }
+
+    @Test
+    fun `small interleaved frames preserve every byte and complete control messages need no partial reservation`() {
+        val framer = NearbyFramer()
+        val original = ByteArray(6_000) { (it % 251).toByte() }
+        val first = framer.outgoing(original, NearbyFramer.PREFERRED_CHUNK_BYTES)
+        assertTrue((0 until first.count).all { first.frame(it).size <= 512 })
+        val second = framer.outgoing(ByteArray(6_000) { 2 }, NearbyFramer.PREFERRED_CHUNK_BYTES)
+        assertNull(framer.accept("peer", first.frame(0)))
+        assertNull(framer.accept("peer", second.frame(0)))
+        val control = "bounded-control".encodeToByteArray()
+        assertContentEquals(control, framer.accept("peer", framer.split(control, NearbyFramer.PREFERRED_CHUNK_BYTES).single()))
+        var result: ByteArray? = null
+        (1 until first.count).forEach { index -> result = framer.accept("peer", first.frame(index)) ?: result }
+        assertContentEquals(original, result)
+    }
+
+    @Test
+    fun `an empty abort frees only its own partial stream and late old chunks cannot revive it`() {
+        val framer = NearbyFramer()
+        val first = framer.outgoing(ByteArray(3_000) { 1 }, NearbyFramer.PREFERRED_CHUNK_BYTES)
+        val second = framer.outgoing(ByteArray(3_000) { 2 }, NearbyFramer.PREFERRED_CHUNK_BYTES)
+        assertNull(framer.accept("peer", first.frame(0)))
+        assertNull(framer.accept("peer", second.frame(0)))
+        assertNull(framer.accept("peer", first.abort()))
+        repeat(first.count) { assertNull(framer.accept("peer", first.frame(it))) }
+        val replacement = framer.outgoing(ByteArray(3_000) { 3 }, NearbyFramer.PREFERRED_CHUNK_BYTES)
+        assertNull(framer.accept("peer", replacement.frame(0)))
+        assertFailsWith<IllegalArgumentException> {
+            framer.accept("peer", framer.outgoing(ByteArray(3_000) { 4 }, NearbyFramer.PREFERRED_CHUNK_BYTES).frame(0))
+        }
+        var result: ByteArray? = null
+        (1 until second.count).forEach { result = framer.accept("peer", second.frame(it)) ?: result }
+        assertContentEquals(ByteArray(3_000) { 2 }, result)
+        assertFailsWith<IllegalArgumentException> { framer.accept("peer", first.abort() + byteArrayOf(1)) }
+    }
+
+    @Test
+    fun `duplicate frames do not extend an incomplete streams idle budget`() {
+        var now = 0L
+        val framer = NearbyFramer { now }
+        val held = framer.split(ByteArray(3_000) { 1 }, NearbyFramer.PREFERRED_CHUNK_BYTES)
+        assertNull(framer.accept("peer", held.first()))
+        now = NearbyFramer.TIMEOUT_MILLIS - 1
+        assertNull(framer.accept("peer", held.first()))
+        now = NearbyFramer.TIMEOUT_MILLIS + 1
+        repeat(2) {
+            assertNull(framer.accept("peer", framer.split(ByteArray(3_000) { 2 }, NearbyFramer.PREFERRED_CHUNK_BYTES).first()))
+        }
     }
 
     @Test

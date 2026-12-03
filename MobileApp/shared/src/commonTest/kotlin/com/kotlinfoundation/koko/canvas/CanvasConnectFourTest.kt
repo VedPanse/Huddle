@@ -150,6 +150,7 @@ class CanvasConnectFourTest {
                 6_000,
             )
         }
+
         val board = CanvasElement("game", "forged", CanvasBounds(0.0, 0.0, 420.0, 560.0), CanvasContent.Widget(CanvasConnectFour()))
         host.apply(CanvasOperation("add", 0, CanvasCommand.Add(board)), "red", 0)
         apply("red", CanvasWidgetAction.JoinConnectFour)

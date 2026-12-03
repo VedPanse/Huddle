@@ -14,6 +14,7 @@ import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkPage
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWorkSummary
 import com.kotlinfoundation.koko.domain.model.drawing.requireValidDrawingId
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyLimits
+import com.kotlinfoundation.koko.domain.model.withHistoricalParticipants
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -101,8 +102,9 @@ class CanvasStorageRepository(
                 }
                 val now = nowEpochMillis().also { require(it >= 0) }
                 val started = previous?.startedAtEpochMillis ?: work.startedAtEpochMillis
+                val historical = previous?.takeIf { it.kind == CanvasSavedWorkKind.HUDDLE.name }?.toModel()
                 val canonical =
-                    work.copy(
+                    work.withHistoricalParticipants(historical).copy(
                         documentJson = CanvasDocumentCodec.encode(document),
                         assetIds = document.assetIds.sorted(),
                         startedAtEpochMillis = started,

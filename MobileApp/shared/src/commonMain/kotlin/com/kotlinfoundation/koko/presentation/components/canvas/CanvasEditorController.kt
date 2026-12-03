@@ -4,6 +4,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasIntentRejection
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasTransform
@@ -32,6 +33,7 @@ class CanvasEditorController(
     private val mutableState = MutableStateFlow(CanvasWorkspaceUiState())
     val uiState: StateFlow<CanvasWorkspaceUiState> = mutableState.asStateFlow()
     private var renderer: CanvasPngRenderer? = null
+    private val intents = CanvasEditorIntents()
     private val gestures =
         CanvasGestureController(
             currentState = { mutableState.value },
@@ -61,15 +63,16 @@ class CanvasEditorController(
         val state = mutableState.value
         if (sharedStateInvalidatesGesture(state, shared)) gestures.cancelGesture()
         mutableState.value = reconcileCanvasShared(state, mutableState.value, shared)
+        intents.reconcile(mutableState.value)
     }
 
-    fun reportError(message: String?) {
-        mutableState.value =
-            mutableState.value.copy(
-                error = message,
-                optimistic = if (message == null) mutableState.value.optimistic else emptyMap(),
-                photoPreview = if (message == null) mutableState.value.photoPreview else null,
-            )
+    /** Delivery and lifecycle errors cannot identify or revoke another completed local intention. */
+    fun reportError(
+        message: String?,
+        rejection: CanvasIntentRejection? = null,
+    ) = change { state ->
+        rejection?.let { intents.reject(state, it) }
+            ?: state.copy(error = message, photoPreview = if (message == null) state.photoPreview else null)
     }
 
     /** Local effect status never changes canonical content or gesture/version authority. */
@@ -116,7 +119,7 @@ class CanvasEditorController(
                 -> toolMode(event)
 
                 is CanvasWorkspaceUiEvent.Navigate, is CanvasWorkspaceUiEvent.PointerDown,
-                is CanvasWorkspaceUiEvent.PointerMoved, CanvasWorkspaceUiEvent.PointerUp,
+                is CanvasWorkspaceUiEvent.PointerMoved, is CanvasWorkspaceUiEvent.PointerSamples, CanvasWorkspaceUiEvent.PointerUp,
                 CanvasWorkspaceUiEvent.CancelGesture, is CanvasWorkspaceUiEvent.Hover,
                 is CanvasWorkspaceUiEvent.ColorSelected, is CanvasWorkspaceUiEvent.WidthSelected,
                 -> pointer(event)
@@ -258,6 +261,10 @@ class CanvasEditorController(
 
                     is CanvasWorkspaceUiEvent.PointerMoved -> {
                         gestures.pointerMoved(event.point)
+                    }
+
+                    is CanvasWorkspaceUiEvent.PointerSamples -> {
+                        gestures.pointerSamples(event.points)
                     }
 
                     CanvasWorkspaceUiEvent.PointerUp -> {
@@ -621,7 +628,7 @@ class CanvasEditorController(
                 ),
             )
         } else {
-            onEffect(CanvasWorkspaceEffect.Commit(command))
+            onEffect(CanvasWorkspaceEffect.Commit(command, intents.begin(command, state)))
         }
     }
 

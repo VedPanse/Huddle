@@ -18,7 +18,7 @@ import com.kotlinfoundation.koko.domain.model.CanvasBranchSummary
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["source_activity_id", "owner_id"])],
+    indices = [Index(value = ["source_activity_id", "owner_id"]), Index(value = ["source_document_id", "owner_id"])],
 )
 data class CanvasBranchEntity(
     @PrimaryKey @ColumnInfo("id") val id: String,
@@ -31,6 +31,7 @@ data class CanvasBranchEntity(
     @ColumnInfo("created_at_epoch_millis") val createdAtEpochMillis: Long,
     @ColumnInfo("merged_local_revision") val mergedLocalRevision: Long? = null,
     @ColumnInfo("merged_shared_revision") val mergedSharedRevision: Long? = null,
+    @ColumnInfo("merged_target_document_id") val mergedTargetDocumentId: String? = null,
 )
 
 data class CanvasBranchSummaryEntity(
@@ -43,6 +44,7 @@ data class CanvasBranchSummaryEntity(
     @ColumnInfo("updated_at_epoch_millis") val updatedAtEpochMillis: Long,
     @ColumnInfo("local_revision") val localRevision: Long,
     @ColumnInfo("merged_local_revision") val mergedLocalRevision: Long?,
+    @ColumnInfo("merged_target_document_id") val mergedTargetDocumentId: String? = null,
 )
 
 fun CanvasBranchEntity.toModel(): CanvasBranch =
@@ -57,6 +59,7 @@ fun CanvasBranchEntity.toModel(): CanvasBranch =
         createdAtEpochMillis,
         mergedLocalRevision,
         mergedSharedRevision,
+        mergedTargetDocumentId,
     )
 
 fun CanvasBranch.toEntity(): CanvasBranchEntity =
@@ -71,6 +74,7 @@ fun CanvasBranch.toEntity(): CanvasBranchEntity =
         createdAtEpochMillis,
         mergedLocalRevision,
         mergedSharedRevision,
+        mergedTargetDocumentId,
     )
 
 fun CanvasBranchSummaryEntity.toModel(): CanvasBranchSummary =
@@ -84,4 +88,5 @@ fun CanvasBranchSummaryEntity.toModel(): CanvasBranchSummary =
         updatedAtEpochMillis,
         localRevision,
         mergedLocalRevision,
+        mergedTargetDocumentId,
     )

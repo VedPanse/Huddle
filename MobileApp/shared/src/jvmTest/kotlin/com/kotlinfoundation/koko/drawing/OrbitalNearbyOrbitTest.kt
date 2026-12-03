@@ -20,7 +20,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -50,7 +49,7 @@ class OrbitalNearbyOrbitTest {
             mainClock.autoAdvance = false
             var latest: HuddleUiState? = null
             showDemo { latest = it }
-            onNodeWithText("Your people, right here.").assertIsDisplayed()
+            onNodeWithText("Your people, right here.").assertDoesNotExist()
             onNodeWithTag("nearby-create-huddle").assertDoesNotExist()
             onNodeWithContentDescription("Huddle with Alex").performClick()
             mainClock.advanceTimeBy(100)
@@ -198,7 +197,9 @@ class OrbitalNearbyOrbitTest {
             setContent { NearbyOrbitFixture(OrbitLifecycleOwner()) }
             onNodeWithContentDescription("Huddle with Alex").performClick()
             onNodeWithTag("nearby-center-orb").assertIsDisplayed()
-            onNodeWithText("Past huddles ↓").performScrollTo().performClick()
+            onNodeWithTag("nearby-history-grid").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 160f) }
+            mainClock.advanceTimeBy(500)
+            onNodeWithText("Past huddles ↓").assertIsDisplayed().performClick()
             mainClock.advanceTimeBy(1_000)
             onNodeWithText("Past huddles").assertIsDisplayed()
         }
@@ -252,14 +253,17 @@ class OrbitalNearbyOrbitTest {
         var state by remember { mutableStateOf(nearbyDemoState().also(onState)) }
         CompositionLocalProvider(LocalLifecycleOwner provides owner) {
             AppTheme {
-                HuddleScreen(state, { event ->
-                    onEvent(event)
-                    val next = state.withNearbyDemoEvent(event)
-                    state = next
-                    // Report the reducer result synchronously; a deferred composition effect can
-                    // lag a controlled-clock UI action even when its canvas has already rendered.
-                    onState(next)
-                })
+                HuddleScreen(
+                    state,
+                    { event ->
+                        onEvent(event)
+                        val next = state.withNearbyDemoEvent(event)
+                        state = next
+                        // Report the reducer result synchronously; a deferred composition effect can
+                        // lag a controlled-clock UI action even when its canvas has already rendered.
+                        onState(next)
+                    },
+                )
             }
         }
     }

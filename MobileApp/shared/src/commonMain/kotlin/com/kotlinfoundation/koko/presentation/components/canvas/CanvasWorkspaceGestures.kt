@@ -105,7 +105,15 @@ internal fun Modifier.canvasGestureInput(
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change != null) {
                             // A fast native drag can coalesce all movement into its release event.
-                            onEvent(CanvasWorkspaceUiEvent.PointerMoved(world(change.position)))
+                            val historical = change.historical
+                                .filter { it.uptimeMillis > change.previousUptimeMillis && it.uptimeMillis <= change.uptimeMillis }
+                                .sortedBy { it.uptimeMillis }
+                                .filter { it.position.x.isFinite() && it.position.y.isFinite() }
+                            if (historical.isEmpty()) {
+                                onEvent(CanvasWorkspaceUiEvent.PointerMoved(world(change.position)))
+                            } else {
+                                onEvent(CanvasWorkspaceUiEvent.PointerSamples(historical.map { world(it.position) } + world(change.position)))
+                            }
                         }
                     }
                     event.changes.forEach { it.consume() }

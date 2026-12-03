@@ -48,16 +48,27 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
     private var discoverer: Discoverer?
     private var completions: [UUID: Completion] = [:]
     private var pendingStart: (commandID: UUID, info: Data)?
+    private var startCommand: UUID?
+    private var requestedInfo: Data?
+    private var requestedGeneration: Int64 = 0
+    private var discoveryRequested = false
+    private var startupTimeout: DispatchWorkItem?
+    private var advertisingReady = false
+    private var scanningReady = false
+    private var deliveryCommands: [String: UUID] = [:]
+    private var retiredPayloads = Set<PayloadID>()
     private var waitingSend: WaitingSend?
     private var outgoing: [PayloadID: OutgoingPayload] = [:]
     private var invitations: [EndpointID: (Bool) -> Void] = [:]
     private var verifications: [EndpointID: (Bool) -> Void] = [:]
+    private var connectionAttempts: [EndpointID: UUID] = [:]
     private var approvedEndpoints = Set<EndpointID>()
     private var activeEndpoints = Set<EndpointID>()
     private var connectedEndpoints = Set<EndpointID>()
     private var discoveredEndpoints = Set<EndpointID>()
     private var discovering = false
     private var advertisementGeneration = 0
+    private var discoveryGeneration = 0
     private var closed = false
 
     func setListener(listener: NativeNearbyListener?) {
@@ -81,10 +92,49 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
         }
     }
 
+    func startDiscovery(endpointInfo: KotlinByteArray, generation: Int64, completion: @escaping (String?) -> Void) {
+        onMain {
+            guard !self.closed, self.completions.count < Self.maximumPendingCommands else {
+                return completion("Nearby operations are busy. Wait before trying again.")
+            }
+            self.requestedGeneration = generation
+            let id = UUID()
+            self.completions[id] = { _ in }
+            self.perform(.start, endpoint: nil, bytes: endpointInfo, id: id)
+            completion(nil)
+        }
+    }
+
+    func send(endpointId: String, bytes: KotlinByteArray, deliveryId: String, completion: @escaping (String?) -> Void) {
+        onMain {
+            guard !self.closed, self.deliveryCommands[deliveryId] == nil,
+                  self.completions.count < Self.maximumPendingCommands else {
+                return completion("Nearby delivery is unavailable or already pending.")
+            }
+            let id = UUID()
+            self.deliveryCommands[deliveryId] = id
+            self.completions[id] = completion
+            self.perform(.send, endpoint: endpointId, bytes: bytes, id: id)
+        }
+    }
+
+    func cancelSend(endpointId: String, deliveryId: String) {
+        onMain {
+            guard let id = self.deliveryCommands[deliveryId],
+                  self.outgoing.values.contains(where: { $0.commandID == id && $0.endpoint == endpointId }) ||
+                    (self.waitingSend?.commandID == id && self.waitingSend?.endpoint == endpointId) else { return }
+            self.clear(endpointId)
+            self.manager?.disconnect(from: endpointId)
+            self.listener?.disconnected(endpointId: endpointId)
+        }
+    }
+
     func close() {
         onMain {
             guard !self.closed else { return }
             self.closed = true
+            self.discoveryRequested = false
+            self.requestedInfo = nil
             self.resetSession(notify: false)
             self.bluetooth?.delegate = nil
             self.bluetooth = nil
@@ -98,21 +148,32 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
             guard let info = Self.data(bytes, maximum: Self.maximumEndpointInfoBytes), !info.isEmpty else {
                 return finish(id, "Invalid public-profile announcement.")
             }
-            if let previous = pendingStart { finish(previous.commandID, "Nearby discovery was restarted.") }
+            if let previous = startCommand { finish(previous, "Nearby discovery was restarted.") }
+            startCommand = id
+            discoveryRequested = true
+            requestedInfo = info
+            startupTimeout?.cancel()
             pendingStart = (id, info)
-            guard CBManager.authorization != .denied && CBManager.authorization != .restricted else {
-                pendingStart = nil
-                return finish(id, "Allow Bluetooth for Huddle in Settings to find people nearby.")
-            }
             if bluetooth == nil {
                 bluetooth = CBCentralManager(delegate: self, queue: .main,
                                              options: [CBCentralManagerOptionShowPowerAlertKey: false])
             }
+            guard CBManager.authorization != .denied && CBManager.authorization != .restricted else {
+                let message = "Allow Bluetooth for Huddle in Settings to find people nearby."
+                reportDiscovery(.waitingPermission, message, retryable: false)
+                pendingStart = nil
+                return finish(id, message)
+            }
+            reportDiscovery(CBManager.authorization == .notDetermined ? .waitingPermission : .waitingRadio)
             updateBluetoothState()
             return
         }
         if command == .stopDiscovery {
             stopDiscovery(id: id)
+            return
+        }
+        if command == .refreshDiscovery {
+            refreshDiscovery(id: id)
             return
         }
         guard let endpoint = endpoint, Self.validEndpoint(endpoint) else {
@@ -128,10 +189,17 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
             }
             activeEndpoints.insert(endpoint)
             approvedEndpoints.insert(endpoint)
+            let attempt = UUID()
+            connectionAttempts[endpoint] = attempt
             discoverer?.requestConnection(to: endpoint, using: info, mediums: [.ble]) { [weak self] error in
                 self?.onMain {
                     guard let self = self, !self.closed, self.manager === manager,
                           self.completions[id] != nil else { return }
+                    // Nearby's tie-break can replace an outbound attempt with an incoming one.
+                    // Its later failure must not clear the winning connection or report stale failure.
+                    guard self.connectionAttempts[endpoint] == attempt else {
+                        return self.finish(id, nil)
+                    }
                     if error != nil {
                         self.clear(endpoint)
                         self.listener?.disconnected(endpointId: endpoint)
@@ -162,8 +230,8 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
             if outgoing.count < Self.maximumOutgoingPayloads {
                 sendBytes(send)
             } else if waitingSend == nil {
-                // The Kotlin adapter serializes commands. Wait for delivery instead of growing the
-                // SDK's native outgoing queue without a bound.
+                // Native dispatch is serialized and Kotlin bounds concurrent delivery waits.
+                // Keep the SDK's native outgoing queue bounded as a second line of defense.
                 waitingSend = send
             } else {
                 finish(id, "Nearby transfer capacity is full. Try again.")
@@ -174,34 +242,78 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
     }
 
     private func updateBluetoothState() {
-        guard !closed, let bluetooth = bluetooth else { return }
+        guard !closed, discoveryRequested, let bluetooth = bluetooth else { return }
         switch bluetooth.state {
         case .poweredOn:
+            guard CBManager.authorization == .allowedAlways else {
+                reportDiscovery(.waitingPermission)
+                return
+            }
+            if pendingStart == nil, let info = requestedInfo, !advertisingReady || !scanningReady {
+                let id = UUID()
+                completions[id] = { _ in }
+                startCommand = id
+                pendingStart = (id, info)
+            }
             if let start = pendingStart {
                 pendingStart = nil
                 startDiscovery(info: start.info, id: start.commandID)
             }
         case .unknown:
-            break // Core Bluetooth will issue its first real state; Kotlin bounds the wait.
+            if manager != nil {
+                resetSession(notify: true)
+                finishAll("Bluetooth is restarting.")
+            }
+            reportDiscovery(CBManager.authorization == .notDetermined ? .waitingPermission : .waitingRadio)
         case .poweredOff, .unauthorized, .unsupported, .resetting:
+            let phase: NearbyDiscoveryPhase = bluetooth.state == .unauthorized ? .waitingPermission : .waitingRadio
             let message: String
             switch bluetooth.state {
             case .poweredOff: message = "Turn on Bluetooth to find people nearby."
             case .unauthorized: message = "Allow Bluetooth for Huddle in Settings to find people nearby."
             case .unsupported: message = "This device does not support nearby Bluetooth sharing."
-            default: message = "Bluetooth is restarting. Try nearby discovery again."
+            default: message = "Bluetooth is restarting. Huddle will continue searching when it is ready."
             }
-            let wasActive = manager != nil
             resetSession(notify: true)
             finishAll(message)
-            if wasActive { listener?.failure(message: message) }
+            reportDiscovery(bluetooth.state == .unsupported ? .failed : phase, message, retryable: false)
         @unknown default:
             resetSession(notify: true)
             finishAll("Bluetooth is unavailable on this device.")
+            reportDiscovery(.failed, "Bluetooth is unavailable on this device.", retryable: false)
         }
     }
 
-    func centralManagerDidUpdateState(_ central: CBCentralManager) { updateBluetoothState() }
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        guard central === bluetooth else { return }
+        updateBluetoothState()
+    }
+
+    private func reportDiscovery(_ phase: NearbyDiscoveryPhase, _ message: String? = nil, retryable: Bool = true) {
+        listener?.discoveryState(generation: requestedGeneration, phase: phase, message: message, retryable: retryable)
+    }
+
+    private func failStartup(_ id: UUID, _ message: String) {
+        startupTimeout?.cancel()
+        startupTimeout = nil
+        advertisementGeneration += 1
+        discoveryGeneration += 1
+        advertisingReady = false
+        scanningReady = false
+        discovering = false
+        advertiser?.stopAdvertising()
+        discoverer?.stopDiscovery()
+        reportDiscovery(.failed, message)
+        finish(id, message)
+    }
+
+    private func ready(_ id: UUID) {
+        guard discoveryRequested, advertisingReady, scanningReady else { return }
+        startupTimeout?.cancel()
+        startupTimeout = nil
+        reportDiscovery(.ready)
+        finish(id, nil)
+    }
 
     private func startDiscovery(info: Data, id: UUID) {
         if manager == nil {
@@ -215,25 +327,40 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
         }
         advertisementGeneration += 1
         let generation = advertisementGeneration
+        advertisingReady = false
+        reportDiscovery(.starting)
+        startupTimeout?.cancel()
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self = self, self.isCurrent(generation, id: id) else { return }
+            self.failStartup(id, "Bluetooth could not start searching. Huddle will retry.")
+        }
+        startupTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(10), execute: timeout)
         // Only replace advertising; an edited profile must not tear down an admitted canvas.
         advertiser?.stopAdvertising { [weak self] error in
             self?.onMain {
                 guard let self = self, self.isCurrent(generation, id: id) else { return }
-                guard error == nil else { return self.finish(id, "Bluetooth advertising could not restart.") }
+                guard error == nil else { return self.failStartup(id, "Bluetooth advertising could not restart.") }
                 self.advertiser?.startAdvertising(using: info, mediums: [.ble]) { [weak self] error in
                     self?.onMain {
                         guard let self = self, self.isCurrent(generation, id: id) else { return }
-                        guard error == nil else { return self.finish(id, "Bluetooth advertising failed. Try again.") }
-                        guard !self.discovering else { return self.finish(id, nil) }
+                        guard error == nil else { return self.failStartup(id, "Bluetooth advertising failed. Try again.") }
+                        self.advertisingReady = true
+                        guard !self.discovering else { return self.ready(id) }
                         self.discovering = true
+                        self.discoveryGeneration += 1
+                        let scanGeneration = self.discoveryGeneration
                         self.discoverer?.startDiscovery(mediums: [.ble]) { [weak self] error in
                             self?.onMain {
-                                guard let self = self, self.isCurrent(generation, id: id) else { return }
+                                guard let self = self, !self.closed, self.discoveryRequested,
+                                      self.discoveryGeneration == scanGeneration else { return }
                                 if error != nil {
                                     self.discovering = false
-                                    self.advertiser?.stopAdvertising()
+                                    if let current = self.startCommand { self.failStartup(current, "Bluetooth discovery failed. Try again.") }
+                                } else {
+                                    self.scanningReady = true
+                                    if let current = self.startCommand { self.ready(current) }
                                 }
-                                self.finish(id, error == nil ? nil : "Bluetooth discovery failed. Try again.")
                             }
                         }
                     }
@@ -243,11 +370,18 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
     }
 
     private func stopDiscovery(id: UUID) {
+        discoveryRequested = false
+        requestedInfo = nil
+        startupTimeout?.cancel()
+        startupTimeout = nil
+        advertisingReady = false
+        scanningReady = false
+        reportDiscovery(.stopped)
         advertisementGeneration += 1
-        if let start = pendingStart {
-            pendingStart = nil
-            finish(start.commandID, "Nearby discovery stopped.")
-        }
+        discoveryGeneration += 1
+        let stoppedGeneration = advertisementGeneration
+        pendingStart = nil
+        if let start = startCommand { finish(start, "Nearby discovery stopped.") }
         discovering = false
         for endpoint in discoveredEndpoints { listener?.lost(endpointId: endpoint) }
         discoveredEndpoints.removeAll()
@@ -255,9 +389,36 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
         advertiser.stopAdvertising { [weak self] advertisingError in
             self?.onMain {
                 guard let self = self, !self.closed, self.completions[id] != nil else { return }
+                guard self.advertisementGeneration == stoppedGeneration, !self.discoveryRequested else { return self.finish(id, nil) }
                 discoverer.stopDiscovery { [weak self] discoveryError in
                     self?.onMain {
                         self?.finish(id, advertisingError == nil && discoveryError == nil ? nil : "Bluetooth discovery could not stop.")
+                    }
+                }
+            }
+        }
+    }
+
+    /// A fresh scan recovers suppressed/missed Found callbacks without replacing the connection manager.
+    private func refreshDiscovery(id: UUID) {
+        guard let discoverer = discoverer, bluetooth?.state == .poweredOn else {
+            return finish(id, "Turn on Bluetooth and retry nearby discovery.")
+        }
+        discoveryGeneration += 1
+        let generation = discoveryGeneration
+        discovering = false
+        discoverer.stopDiscovery { [weak self] error in
+            self?.onMain {
+                guard let self = self, !self.closed, self.discoveryGeneration == generation,
+                      self.completions[id] != nil else { return }
+                guard error == nil else { return self.finish(id, "Bluetooth discovery could not refresh. Try again.") }
+                self.discovering = true
+                discoverer.startDiscovery(mediums: [.ble]) { [weak self] error in
+                    self?.onMain {
+                        guard let self = self, !self.closed, self.discoveryGeneration == generation,
+                              self.completions[id] != nil else { return }
+                        if error != nil { self.discovering = false }
+                        self.finish(id, error == nil ? nil : "Bluetooth discovery could not refresh. Try again.")
                     }
                 }
             }
@@ -269,7 +430,7 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
             return finish(send.commandID, "The nearby connection was lost.")
         }
         var candidateID = Int64.random(in: 1...Int64.max)
-        while outgoing[candidateID] != nil { candidateID = Int64.random(in: 1...Int64.max) }
+        while outgoing[candidateID] != nil || retiredPayloads.contains(candidateID) { candidateID = Int64.random(in: 1...Int64.max) }
         let payloadID = candidateID
         // Nearby's send completion acknowledges only enqueueing. Keep the Kotlin command pending
         // until its terminal delivery update so a slow BLE link backpressures drawing and snapshots.
@@ -279,7 +440,7 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
                       self.outgoing[payloadID]?.commandID == send.commandID else { return }
                 self.clear(send.endpoint)
                 manager.disconnect(from: send.endpoint)
-                self.listener?.failure(message: "Bluetooth message could not be sent. Reconnect to receive the current canvas.")
+                self.listener?.peerFailure(endpointId: send.endpoint, message: "Bluetooth message could not be sent. Reconnect to receive the current canvas.")
                 self.listener?.disconnected(endpointId: send.endpoint)
             }
         }
@@ -293,7 +454,12 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
     }
 
     private func resetSession(notify: Bool) {
+        startupTimeout?.cancel()
+        startupTimeout = nil
+        advertisingReady = false
+        scanningReady = false
         advertisementGeneration += 1
+        discoveryGeneration += 1
         pendingStart = nil
         waitingSend = nil
         discovering = false
@@ -302,8 +468,9 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
         manager?.delegate = nil
         advertiser?.stopAdvertising()
         discoverer?.stopDiscovery()
-        for transfer in outgoing.values { transfer.token.cancel() }
+        let transfers = outgoing
         outgoing.removeAll()
+        for (id, transfer) in transfers { retire(id); transfer.token.cancel() }
         for endpoint in activeEndpoints {
             invitations.removeValue(forKey: endpoint)?(false)
             verifications.removeValue(forKey: endpoint)?(false)
@@ -313,6 +480,7 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
         if notify { for endpoint in discoveredEndpoints { listener?.lost(endpointId: endpoint) } }
         invitations.removeAll()
         verifications.removeAll()
+        connectionAttempts.removeAll()
         activeEndpoints.removeAll()
         connectedEndpoints.removeAll()
         approvedEndpoints.removeAll()
@@ -323,6 +491,7 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
     }
 
     private func clear(_ endpoint: EndpointID) {
+        connectionAttempts.removeValue(forKey: endpoint)
         approvedEndpoints.remove(endpoint)
         activeEndpoints.remove(endpoint)
         connectedEndpoints.remove(endpoint)
@@ -331,6 +500,7 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
         let payloads = outgoing.filter { $0.value.endpoint == endpoint }
         for (id, payload) in payloads {
             outgoing.removeValue(forKey: id)
+            retire(id)
             payload.token.cancel()
             finish(payload.commandID, "The nearby connection was lost.")
         }
@@ -342,18 +512,27 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
     }
 
     private func isCurrent(_ generation: Int, id: UUID) -> Bool {
-        !closed && advertisementGeneration == generation && completions[id] != nil
+        !closed && discoveryRequested && advertisementGeneration == generation && completions[id] != nil
     }
 
     private func finish(_ id: UUID, _ message: String?) {
         guard let completion = completions.removeValue(forKey: id) else { return }
+        if startCommand == id { startCommand = nil }
+        deliveryCommands = deliveryCommands.filter { $0.value != id }
         completion(message)
     }
 
     private func finishAll(_ message: String) {
         let pending = Array(completions.values)
         completions.removeAll()
+        startCommand = nil
+        deliveryCommands.removeAll()
         for completion in pending { completion(message) }
+    }
+
+    private func retire(_ id: PayloadID) {
+        if retiredPayloads.count >= 256, let oldest = retiredPayloads.first { retiredPayloads.remove(oldest) }
+        retiredPayloads.insert(id)
     }
 
     private func onMain(_ action: @escaping () -> Void) {
@@ -383,6 +562,7 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
             connectionRequestHandler(false)
             return
         }
+        connectionAttempts.removeValue(forKey: endpointID)
         activeEndpoints.insert(endpointID)
         invitations.removeValue(forKey: endpointID)?(false)
         if approvedEndpoints.contains(endpointID) {
@@ -450,22 +630,22 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
 
     func connectionManager(_ connectionManager: ConnectionManager, didReceiveTransferUpdate update: TransferUpdate,
                            from endpointID: EndpointID, forPayload payloadID: PayloadID) {
-        guard !closed, connectionManager === manager else { return }
+        guard !closed, connectionManager === manager, !retiredPayloads.contains(payloadID) else { return }
         switch update {
         case .success:
             if outgoing[payloadID]?.endpoint == endpointID,
                let payload = outgoing.removeValue(forKey: payloadID) {
+                retire(payloadID)
                 finish(payload.commandID, nil)
             }
             drainWaitingSend()
         case .failure, .canceled:
-            // Close the admitted channel and fail every pending send so the shared repository
-            // requires a fresh canonical snapshot instead of retaining a stale board.
-            // Tokens canceled by clear/reset have already removed their connected endpoint.
-            guard connectedEndpoints.contains(endpointID) else { return }
+            // Nearby reports both directions here. Only the sender owns the delivery receipt
+            // and can associate this failure with a pending frame on the current connection.
+            guard outgoing[payloadID]?.endpoint == endpointID else { return }
             clear(endpointID)
             connectionManager.disconnect(from: endpointID)
-            listener?.failure(message: "Bluetooth message delivery failed. Reconnect to receive the current canvas.")
+            listener?.peerFailure(endpointId: endpointID, message: "Bluetooth message delivery failed. Reconnect to receive the current canvas.")
             listener?.disconnected(endpointId: endpointID)
         case .progress:
             break
@@ -481,10 +661,12 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
                 connectionManager.disconnect(from: endpointID)
                 return
             }
+            connectionAttempts.removeValue(forKey: endpointID)
             approvedEndpoints.remove(endpointID)
             connectedEndpoints.insert(endpointID)
             listener?.connected(endpointId: endpointID)
         case .disconnected, .rejected:
+            guard activeEndpoints.contains(endpointID) else { return }
             clear(endpointID)
             listener?.disconnected(endpointId: endpointID)
         case .connecting:

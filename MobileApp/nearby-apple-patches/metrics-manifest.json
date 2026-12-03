@@ -1,0 +1,23 @@
+{
+  "revision": "a2ba4a485152f4ea648e56ab09d4a1a27311487b",
+  "upstream_url": "https://github.com/google/nearby.git",
+  "patch": "0002-weave-packet-metrics.patch",
+  "patch_sha256": "5b571def63d436427b54e88c9e98d95fe9c98f4f252d7ab718976f8e0081759a",
+  "files": [
+    {
+      "path": "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Central/GNSCentralPeerManager.m",
+      "upstream_sha256": "a3f8f8442b00975853ab770cf88e2c82d19e86cf92c531e77cf05088717fb317",
+      "patched_sha256": "26ce5296e6c075c29f3308bb46bcd242f47eb9dd34f449f1ab63443431250fd2"
+    },
+    {
+      "path": "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Peripheral/GNSPeripheralServiceManager.m",
+      "upstream_sha256": "4d230d08bcab39214b3eaf23343bf3bc2a87c782c421c097081741b0b3689e1a",
+      "patched_sha256": "86dfb715b385e274342425d2e395d981a46ad8a34ff99506fd47c446e7a94bfe"
+    },
+    {
+      "path": "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Shared/GNSSocket.m",
+      "upstream_sha256": "7341016c15c278bddd6ca47c1767f4015d7fbafbfef05463d8354112c95e4c9e",
+      "patched_sha256": "67c2501d36a87ba9df41c602c7723a5cd55548551b4415e562cd96eb652382a7"
+    }
+  ]
+}

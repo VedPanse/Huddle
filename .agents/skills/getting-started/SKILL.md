@@ -36,8 +36,8 @@ Run all Gradle commands from `MobileApp/`, one invocation at a time, owned by th
   emulator or iOS simulator does not prove physical discovery, range, latency or interoperability.
   Preserve the no-internet/no-common-Wi-Fi requirement; do not substitute LAN discovery.
 
-The prototype replays profile setup on launch and prefills the saved identity. Preserve its stable
-profile ID, saved work and application/database identifiers. Do not rebrand or reset data unless
+First use opens profile setup; returning users open Nearby with their saved local identity. Explicit
+profile editing prefills saved values. Preserve the stable profile ID, saved work and application/database identifiers. Do not rebrand or reset data unless
 explicitly requested; use `refactor-package` only for an authorized identity change.
 
 ## Implement the authorized local feature

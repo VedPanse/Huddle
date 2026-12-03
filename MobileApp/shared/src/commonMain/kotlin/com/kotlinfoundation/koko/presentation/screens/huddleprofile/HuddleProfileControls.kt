@@ -71,7 +71,7 @@ internal fun HuddleProfilePhotoActions(
     }
 }
 
-/** Wrapped choices keep every planet reachable without a hidden horizontal carousel. */
+/** Wrapped choices keep every icon reachable without a hidden horizontal carousel. */
 @Composable
 internal fun HuddleProfileColorPicker(
     selected: OrbColor,

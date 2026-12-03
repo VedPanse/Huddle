@@ -2,11 +2,6 @@ package com.kotlinfoundation.koko.presentation.screens.huddle
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -20,7 +15,6 @@ internal fun HuddleDiscoveryLifecycle(
     permission: AppPermissionState,
     viewModel: HuddleViewModel,
 ) {
-    HuddlePermissionAfterProfile(state, foreground, permission)
     val profile = state.nearby?.profile
     val discoveryAvailable = profile != null && state.nearby.isSupported
     val foregroundReady = foreground && !state.isEditingProfile
@@ -52,25 +46,3 @@ internal fun HuddleBackHandler(
     }
 }
 
-@Composable
-private fun HuddlePermissionAfterProfile(
-    state: HuddleUiState,
-    foreground: Boolean,
-    permission: AppPermissionState,
-) {
-    val native = state.nearby != null
-    val profile = state.nearby?.profile
-    var profileWasMissing by remember { mutableStateOf(false) }
-    var requestedAfterProfileSave by remember { mutableStateOf(false) }
-    LaunchedEffect(state.nearby?.isLoadingProfile, profile?.id) {
-        if (native && !state.nearby.isLoadingProfile && profile == null) profileWasMissing = true
-    }
-    LaunchedEffect(profile?.id, foreground, state.isWorking, state.isEditingProfile, permission.isGranted) {
-        val profileReady = profileWasMissing && profile != null && !requestedAfterProfileSave
-        val canPrompt = foreground && !state.isWorking && !state.isEditingProfile
-        if (profileReady && canPrompt && state.nearby.isSupported) {
-            requestedAfterProfileSave = true
-            if (!permission.isGranted) permission.request()
-        }
-    }
-}

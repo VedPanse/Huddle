@@ -266,10 +266,13 @@ class CanvasWorkspaceScreenTest {
             editor.updateShared(CanvasWorkspaceSharedState(isConnected = true))
             setContent {
                 val state by editor.uiState.collectAsState()
-                CanvasWorkspaceScreen(state, {
-                    events += it
-                    editor.onUiEvent(it)
-                })
+                CanvasWorkspaceScreen(
+                    state,
+                    {
+                        events += it
+                        editor.onUiEvent(it)
+                    },
+                )
             }
             mainClock.advanceTimeBy(100)
             onNodeWithTag("canvas-sidebar").assertIsDisplayed()
@@ -296,8 +299,13 @@ class CanvasWorkspaceScreenTest {
                     .CanvasWorkspaceUiState(shared = CanvasWorkspaceSharedState(isConnected = true), viewport = CanvasViewport(zoom = .78))
             setContent {
                 HuddleTheme {
-                    CanvasZoomCard(element, state, {
-                    }, Modifier.size(124.8.dp)) { modifier -> CanvasWidgetCard(element, CanvasWidget.Dice(4), modifier, state, {}) }
+                    CanvasZoomCard(
+                        element,
+                        state,
+                        {
+                        },
+                        Modifier.size(124.8.dp),
+                    ) { modifier -> CanvasWidgetCard(element, CanvasWidget.Dice(4), modifier, state, {}) }
                 }
             }
             val card = onNodeWithTag("canvas-card-dice").fetchSemanticsNode().boundsInRoot

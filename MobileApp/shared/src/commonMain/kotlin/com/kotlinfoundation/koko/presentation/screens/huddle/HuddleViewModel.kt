@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
 import com.kotlinfoundation.koko.data.repository.CanvasBranchRepository
+import com.kotlinfoundation.koko.data.repository.CanvasHuddleLineageRepository
 import com.kotlinfoundation.koko.data.repository.CanvasStorageRepository
 import com.kotlinfoundation.koko.data.repository.DrawingRoomRepository
 import com.kotlinfoundation.koko.data.repository.DrawingSession
@@ -47,6 +48,7 @@ class HuddleViewModel private constructor(
     assets: CanvasAssetRepository?,
     showProfileOnLaunch: Boolean,
     branches: CanvasBranchRepository?,
+    lineage: CanvasHuddleLineageRepository? = null,
 ) : ViewModel() {
     constructor(repository: DrawingRoomRepository) : this(
         repository = repository,
@@ -68,6 +70,7 @@ class HuddleViewModel private constructor(
         assets: CanvasAssetRepository? = null,
         showProfileOnLaunch: Boolean = false,
         branches: CanvasBranchRepository? = null,
+        lineage: CanvasHuddleLineageRepository? = null,
     ) : this(
         repository = repository,
         invitations = null,
@@ -78,6 +81,7 @@ class HuddleViewModel private constructor(
         assets = assets,
         showProfileOnLaunch = showProfileOnLaunch,
         branches = branches,
+        lineage = lineage,
     )
 
     internal constructor(repository: DrawingSession) : this(
@@ -122,7 +126,7 @@ class HuddleViewModel private constructor(
             storage = storage,
             assets = assets,
             onError = ::showError,
-            onHistory = { changeStage(HuddleStage.NEARBY) },
+            onHistory = ::returnFromCanvas,
             onLeave = { onUiEvent(HuddleUiEvent.Leave) },
         )
 
@@ -136,6 +140,7 @@ class HuddleViewModel private constructor(
                 startHuddle = { activityId, ids, saved -> canvas.startGroup(activityId, ids, saved) },
                 onStarted = {
                     input.update {
+                        if (it.stage == HuddleStage.NEARBY) return@update it
                         it.copy(
                             stage = HuddleStage.CANVAS,
                             selectedHistory = null,
@@ -196,7 +201,7 @@ class HuddleViewModel private constructor(
 
     init {
         branches?.let { localBranches ->
-            canvas.enableOfflineCopies(localBranches) { privateMode ->
+            canvas.enableOfflineCopies(localBranches, lineage) { privateMode ->
                 input.update { it.copy(isPrivateCanvas = privateMode, selectedHistory = null, stage = HuddleStage.CANVAS) }
             }
         }
@@ -430,6 +435,14 @@ class HuddleViewModel private constructor(
             else -> {
                 navigateBack()
             }
+        }
+    }
+
+    /** The editor has already flushed its effects and checkpoints before invoking this callback. */
+    private fun returnFromCanvas() {
+        if (input.value.isPrivateCanvas) canvas.openLive()
+        input.update {
+            it.copy(stage = homeStage, isPrivateCanvas = false, selectedHistory = null, actionError = null)
         }
     }
 
