@@ -26,10 +26,13 @@ internal class CanvasRoomReceiver(
     private val broadcast: suspend (CanvasWireMessage, String?) -> Unit,
     private val completeBlob: suspend (String, CanvasBlobAssembler.Completed) -> Unit,
     private val nowMillis: () -> Long,
-    private val deferOperation: (String, CanvasOperation, String, Boolean) -> Boolean = { _, _, _, _ -> false },
+    private val deferOperation: suspend (String, CanvasOperation, String, Boolean) -> Boolean = { _, _, _, _ -> false },
     private val rejectOperation: (String, String) -> Unit = { _, _ -> },
     private val validateInkScope: (String, String, CanvasInkEnvelope) -> Boolean = { _, _, _ -> false },
     private val relayInk: ((String, CanvasPreviewResponse) -> Unit)? = null,
+    private val receiveSubmittedInk: suspend (String, CanvasOperationRequest, CanvasSubmittedInkScope) -> Unit,
+    private val confirmInkSupport: (String, String) -> Unit,
+    private val withdrawInk: suspend (String, String) -> Unit,
     private val confirmOperation: (CanvasOperationAckResponse) -> Unit = {},
 ) {
     suspend fun receive(
@@ -37,6 +40,7 @@ internal class CanvasRoomReceiver(
         packet: CanvasWireMessage,
     ) {
         when (packet) {
+            is CanvasInkReadyRequest -> if (context().isHost) confirmInkSupport(endpoint, packet.streamId)
             is CanvasOperationRequest,
             is CanvasSnapshotRequest,
             is CanvasDeltaResponse,
@@ -67,7 +71,8 @@ internal class CanvasRoomReceiver(
     ) {
         when (packet) {
             is CanvasOperationRequest -> {
-                receiveOperation(endpoint, packet)
+                val submitted = packet.submittedInk
+                if (submitted == null) receiveOperation(endpoint, packet) else receiveSubmittedInk(endpoint, packet, submitted)
             }
 
             is CanvasOperationAckResponse -> {
@@ -147,6 +152,7 @@ internal class CanvasRoomReceiver(
             )
         }
         if (rejection != null) {
+            withdrawInk(operation.id, context().members.getValue(endpoint).id)
             send(
                 endpoint,
                 CanvasErrorResponse(context().activityId, operation.id, rejection, definitive = failure is CanvasCommandRejected),
@@ -281,7 +287,7 @@ internal class CanvasRoomReceiver(
             if (!validateInkScope(endpoint, actor, ink)) return
             validatePreviewActor(actor, packet.gameId, packet.element == null)
             if (!transients.acceptScopedPreview(actor, packet.element, packet.gameId, ink)) return
-            val encoded = if (packet.element == null) null else transients.previewElement(actor, packet.gameId)?.let {
+            val encoded = if (packet.element == null) null else transients.previewElement(actor, packet.gameId, ink.gestureId)?.let {
                 CanvasInkPreviewCodec.encode(it, ink.scope.documentId)
             }
             val response = CanvasPreviewResponse(context().activityId, actor, encoded, packet.gameId, ink)

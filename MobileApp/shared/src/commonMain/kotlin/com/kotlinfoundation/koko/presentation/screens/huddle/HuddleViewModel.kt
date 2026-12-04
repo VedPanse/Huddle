@@ -208,6 +208,9 @@ class HuddleViewModel private constructor(
         nearby?.let { HuddleStudioNavigation(it.peopleState, input, canvas).observe(viewModelScope) }
         if (nearby != null) {
             viewModelScope.launch {
+                nearby.recoveryState.collect { recovery -> input.update { it.copy(recovery = recovery) } }
+            }
+            viewModelScope.launch {
                 nearby.initialize().onFailure(::showError)
                 if (showProfileOnLaunch) onUiEvent(HuddleUiEvent.EditProfile)
             }
@@ -299,9 +302,9 @@ class HuddleViewModel private constructor(
 
             is HuddleUiEvent.ConnectionTextChanged, HuddleUiEvent.Host,
             HuddleUiEvent.Join, HuddleUiEvent.Reconnect,
-            HuddleUiEvent.Leave,
+            HuddleUiEvent.Leave, is HuddleUiEvent.LeaveAndInvite,
             -> {
-                if (event == HuddleUiEvent.Leave) peopleActions.cancelPendingInvitations()
+                if (event == HuddleUiEvent.Leave || event is HuddleUiEvent.LeaveAndInvite) peopleActions.cancelPendingInvitations()
                 connectionActions.handle(event)
             }
         }
@@ -329,7 +332,11 @@ class HuddleViewModel private constructor(
 
             is HuddleUiEvent.Workspace -> {
                 val workspaceEvent = event.event
-                if (workspaceEvent is CanvasWorkspaceUiEvent.HostHandoff) {
+                if (workspaceEvent == CanvasWorkspaceUiEvent.OpenHistory) {
+                    browseFromCanvas()
+                } else if (workspaceEvent == CanvasWorkspaceUiEvent.Leave) {
+                    onUiEvent(HuddleUiEvent.Leave)
+                } else if (workspaceEvent is CanvasWorkspaceUiEvent.HostHandoff) {
                     handoffActions?.handle(workspaceEvent.event)
                 } else {
                     canvas.onUiEvent(workspaceEvent)
@@ -423,6 +430,8 @@ class HuddleViewModel private constructor(
                 changeStage(HuddleStage.NEARBY)
             }
 
+            uiState.value.showsWorkspace() -> browseFromCanvas()
+
             input.value.isPrivateCanvas && uiState.value.stage in setOf(HuddleStage.CANVAS, HuddleStage.HISTORY) -> {
                 runAction {
                     canvas.flush().getOrThrow()
@@ -438,7 +447,18 @@ class HuddleViewModel private constructor(
         }
     }
 
-    /** The editor has already flushed its effects and checkpoints before invoking this callback. */
+    private fun browseFromCanvas() {
+        runAction {
+            input.update { it.copy(isBrowsingCanvas = true) }
+            try {
+                canvas.prepareToBrowse().onSuccess { returnFromCanvas() }
+            } finally {
+                input.update { it.copy(isBrowsingCanvas = false) }
+            }
+        }
+    }
+
+    /** The current document is checkpointed before replacing the canvas view. */
     private fun returnFromCanvas() {
         if (input.value.isPrivateCanvas) canvas.openLive()
         input.update {

@@ -1,0 +1,13 @@
+<resources>
+    <string name="session_return">Return to huddle</string>
+    <string name="session_leave_title">Leave this huddle?</string>
+    <string name="session_leave_body">Your canvas will be saved in Past huddles. To draw together again, send or accept a new invitation.</string>
+    <string name="session_switch_title">Start another huddle?</string>
+    <string name="session_switch_body">Save and leave this canvas, then invite %1$s. You can choose a new canvas or reopen one you shared.</string>
+    <string name="session_switch_action">Leave and invite</string>
+    <string name="session_leaving">Saving and leaving…</string>
+    <string name="session_saving">Saving canvas…</string>
+    <string name="session_choose_title">Invite %1$s</string>
+    <string name="session_choose_body">Invite them to this canvas, or leave and start another huddle together.</string>
+    <string name="session_add_current">Invite to this huddle</string>
+</resources>

@@ -20,7 +20,6 @@ import com.kotlinfoundation.koko.generated.resources.canvas_connect_four
 import com.kotlinfoundation.koko.generated.resources.canvas_connected
 import com.kotlinfoundation.koko.generated.resources.canvas_crop
 import com.kotlinfoundation.koko.generated.resources.canvas_crop_reset
-import com.kotlinfoundation.koko.generated.resources.canvas_current_huddle
 import com.kotlinfoundation.koko.generated.resources.canvas_delete
 import com.kotlinfoundation.koko.generated.resources.canvas_dice
 import com.kotlinfoundation.koko.generated.resources.canvas_disconnected
@@ -65,10 +64,8 @@ import com.kotlinfoundation.koko.generated.resources.canvas_game_word
 import com.kotlinfoundation.koko.generated.resources.canvas_group
 import com.kotlinfoundation.koko.generated.resources.canvas_grow
 import com.kotlinfoundation.koko.generated.resources.canvas_hand
-import com.kotlinfoundation.koko.generated.resources.canvas_hide_sidebar
 import com.kotlinfoundation.koko.generated.resources.canvas_highlighter
 import com.kotlinfoundation.koko.generated.resources.canvas_history
-import com.kotlinfoundation.koko.generated.resources.canvas_huddles
 import com.kotlinfoundation.koko.generated.resources.canvas_jump
 import com.kotlinfoundation.koko.generated.resources.canvas_leave
 import com.kotlinfoundation.koko.generated.resources.canvas_line
@@ -78,6 +75,14 @@ import com.kotlinfoundation.koko.generated.resources.canvas_note
 import com.kotlinfoundation.koko.generated.resources.canvas_note_hint
 import com.kotlinfoundation.koko.generated.resources.canvas_offline_title
 import com.kotlinfoundation.koko.generated.resources.canvas_pass_hosting
+import com.kotlinfoundation.koko.generated.resources.canvas_pencil
+import com.kotlinfoundation.koko.generated.resources.canvas_fountain_pen
+import com.kotlinfoundation.koko.generated.resources.canvas_brush
+import com.kotlinfoundation.koko.generated.resources.canvas_pixel_eraser
+import com.kotlinfoundation.koko.generated.resources.canvas_object_eraser
+import com.kotlinfoundation.koko.generated.resources.canvas_region_select
+import com.kotlinfoundation.koko.generated.resources.canvas_ruler
+import com.kotlinfoundation.koko.generated.resources.canvas_eraser_options
 import com.kotlinfoundation.koko.generated.resources.canvas_pen
 import com.kotlinfoundation.koko.generated.resources.canvas_people
 import com.kotlinfoundation.koko.generated.resources.canvas_photo
@@ -109,7 +114,6 @@ import com.kotlinfoundation.koko.generated.resources.canvas_select
 import com.kotlinfoundation.koko.generated.resources.canvas_selection_count
 import com.kotlinfoundation.koko.generated.resources.canvas_selection_locked
 import com.kotlinfoundation.koko.generated.resources.canvas_shapes
-import com.kotlinfoundation.koko.generated.resources.canvas_show_sidebar
 import com.kotlinfoundation.koko.generated.resources.canvas_shrink
 import com.kotlinfoundation.koko.generated.resources.canvas_start_timer
 import com.kotlinfoundation.koko.generated.resources.canvas_sticker
@@ -159,16 +163,20 @@ internal enum class CanvasCopy(
     TemplateNote(Res.string.canvas_template_note),
 
     Canvas(Res.string.canvas_canvas),
-    Huddles(Res.string.canvas_huddles),
-    CurrentHuddle(Res.string.canvas_current_huddle),
-    ShowSidebar(Res.string.canvas_show_sidebar),
-    HideSidebar(Res.string.canvas_hide_sidebar),
     Draw(Res.string.canvas_draw),
     Select(Res.string.canvas_select),
     Hand(Res.string.canvas_hand),
     Add(Res.string.canvas_add),
     Undo(Res.string.canvas_undo),
     Redo(Res.string.canvas_redo),
+    Pencil(Res.string.canvas_pencil),
+    FountainPen(Res.string.canvas_fountain_pen),
+    Brush(Res.string.canvas_brush),
+    PixelEraser(Res.string.canvas_pixel_eraser),
+    ObjectEraser(Res.string.canvas_object_eraser),
+    RegionSelect(Res.string.canvas_region_select),
+    Ruler(Res.string.canvas_ruler),
+    EraserOptions(Res.string.canvas_eraser_options),
     Pen(Res.string.canvas_pen),
     Highlighter(Res.string.canvas_highlighter),
     Eraser(Res.string.canvas_eraser),

@@ -1,5 +1,39 @@
 # Huddle — Implementation Progress
 
+## December 3 Bluetooth handwriting and recovery
+
+The three-device trace captured a guest canvas operation waiting 27.755 seconds to start sending. Another took 29.416 seconds from enqueue to terminal native delivery. At 02:09 the iPad crashed during Bluetooth socket teardown and the Mac lost the second of its two recovery voters.
+
+HDL12 sends sampled ink in a compact binary packet and can deliver the final sampled outline with its finish marker in one frame. Each peer gets opportunities to send fresh ink while reliable work is pending. Already queued, consecutive ink additions by the same admitted artist can share a durable vote. Each stroke keeps its exact geometry, revision, acknowledgement and undo history. Debug builds record first local and remote paint times for paired measurements.
+
+In the three-device virtual replay, the writer submitted 36 strokes in one minute with a 250 ms terminal receipt delay per frame plus a 10 KB/s link. Both observers received previews for all 36. The 95th percentile time to first visible state was 1.018 seconds on the host and 1.519 seconds on the relayed guest. After the final lift the host took another 92.753 seconds to reach the full document, and the relayed guest took 110.153 seconds. All final ink matched the original points exactly. The full functional run passed 938 JVM tests and 558 Android host checks, and the Android debug APK assembled. Physical latency and sustained stability remain open.
+
+A paired physical GATT capture recorded a 70 ms mark whose preview was lost between send slots. Its first appearance on Mac was about 23.5 s later, after six later marks. The iPad’s Bluetooth system service also restarted during the trial. Huddle survived this reset with the socket cleanup fix. The last stroke reached the Mac as a preview and appeared in the iPad’s durable recovery checkpoint. Its confirmation on the Mac was unverified.
+
+The follow-up build preserves final sampled outlines in pen-up order and lets a peer finish transferring a recovery checkpoint while it is making progress. In the earlier trace, a transfer took 12.6 s and a competing election could start after 6 s. The single recovery notice now explains when another participant must reopen the huddle or the devices are choosing a host. It initially linked to **Save a copy…**. The current build offers **Continue in a private copy** when the device has verified it lacks a majority and can create a local branch.
+
+The updated Mac and iPad negotiated encrypted Bluetooth LE L2CAP. In two bursts of six Device Hub strokes on a fresh canvas, all 12 appeared in writer order and reached canonical paint on Mac. For the eight that the iPad painted before or near pen-up, estimated cross-device first visibility was 364 ms median and 555 ms at the 95th percentile. The Mac displayed all 12 confirmed strokes approximately 401 ms after the final lift. The earlier L2CAP build had shown four strokes out of order in a twelve-stroke trial. A sustained Apple Pencil session, mixed Android session and independent clock calibration remain outstanding. The experimental socket mode is opt-in per process.
+
+The integrated run passed 949 JVM tests and 566 Android host checks. The final three-device synthetic replay delivered 36 of 36 previews on both observers, with first-visibility p95 of 1.017 s and 1.509 s. Their full-document catch-up took 94.497 s and 111.323 s after the last lift under that deliberately slow link. The final Android and signed Apple builds succeeded. Installed on Mac, iPad, iPhone and the Android emulator. Phone and desktop recovery-notice previews were rendered and inspected.
+
+### Handwriting continuity and participant departure
+
+A three-device regression reproduced the iPad “Nascar” report by delaying vote acknowledgements after the first letter. The old host projection dropped the remaining five letters 5.4–6.4 seconds into the test. The same regression now keeps all six visible on the host and the other observer across a six-second confirmation delay. It verifies stroke order and full geometry after confirmation. The temporary pen-up geometry still expires at five seconds. The handoff uses the admitted, queued edit and a bounded display outline tied to the observer’s current admission.
+
+The entrant repeated the test with Mac hosting and iPad drawing. Both Mac and iPhone still lost the last letters on the first fix. Delaying the original iPad Add before it reached the host reproduced that second gap. On the earlier code, one test left only the first letter visible and another lost a long stroke on a serial link with zero injected drops. The sender now queues the exact operation and sends a small, admission-bound outline that can pass it between frames. The host can relay the outline immediately. Tests check every observed editor state for vanished, duplicated, reordered or shortened strokes before checking the final full geometry. The ink codec preserves all Pencil coordinates on the reliable path.
+
+Previously, choosing Leave as the host ended a three-person canvas. Now the host drains queued work and withdraws, allowing the remaining majority to elect a successor. Tests exercise voluntary departure and process exit from the host and guest roles, strokes saved by both survivors, a disconnect during departure, and an isolated follower reporting one available voter out of two. Another regression drops the acknowledgement from a follower that saved a stroke, then removes the faster voter. A single retry of the receipt for the original proposal lets the surviving pair continue without repeating its stroke payload. A device without a majority can explicitly continue in a private copy.
+
+The full validation run passed 964 JVM tests and 573 Android host tests. A follow-up four-device regression also passed: after the host left, each of the three remaining participants saved another stroke and all three retained the same canvas. The signed build was installed on the Mac, iPad Air and iPhone 17 Pro Max. The Mac shared-code digest matched the distribution and each mobile installation URL matched its device inventory. On the deliberately constrained 36-stroke serial-link model, both observers saw all 36 strokes. The 95th percentile first appearance was 0.859 seconds at the host and 1.397 seconds at the other observer. Final durable convergence took 110.867 and 126.512 seconds respectively after the final lift. The slow-link backlog and physical sustained-writing acceptance remain open.
+
+The subsequent Mac-hosted handwriting regression and full JVM suite passed (972 tests). The Android host suite and debug assembly passed, and the waiting-room previews were rendered at phone and desktop widths. On the same deliberately constrained 36-stroke link, the revised protocol delivered all strokes to both peers. The 95th percentile first appearance was 1.576 seconds on the host and 2.467 seconds on the observer. Final convergence was 99.380 and 116.788 seconds after pen-up. This measures a simulated saturated link. First appearance was slower and durable convergence faster than in the previous replay. The revised build was installed and verified on Mac, iPad Air and iPhone 17 Pro Max. The Android debug assembly passed. The entrant confirmed that drawing lag was resolved on the updated devices. Physical host-departure verification remains open.
+
+## December 3 ruler and nearby session diagnostics
+
+The ruler is a local straightedge with two-finger placement and rotation, a degree dial and snapping along either edge with an ink tool. The iOS socket adapter disables the accessory connection alert options when Huddle is in the background. Debug builds trace invitation presentation, packet queue and handling times, ink rendering, canonical confirmation and recovery voter counts. See the [paired capture procedure](MobileApp/IOS_NEARBY.md#capturing-an-intermittent-session-delay). The recurrent retry and reported ink and invitation delays still require a timed reproduction.
+
+The JVM suite passed 919 tests and the Android host suite passed 623 executions. The ruler tablet snapshot was inspected. Android, macOS and physical iOS builds succeeded. Matching updates were installed on the Mac, iPad, iPhone and Android emulator.
+
 ## December 3 canvas menus and shared names
 
 The canvas has a camera-aligned dot grid, contextual object menus and inline text entry. The title menu accepts a shared huddle name. HDL10 carries accepted names to admitted peers, checkpoints, replay and reconnect snapshots. Conflicting renames cannot silently overwrite the accepted name. Verified with the JVM suite, Android host tests and screenshot rendering, Android debug assembly, macOS packaging and iOS arm64 compilation. Physical cross-device rename and sustained Pencil latency remain unmeasured on this build.
@@ -586,8 +620,8 @@ inconsistent per-file EditorConfig resolution remains unproven. No inspection, b
 threshold was disabled. The latest two source layouts are formatter-stable; a new full scan
 is still required to validate the shared defaults.
 
-The main implementation chat then claimed and began immediate invitations/Shared Studio/subset
-history work. The integrated invocation `/tmp/huddle-quality-consistent-gates.log` failed to compile
+The main implementation chat then claimed and began work on immediate invitations, the waiting room and subset
+history. The integrated invocation `/tmp/huddle-quality-consistent-gates.log` failed to compile
 its intermediate repository wiring and waiting-room UI. Its reported XML test totals belong to the
 previous passing checkpoint, not this failed run. The concurrent source also introduces six detekt
 reports (`/tmp/huddle-quality-consistent-detekt.log`). Quality work will preserve those active edits
@@ -603,10 +637,10 @@ Both runs exit 0 and leave the source Project.xml unchanged
 it is not a substitute for the pending integrated Qodana result or manual review.
 
 
-## Shared Studio invitation flow — November 29, 2026
+## Waiting room invitation flow — November 29, 2026
 
 Implemented in the main chat on `codex/remaining-contest-work`. Tapping a nearby
-identity now sends an invitation immediately. Accepted guests enter Shared studio while the
+identity now sends an invitation immediately. Accepted guests enter the waiting room while the
 host stays on Nearby and keeps inviting. The host opens Huddles together, then chooses New
 huddle or a compatible past board; admitted guests enter that canvas automatically, including
 people who accept an outstanding invitation after the board opens. Pending, declined and
@@ -616,8 +650,8 @@ The intended group includes every selected identity until the host explicitly re
 regardless of invitation status. History includes exact groups and earlier larger groups that
 contain all current identities, including the host. Restart seeds a fresh activity without
 modifying the original archive or inviting its former extra members. Returning from the board
-chooser retains the studio; cancelling it withdraws pending invitations and revokes admitted
-waiting membership. Waiting studios are excluded from both legacy and rich-canvas archives.
+chooser keeps the waiting room open; cancelling it withdraws pending invitations and revokes admitted
+waiting membership. Waiting rooms are excluded from both legacy and rich-canvas archives.
 
 State and typed events remain shared across Android, JVM desktop and iOS. The native transport
 and framing are retained; the application announcement/protocol is now `HDL4`, so both test
@@ -625,7 +659,7 @@ applications must be updated together. There is no Room schema, account or netwo
 change. Three-ViewModel regressions cover both host roles, larger-group restart, late admission,
 failed selection, cancellation and the pre-invitation durable-flush race. A second lifecycle
 regression pauses restored-photo loading after a ready document exists, then closes the owner:
-the unopened waiting studio creates no archive and the saved original remains unchanged.
+closing the waiting room before the canvas opens creates no archive and preserves the saved original.
 
 The final invocation `/tmp/huddle-studio-final-tests.log` passes in 26 seconds: strict Spotless,
 **312 JVM tests** and **223 Android host executions including 50 previews**, with no failures,
@@ -1120,7 +1154,7 @@ Confirmed failure paths and fixes:
   advertisements, connection managers, connected peers and private admission. Android and both Apple
   adapters implement it; Apple async completions have generation guards. No LAN fallback, roster
   fabrication, automatic activity admission or Bluetooth startup before consent was added.
-- Studio opening previously spent one twenty-second deadline sending sequentially, and could mark
+- Opening the canvas from the waiting room previously spent one twenty-second deadline sending sequentially, and could mark
   already-notified guests failed when a later send exhausted that deadline. Phase delivery now fans
   out to the bounded admitted roster with individual deadlines and per-peer failures, retaining
   phase-before-canvas ordering.
@@ -1663,5 +1697,41 @@ The extra four-voter stress test initially attempted drawing before the final gu
 - HDL9 resumed validation: all 881 JVM tests passed, including the strengthened three- and four-voter slow-link fixtures. Updated and launched the signed Mac app (radio READY). devicectl confirmed iPhone installation, then timed out launching it. iPad install returned CoreDevice 4016. The physical Pencil retest remains pending.
 - The iPad developer connection recovered and devicectl confirmed installation of the matching HDL9 app. The iPad remote launch timed out and the iPhone reported a locked screen. Both devices can now open the updated app manually.
 
-- Physical HDL9 Mac/iPad retest: the first Pencil stroke appeared on Mac. After about five seconds the iPad dropped to Shared Studio, then returned to the canvas with an interruption notice. Back showed the Mac profile alongside the notice. Mac logged 512-byte negotiated/current packet sizes, a native failure and two disconnect events, then a fresh public identity. The callback log does not identify the triggering payload or prove the cause.
+- Physical HDL9 Mac/iPad retest: the first Pencil stroke appeared on Mac. After about five seconds the iPad briefly showed the waiting room, then reopened the canvas with an interruption notice. Back showed the Mac profile alongside the notice. Mac logged 512-byte negotiated/current packet sizes, a native failure and two disconnect events, then a fresh public identity. The callback log does not identify the triggering payload or prove the cause.
 - Updated Apple sender receipt handling, deduplicated disconnect callbacks, scoped transfer notices to their endpoint and automatically requested credential-bound session resume on host rediscovery. All 882 JVM tests passed. devicectl installed the build on iPad and iPhone. With a physical Mac host and iPad guest, Device Hub drags produced three shared objects across pauses; both diagonal lines appeared on Mac. The Mac retained a stale notice from before admission. Scoped additional helper errors to their endpoint and reinstalled the signed Mac build. Physical Apple Pencil cadence remains unmeasured.
+
+### December 3 — drawing instrument tray
+
+The shared canvas opens with the pencil raised in an eight-instrument tray. Switching instruments animates their vertical positions over 210 ms. The tray scrolls on phones. Pixel erasing cuts ink into disconnected runs while object erasing removes a whole object. A freehand region selects enclosed object centers and grouped siblings. The ruler draws a straight segment with local tick marks. Five nibs have distinct rendering in the editor and PNG export.
+
+HDL11 carries the nib and pen-up boundaries. Older saved ink loads with its original pen appearance. Regression coverage includes nib rendering, saved and preview geometry, conditional undo, edits arriving during an erase gesture, lasso selection, straightedge endpoints, double-tap eraser selection and the transition between raised tools. The final functional run passed 903 JVM tests and 615 Android host checks, Android assembly and desktop packaging. Tablet, phone and desktop Compose renders were inspected.
+
+The instrument tray now adapts to the available width, shows frosted edges when more tools are available, and lifts hovered instruments. Draw toggles the tray and restores the last instrument. The sidebar has been removed. Both erasers have five selectable sizes. The shared JVM suite, Android assembly, desktop packaging and screenshot recording passed for this revision.
+
+Live canvas Back now saves the local checkpoint and returns to Nearby while the session continues syncing. Nearby exposes Return, confirmed Leave and an invitation to a different huddle. An unchanged viewport size no longer cancels a stroke. The edge-to-edge canvas protects controls from system insets. The compact tray includes a rainbow color picker, Add, and a half-visible instrument with a tint-free trailing blur when tools overflow. All 916 JVM tests and 620 Android host checks passed. The user-reported 20-second iPad-to-Mac drawing delay remains tracked separately.
+
+### December 3 — drawing thickness circles
+
+Tapping the active pencil, pen, fountain pen, brush or highlighter opens the existing drawing
+inspector with five circle presets for base widths 1, 3, 8, 16 and 32. Circle diameters increase
+with the chosen base width and the selected option uses the same white highlight as the eraser
+picker. Each choice has a 44 dp target, radio-button semantics, a localized Width description
+and the enabled/disabled pointer behavior. The slider remains available for intermediate values.
+
+The control is shared Compose code and emits the existing WidthSelected event. Instrument
+selection, nib scaling, stored ink and protocol behavior are unchanged by this feature. The
+workspace's concurrent transport work uses HDL12; participating installs were updated together.
+
+Validation: three focused headless regressions cover all five instruments through a committed
+stroke, phone layout and intermediate slider values, and disabled choices. The full functional
+run passed 937 JVM tests and 638 Android host executions with no failures, errors or skips.
+Android assembly, Mac packaging, screenshot recording and the signed physical-iOS build passed.
+Phone and desktop width-inspector PNGs were inspected. Logs: /tmp/huddle-stroke-width-test.log,
+/tmp/huddle-stroke-width-functional.log and /tmp/huddle-stroke-width-ios.log. Source whitespace
+checks pass; final formatter/analyzer maintenance remains deferred until feature coding is done.
+
+Installed the certificate-signed Mac app through a verified replacement bundle and opened it.
+Installed the Android emulator update without clearing data. devicectl installed the same iOS
+build on iPad and iPhone; iPad launched successfully, while iPhone launch was denied because the
+device was locked. Application IDs and saved data were preserved. No physical Android device
+was available. Removed the completed thickness-control item from CONTEST_TODO.md.

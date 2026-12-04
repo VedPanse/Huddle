@@ -1,336 +1,139 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
+import kotlin.math.min
 
-/** Original instrument illustrations use a shared 100 × 44 optical coordinate space. */
-internal fun DrawScope.drawPalettePen(ink: Color) {
-    drawRoundRect(
-        Color.Black.copy(alpha = PEN_SHADOW_ALPHA),
-        Offset(x = PEN_SHADOW_LEFT, y = PEN_SHADOW_TOP),
-        Size(width = PEN_BODY_LENGTH, height = PEN_SHADOW_HEIGHT),
-        CornerRadius(PEN_SHADOW_CORNER),
-    )
-    drawRoundRect(
-        Brush.verticalGradient(
-            listOf(Color(PEN_BODY_DARK_ARGB), Color(PEN_BODY_LIGHT_ARGB), Color(PEN_BODY_MID_ARGB), Color(PEN_BODY_SHADE_ARGB)),
-            PEN_BODY_TOP,
-            PEN_BODY_BOTTOM,
-        ),
-        Offset(x = PEN_BODY_LEFT, y = PEN_BODY_TOP),
-        Size(width = PEN_BODY_LENGTH, height = PEN_BODY_HEIGHT),
-        CornerRadius(PEN_BODY_CORNER),
-    )
-    val nib =
-        Path().apply {
-            moveTo(PEN_NIB_TIP_LEFT, PEN_NIB_CENTER_Y)
-            lineTo(PEN_NIB_SHOULDER_X, PEN_NIB_SHOULDER_TOP)
-            lineTo(PEN_NIB_END_X, PEN_NIB_INNER_TOP)
-            lineTo(PEN_NIB_END_X, PEN_NIB_INNER_BOTTOM)
-            lineTo(PEN_NIB_SHOULDER_X, PEN_NIB_SHOULDER_BOTTOM)
-            close()
+/** All instruments share the same baseline. The parent clips the handles at the edge of the tray. */
+@Composable
+internal fun CanvasInstrument(tool: CanvasTool, ink: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val scale = min(size.width / 30f, size.height / 110f)
+        withTransform({
+            translate((size.width - 30f * scale) / 2f, size.height - 110f * scale)
+            scale(scale, scale, Offset.Zero)
+        }) {
+            when (tool) {
+                CanvasTool.DRAW -> pencil(ink)
+                CanvasTool.PEN -> fineliner(ink)
+                CanvasTool.HIGHLIGHTER -> marker(ink)
+                CanvasTool.ERASER, CanvasTool.PIXEL_ERASER -> eraser()
+                CanvasTool.REGION_SELECT -> selector()
+                CanvasTool.RULER -> ruler()
+                CanvasTool.FOUNTAIN_PEN -> fountain(ink)
+                CanvasTool.BRUSH -> brush(ink)
+                CanvasTool.SELECT, CanvasTool.HAND -> Unit
+            }
         }
-    drawPath(
-        nib,
-        Brush.verticalGradient(
-            listOf(Color(PEN_NIB_LIGHT_ARGB), Color(PEN_NIB_MID_ARGB), Color(PEN_NIB_SHADE_ARGB)),
-            PEN_BODY_TOP,
-            PEN_BODY_BOTTOM,
-        ),
-    )
-    drawLine(
-        ink,
-        Offset(x = PEN_INK_TIP_LEFT, y = PEN_NIB_CENTER_Y),
-        Offset(x = PEN_INK_TIP_RIGHT, y = PEN_NIB_CENTER_Y),
-        PEN_INK_TIP_WIDTH,
-        StrokeCap.Round,
-    )
-    drawRect(
-        Brush.verticalGradient(
-            listOf(
-                ink.copy(alpha = PEN_INK_BAND_LIGHT_ALPHA),
-                ink.copy(alpha = PEN_HIGHLIGHT_ALPHA),
-                ink.copy(alpha = PEN_INK_BAND_SHADE_ALPHA),
-            ),
-            PEN_BODY_TOP,
-            PEN_BODY_BOTTOM,
-        ),
-        Offset(x = PEN_INK_BAND_LEFT, y = PEN_BODY_TOP),
-        Size(width = PEN_INK_BAND_WIDTH, height = PEN_BODY_HEIGHT),
-    )
-    drawPenHighlights()
-}
-
-internal fun DrawScope.drawPaletteHighlighter(ink: Color) {
-    drawRoundRect(
-        Color.Black.copy(alpha = HIGHLIGHTER_SHADOW_ALPHA),
-        Offset(x = HIGHLIGHTER_COLLAR_LEFT, y = HIGHLIGHTER_SHADOW_TOP),
-        Size(width = HIGHLIGHTER_SHADOW_LENGTH, height = HIGHLIGHTER_SHADOW_HEIGHT),
-        CornerRadius(HIGHLIGHTER_BODY_CORNER),
-    )
-    val nib =
-        Path().apply {
-            moveTo(HIGHLIGHTER_NIB_TIP_X, HIGHLIGHTER_NIB_TIP_Y)
-            lineTo(HIGHLIGHTER_NIB_SHOULDER_X, HIGHLIGHTER_NIB_TOP)
-            lineTo(HIGHLIGHTER_NIB_END_X, HIGHLIGHTER_NIB_TOP)
-            lineTo(HIGHLIGHTER_NIB_END_X, HIGHLIGHTER_NIB_BOTTOM)
-            close()
-        }
-    drawPath(
-        nib,
-        Brush.verticalGradient(listOf(ink, ink.copy(alpha = HIGHLIGHTER_NIB_SHADE_ALPHA)), HIGHLIGHTER_NIB_TOP, HIGHLIGHTER_NIB_BOTTOM),
-    )
-    drawRoundRect(
-        Brush.verticalGradient(
-            listOf(Color(HIGHLIGHTER_COLLAR_MID_ARGB), Color(HIGHLIGHTER_COLLAR_LIGHT_ARGB), Color(HIGHLIGHTER_COLLAR_SHADE_ARGB)),
-            HIGHLIGHTER_COLLAR_TOP,
-            HIGHLIGHTER_COLLAR_BOTTOM,
-        ),
-        Offset(x = HIGHLIGHTER_COLLAR_LEFT, y = HIGHLIGHTER_COLLAR_TOP),
-        Size(width = HIGHLIGHTER_COLLAR_SIDE, height = HIGHLIGHTER_COLLAR_SIDE),
-        CornerRadius(1f),
-    )
-    drawRoundRect(
-        Brush.verticalGradient(
-            listOf(
-                ink.copy(alpha = HIGHLIGHTER_NIB_SHADE_ALPHA),
-                Color(HIGHLIGHTER_BODY_LIGHT_ARGB),
-                ink.copy(alpha = HIGHLIGHTER_BODY_MID_ALPHA),
-                ink.copy(alpha = HIGHLIGHTER_BODY_SHADE_ALPHA),
-            ),
-            HIGHLIGHTER_BODY_TOP,
-            HIGHLIGHTER_BODY_BOTTOM,
-        ),
-        Offset(x = HIGHLIGHTER_BODY_LEFT, y = HIGHLIGHTER_BODY_TOP),
-        Size(width = HIGHLIGHTER_BODY_LENGTH, height = HIGHLIGHTER_BODY_HEIGHT),
-        CornerRadius(HIGHLIGHTER_BODY_CORNER),
-    )
-    drawHighlighterHighlights()
-}
-
-internal fun DrawScope.drawPaletteEraser() {
-    drawRoundRect(
-        Color.Black.copy(alpha = ERASER_SHADOW_ALPHA),
-        Offset(x = ERASER_SHADOW_LEFT, y = ERASER_SHADOW_TOP),
-        Size(width = ERASER_SHADOW_LENGTH, height = ERASER_SHADOW_HEIGHT),
-        CornerRadius(ERASER_SHADOW_CORNER),
-    )
-    drawRoundRect(
-        Brush.verticalGradient(
-            listOf(Color(ERASER_RUBBER_LIGHT_ARGB), Color(ERASER_RUBBER_MID_ARGB), Color(ERASER_RUBBER_SHADE_ARGB)),
-            ERASER_BODY_TOP,
-            ERASER_BODY_BOTTOM,
-        ),
-        Offset(x = ERASER_RUBBER_LEFT, y = ERASER_BODY_TOP),
-        Size(width = ERASER_RUBBER_LENGTH, height = ERASER_BODY_HEIGHT),
-        CornerRadius(ERASER_RUBBER_CORNER),
-    )
-    drawRoundRect(
-        Brush.verticalGradient(
-            listOf(
-                Color(ERASER_HOLDER_MID_ARGB),
-                Color(ERASER_HOLDER_LIGHT_ARGB),
-                Color(ERASER_HOLDER_TINT_ARGB),
-                Color(ERASER_HOLDER_SHADE_ARGB),
-            ),
-            ERASER_BODY_TOP,
-            ERASER_BODY_BOTTOM,
-        ),
-        Offset(x = ERASER_HOLDER_LEFT, y = ERASER_BODY_TOP),
-        Size(width = ERASER_HOLDER_LENGTH, height = ERASER_BODY_HEIGHT),
-        CornerRadius(ERASER_HOLDER_CORNER),
-    )
-    drawLine(
-        Color.White.copy(alpha = ERASER_RUBBER_HIGHLIGHT_ALPHA),
-        Offset(x = ERASER_RUBBER_HIGHLIGHT_LEFT, y = ERASER_HIGHLIGHT_Y),
-        Offset(x = ERASER_RUBBER_HIGHLIGHT_RIGHT, y = ERASER_HIGHLIGHT_Y),
-        ERASER_HIGHLIGHT_WIDTH,
-    )
-    drawLine(
-        Color.White.copy(alpha = ERASER_HOLDER_HIGHLIGHT_ALPHA),
-        Offset(x = ERASER_HOLDER_SEAM_X, y = ERASER_HIGHLIGHT_Y),
-        Offset(x = ERASER_HOLDER_HIGHLIGHT_RIGHT, y = ERASER_HIGHLIGHT_Y),
-        ERASER_HIGHLIGHT_WIDTH,
-    )
-    drawLine(
-        Color(ERASER_HOLDER_SEAM_ARGB),
-        Offset(x = ERASER_HOLDER_SEAM_X, y = ERASER_HOLDER_SEAM_TOP),
-        Offset(x = ERASER_HOLDER_SEAM_X, y = ERASER_SEAM_BOTTOM),
-        ERASER_HIGHLIGHT_WIDTH,
-    )
-    drawLine(
-        Color.White.copy(alpha = ERASER_SEAM_HIGHLIGHT_ALPHA),
-        Offset(x = ERASER_HOLDER_SEAM_HIGHLIGHT_X, y = ERASER_HOLDER_SEAM_TOP),
-        Offset(x = ERASER_HOLDER_SEAM_HIGHLIGHT_X, y = ERASER_SEAM_BOTTOM),
-        ERASER_SEAM_HIGHLIGHT_WIDTH,
-    )
-}
-
-private fun DrawScope.drawPenHighlights() {
-    drawLine(
-        Color.White.copy(alpha = PEN_HIGHLIGHT_ALPHA),
-        Offset(x = PEN_BODY_JOIN_X, y = PEN_HIGHLIGHT_Y),
-        Offset(x = PEN_HIGHLIGHT_END_X, y = PEN_HIGHLIGHT_Y),
-        PEN_HIGHLIGHT_WIDTH,
-    )
-    drawLine(
-        Color(PEN_BODY_SEAM_ARGB),
-        Offset(x = PEN_BODY_JOIN_X, y = PEN_NIB_INNER_TOP),
-        Offset(x = PEN_BODY_JOIN_X, y = PEN_NIB_INNER_BOTTOM),
-        PEN_SEAM_WIDTH,
-    )
-    drawLine(
-        Color(PEN_BODY_SEAM_ARGB),
-        Offset(x = PEN_BAND_END_X, y = PEN_NIB_INNER_TOP),
-        Offset(x = PEN_BAND_END_X, y = PEN_NIB_INNER_BOTTOM),
-        PEN_SEAM_WIDTH,
-    )
-}
-
-private fun DrawScope.drawHighlighterHighlights() {
-    drawLine(
-        Color.White.copy(alpha = HIGHLIGHTER_HIGHLIGHT_ALPHA),
-        Offset(x = HIGHLIGHTER_HIGHLIGHT_LEFT, y = HIGHLIGHTER_HIGHLIGHT_Y),
-        Offset(x = HIGHLIGHTER_HIGHLIGHT_RIGHT, y = HIGHLIGHTER_HIGHLIGHT_Y),
-        1f,
-    )
-    drawLine(
-        Color.Black.copy(alpha = HIGHLIGHTER_SEAM_ALPHA),
-        Offset(x = HIGHLIGHTER_SEAM_X, y = HIGHLIGHTER_COLLAR_TOP),
-        Offset(x = HIGHLIGHTER_SEAM_X, y = HIGHLIGHTER_COLLAR_BOTTOM),
-        1f,
-    )
-    repeat(HIGHLIGHTER_GRIP_LINE_COUNT) { index ->
-        val x = HIGHLIGHTER_GRIP_START_X + index * HIGHLIGHTER_GRIP_SPACING
-        drawLine(
-            Color.Black.copy(alpha = HIGHLIGHTER_GRIP_ALPHA),
-            Offset(x = x, y = HIGHLIGHTER_GRIP_TOP),
-            Offset(x = x, y = HIGHLIGHTER_NIB_BOTTOM),
-            HIGHLIGHTER_GRIP_WIDTH,
-        )
     }
 }
 
-/** Exact measurements and optical colors for the original instrument illustrations. */
-private const val PEN_BODY_DARK_ARGB = 0xFF7B828B
-private const val PEN_BODY_LIGHT_ARGB = 0xFFF1F3F7
-private const val PEN_BODY_MID_ARGB = 0xFFBFC5CD
-private const val PEN_BODY_SHADE_ARGB = 0xFF606773
-private const val PEN_NIB_LIGHT_ARGB = 0xFFEDF0F3
-private const val PEN_NIB_MID_ARGB = 0xFF969CA6
-private const val PEN_NIB_SHADE_ARGB = 0xFF515964
-private const val PEN_BODY_SEAM_ARGB = 0xFF454B53
-private const val PEN_SHADOW_ALPHA = 0.26f
-private const val PEN_NIB_SHOULDER_TOP = 17.5f
-private const val PEN_NIB_SHOULDER_BOTTOM = 28.5f
-private const val PEN_INK_BAND_LIGHT_ALPHA = 0.95f
-private const val PEN_HIGHLIGHT_ALPHA = 0.65f
-private const val PEN_INK_BAND_SHADE_ALPHA = 0.40f
-private const val PEN_HIGHLIGHT_Y = 18.5f
-private const val PEN_HIGHLIGHT_WIDTH = 0.8f
-private const val PEN_SEAM_WIDTH = 0.7f
-private const val PEN_SHADOW_LEFT = 25f
-private const val PEN_SHADOW_TOP = 26f
-private const val PEN_BODY_LENGTH = 68f
-private const val PEN_BODY_TOP = 17f
-private const val PEN_BODY_BOTTOM = 29f
-private const val PEN_BODY_LEFT = 29f
-private const val PEN_BODY_HEIGHT = 12f
-private const val PEN_NIB_TIP_LEFT = 11f
-private const val PEN_NIB_CENTER_Y = 23f
-private const val PEN_NIB_SHOULDER_X = 27f
-private const val PEN_NIB_END_X = 31f
-private const val PEN_NIB_INNER_TOP = 18f
-private const val PEN_NIB_INNER_BOTTOM = 28f
-private const val PEN_INK_TIP_LEFT = 10f
-private const val PEN_INK_TIP_RIGHT = 15f
-private const val PEN_INK_BAND_LEFT = 43f
-private const val PEN_INK_BAND_WIDTH = 13f
-private const val PEN_BODY_JOIN_X = 32f
-private const val PEN_HIGHLIGHT_END_X = 93f
-private const val PEN_BAND_END_X = 58f
-private const val PEN_SHADOW_HEIGHT = 8f
-private const val PEN_SHADOW_CORNER = 4f
-private const val PEN_BODY_CORNER = 3f
-private const val PEN_INK_TIP_WIDTH = 2f
-private const val HIGHLIGHTER_COLLAR_MID_ARGB = 0xFFB2B7BD
-private const val HIGHLIGHTER_COLLAR_LIGHT_ARGB = 0xFFF3F4F5
-private const val HIGHLIGHTER_COLLAR_SHADE_ARGB = 0xFF818792
-private const val HIGHLIGHTER_BODY_LIGHT_ARGB = 0xFFE8EBE8
-private const val HIGHLIGHTER_SHADOW_ALPHA = 0.26f
-private const val HIGHLIGHTER_NIB_SHADE_ALPHA = 0.60f
-private const val HIGHLIGHTER_BODY_MID_ALPHA = 0.80f
-private const val HIGHLIGHTER_BODY_SHADE_ALPHA = 0.40f
-private const val HIGHLIGHTER_HIGHLIGHT_ALPHA = 0.70f
-private const val HIGHLIGHTER_SEAM_ALPHA = 0.32f
-private const val HIGHLIGHTER_GRIP_ALPHA = 0.12f
-private const val HIGHLIGHTER_GRIP_WIDTH = 0.7f
-private const val HIGHLIGHTER_COLLAR_LEFT = 26f
-private const val HIGHLIGHTER_SHADOW_TOP = 29f
-private const val HIGHLIGHTER_SHADOW_LENGTH = 68f
-private const val HIGHLIGHTER_NIB_TIP_X = 12f
-private const val HIGHLIGHTER_NIB_TIP_Y = 27f
-private const val HIGHLIGHTER_NIB_SHOULDER_X = 17f
-private const val HIGHLIGHTER_NIB_TOP = 18f
-private const val HIGHLIGHTER_NIB_END_X = 31f
-private const val HIGHLIGHTER_NIB_BOTTOM = 28f
-private const val HIGHLIGHTER_COLLAR_TOP = 16f
-private const val HIGHLIGHTER_COLLAR_BOTTOM = 30f
-private const val HIGHLIGHTER_COLLAR_SIDE = 14f
-private const val HIGHLIGHTER_BODY_TOP = 13f
-private const val HIGHLIGHTER_BODY_BOTTOM = 33f
-private const val HIGHLIGHTER_BODY_LEFT = 37f
-private const val HIGHLIGHTER_BODY_LENGTH = 60f
-private const val HIGHLIGHTER_BODY_HEIGHT = 20f
-private const val HIGHLIGHTER_HIGHLIGHT_LEFT = 42f
-private const val HIGHLIGHTER_HIGHLIGHT_Y = 15f
-private const val HIGHLIGHTER_HIGHLIGHT_RIGHT = 93f
-private const val HIGHLIGHTER_SEAM_X = 38f
-private const val HIGHLIGHTER_GRIP_START_X = 44f
-private const val HIGHLIGHTER_GRIP_TOP = 19f
-private const val HIGHLIGHTER_SHADOW_HEIGHT = 7f
-private const val HIGHLIGHTER_BODY_CORNER = 4f
-private const val HIGHLIGHTER_GRIP_SPACING = 3f
-private const val HIGHLIGHTER_GRIP_LINE_COUNT = 3
-private const val ERASER_RUBBER_LIGHT_ARGB = 0xFFFFC4C2
-private const val ERASER_RUBBER_MID_ARGB = 0xFFEB959B
-private const val ERASER_RUBBER_SHADE_ARGB = 0xFFB86675
-private const val ERASER_HOLDER_MID_ARGB = 0xFF9099A5
-private const val ERASER_HOLDER_LIGHT_ARGB = 0xFFEBEFF4
-private const val ERASER_HOLDER_TINT_ARGB = 0xFFADB6C3
-private const val ERASER_HOLDER_SHADE_ARGB = 0xFF626C7B
-private const val ERASER_HOLDER_SEAM_ARGB = 0xFF4B5564
-private const val ERASER_SHADOW_ALPHA = 0.26f
-private const val ERASER_RUBBER_HIGHLIGHT_ALPHA = 0.45f
-private const val ERASER_HOLDER_HIGHLIGHT_ALPHA = 0.70f
-private const val ERASER_SEAM_HIGHLIGHT_ALPHA = 0.60f
-private const val ERASER_HIGHLIGHT_WIDTH = 0.8f
-private const val ERASER_SEAM_HIGHLIGHT_WIDTH = 0.7f
-private const val ERASER_SHADOW_LEFT = 20f
-private const val ERASER_SHADOW_TOP = 28f
-private const val ERASER_SHADOW_LENGTH = 76f
-private const val ERASER_BODY_TOP = 14f
-private const val ERASER_BODY_BOTTOM = 32f
-private const val ERASER_RUBBER_LEFT = 15f
-private const val ERASER_HOLDER_SEAM_TOP = 15f
-private const val ERASER_RUBBER_LENGTH = 29f
-private const val ERASER_BODY_HEIGHT = 18f
-private const val ERASER_HOLDER_LEFT = 39f
-private const val ERASER_HOLDER_LENGTH = 57f
-private const val ERASER_RUBBER_HIGHLIGHT_LEFT = 19f
-private const val ERASER_HIGHLIGHT_Y = 16f
-private const val ERASER_RUBBER_HIGHLIGHT_RIGHT = 36f
-private const val ERASER_HOLDER_SEAM_X = 43f
-private const val ERASER_HOLDER_HIGHLIGHT_RIGHT = 94f
-private const val ERASER_SEAM_BOTTOM = 31f
-private const val ERASER_HOLDER_SEAM_HIGHLIGHT_X = 46f
-private const val ERASER_SHADOW_HEIGHT = 8f
-private const val ERASER_SHADOW_CORNER = 4f
-private const val ERASER_RUBBER_CORNER = 3f
-private const val ERASER_HOLDER_CORNER = 2f
+private val barrel = Brush.horizontalGradient(
+    0f to Color(0xFF101011), 0.18f to Color(0xFF29292B), 0.4f to Color(0xFF363637),
+    0.68f to Color(0xFF232324), 1f to Color(0xFF111112), startX = 4f, endX = 26f,
+)
+private val steel = Brush.horizontalGradient(
+    listOf(Color(0xFF39393B), Color(0xFFACADB0), Color(0xFF515155), Color(0xFF1F1F21)), 6f, 24f,
+)
+
+private fun DrawScope.handle(top: Float, radius: Float = 10f) {
+    drawRect(barrel, Offset(15f - radius, top), Size(radius * 2, 112f - top))
+    drawLine(Color.White.copy(alpha = 0.1f), Offset(15.4f - radius, top), Offset(15.4f - radius, 112f), 0.8f)
+}
+
+private fun DrawScope.band(at: Float, ink: Color, radius: Float = 10f, height: Float = 3f) {
+    drawRect(ink, Offset(15f - radius, at), Size(radius * 2, height))
+    drawRect(Color.Black.copy(alpha = 0.2f), Offset(15f - radius, at + height - 0.65f), Size(radius * 2, 0.65f))
+}
+
+private fun tip(vararg points: Float): Path = Path().apply {
+    moveTo(points[0], points[1])
+    for (i in 2 until points.size step 2) lineTo(points[i], points[i + 1])
+    close()
+}
+
+private fun DrawScope.pencil(ink: Color) {
+    handle(47f)
+    drawPath(tip(5f, 47f, 13.4f, 6f, 16.5f, 6f, 25f, 47f), barrel)
+    drawPath(tip(12.6f, 10f, 14.3f, 2.3f, 15.5f, 1.8f, 17.4f, 10f), Color(0xFFEEECEA))
+    band(50f, ink, height = 4f)
+}
+
+private fun DrawScope.fineliner(ink: Color) {
+    handle(38f)
+    drawRoundRect(barrel, Offset(7f, 23f), Size(16f, 20f), CornerRadius(2f))
+    drawRect(steel, Offset(10.5f, 15f), Size(9f, 8f))
+    drawRect(Color(0xFFADADB1), Offset(13.8f, 7f), Size(2.4f, 8f))
+    drawRect(ink, Offset(14.1f, 4f), Size(1.8f, 4f))
+    band(60f, ink)
+}
+
+private fun DrawScope.marker(ink: Color) {
+    handle(46f)
+    drawPath(tip(5f, 46f, 8f, 32f, 10f, 27f, 10f, 17f, 20f, 17f, 20f, 28f, 23f, 36f, 25f, 46f), barrel)
+    drawPath(tip(10f, 17f, 10f, 10f, 19f, 4f, 20f, 5f, 20f, 17f), ink)
+    band(53f, ink, height = 8f)
+    repeat(3) { i -> drawLine(Color.White.copy(alpha = 0.13f), Offset(10f + i * 4, 77f), Offset(10f + i * 4, 90f), 0.7f) }
+}
+
+private fun DrawScope.eraser() {
+    val rubber = Brush.horizontalGradient(listOf(Color(0xFFBD696E), Color(0xFFF1A5A5), Color(0xFFD38489)), 5f, 25f)
+    drawRoundRect(rubber, Offset(5f, 5f), Size(20f, 34f), CornerRadius(4f))
+    handle(25f)
+    band(25f, Color(0xFF353537), height = 1f)
+}
+
+private fun DrawScope.selector() {
+    handle(44f)
+    val cone = tip(5f, 44f, 14f, 5f, 16f, 5f, 25f, 44f)
+    drawPath(cone, barrel)
+    withTransform({ clipPath(cone) }) {
+        repeat(8) { i ->
+            drawLine(Color(0xFF58585B), Offset(3f, 12f + i * 7), Offset(28f, -12f + i * 7), 2.3f)
+        }
+    }
+}
+
+private fun DrawScope.ruler() {
+    val acrylic = Brush.horizontalGradient(listOf(Color(0xFF393B3A), Color(0xFF555954), Color(0xFF303331)), 4f, 26f)
+    drawRoundRect(acrylic, Offset(4f, 5f), Size(22f, 111f), CornerRadius(2f))
+    repeat(18) { i ->
+        val y = 10f + i * 5.5f
+        val width = if (i % 5 == 0) 9f else if (i % 2 == 0) 6f else 4f
+        drawLine(Color(0xFFC1C5BC), Offset(4.5f, y), Offset(4.5f + width, y), 0.7f)
+    }
+}
+
+private fun DrawScope.fountain(ink: Color) {
+    handle(38f, 9f)
+    val gold = Brush.horizontalGradient(listOf(Color(0xFF9C8B68), Color(0xFFEFE2B8), Color(0xFF8E8065)), 6f, 24f)
+    drawPath(tip(15f, 2f, 23f, 20f, 20f, 33f, 10f, 33f, 7f, 20f), gold)
+    drawLine(Color(0xFF4A463B), Offset(15f, 3f), Offset(15f, 21f), 0.9f)
+    drawCircle(Color(0xFF504C41), 1.4f, Offset(15f, 21f))
+    drawRect(barrel, Offset(9f, 33f), Size(12f, 6f))
+    band(43f, ink, 9f, 2f)
+}
+
+private fun DrawScope.brush(ink: Color) {
+    handle(45f, 7f)
+    drawRoundRect(steel, Offset(8f, 26f), Size(14f, 22f), CornerRadius(2f))
+    val bristles = Path().apply {
+        moveTo(8f, 29f); cubicTo(3.5f, 17f, 13f, 9f, 18f, 1f)
+        cubicTo(17f, 11f, 26f, 17f, 21f, 29f); close()
+    }
+    drawPath(bristles, Brush.horizontalGradient(listOf(Color(0xFF66503F), Color(0xFFAC8B6B), Color(0xFF6A503E)), 6f, 23f))
+    withTransform({ clipPath(bristles) }) {
+        drawRect(ink.copy(alpha = 0.85f), Offset(6f, 0f), Size(19f, 8f))
+        repeat(3) { i -> drawLine(Color(0x88634F3D), Offset(12f + i * 3f, 28f), Offset(14f + i * 2f, 12f), 0.7f) }
+    }
+}

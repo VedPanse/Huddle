@@ -1,0 +1,13 @@
+{
+  "revision": "a2ba4a485152f4ea648e56ab09d4a1a27311487b",
+  "upstream_url": "https://github.com/google/nearby.git",
+  "patch": "0003-silent-ios-connections.patch",
+  "patch_sha256": "3552e5c5329080d4bce3536d8627cd1d933c4260172e41f9ccfb618d1a299382",
+  "files": [
+    {
+      "path": "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Central/GNSCentralManager.m",
+      "upstream_sha256": "a9dc2ca54814f0f9c849cb14e92459943a1c76de9ae66e7967ff6b9afb9c8298",
+      "patched_sha256": "8f145990403d8f46596e9ade6abe06d153f44c9cb4fdc115f44c4c0640724d25"
+    }
+  ]
+}

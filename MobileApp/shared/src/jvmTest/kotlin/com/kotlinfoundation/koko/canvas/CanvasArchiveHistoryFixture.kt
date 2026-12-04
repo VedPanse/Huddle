@@ -73,7 +73,7 @@ internal fun archiveHistoryWork(
 ): CanvasSavedWork =
     CanvasSavedWork(
         document.id,
-        "Shared studio",
+        "Design sketches",
         kind,
         "owner",
         participants,

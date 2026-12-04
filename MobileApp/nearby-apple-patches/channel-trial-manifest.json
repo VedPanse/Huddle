@@ -1,0 +1,18 @@
+{
+  "revision": "a2ba4a485152f4ea648e56ab09d4a1a27311487b",
+  "upstream_url": "https://github.com/google/nearby.git",
+  "patch": "0004-bluetooth-channel-trial.patch",
+  "patch_sha256": "d79f46de7102afde8ed0ac6ffa1b2da2e7a8b9eaa27d00d5a25427e0a6138f55",
+  "files": [
+    {
+      "path": "connections/swift/NearbyCoreAdapter/Sources/GNCCoreAdapter.mm",
+      "upstream_sha256": "a9af0eb057234ab0121e048784b2471650428377edc71aa1fe2491b2a2cc1153",
+      "patched_sha256": "6dcb9e513be82206a678435d44021b38d43a5006be3e70d30e630a26a838acde"
+    },
+    {
+      "path": "connections/implementation/base_endpoint_channel.cc",
+      "upstream_sha256": "8e68c178e04e3ba42bcc05eb84d604e2ad18e9e3c6cd235378847529c6cb9051",
+      "patched_sha256": "bbceb7641ee672ac8fe77c6dfbe481ff471f9b10dfae0e7e6240c015c4f19212"
+    }
+  ]
+}

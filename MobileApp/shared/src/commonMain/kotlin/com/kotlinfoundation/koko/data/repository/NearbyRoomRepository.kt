@@ -96,6 +96,7 @@ class NearbyRoomRepository(
     canvasStorage: CanvasStorageRepository? = null,
     transferCheckpoints: CanvasTransferCheckpointRepository? = null,
     canvasLineages: CanvasHuddleLineageRepository? = null,
+    canvasClock: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
     recoveryClock: () -> Long = nativeRecoveryClock(),
 ) : DrawingSession {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -127,6 +128,7 @@ class NearbyRoomRepository(
             scope,
             directory::send,
             assets,
+            nowMillis = canvasClock,
             checkpoints = transferCheckpoints,
             lineageRepository = canvasLineages,
             sendDelivered = { endpoint, packet -> operations.withLock { directory.enqueue(endpoint, packet) }.await() },
@@ -265,6 +267,11 @@ class NearbyRoomRepository(
         )
 
     init {
+        scope.launch {
+            recoveryState.collect { state ->
+                NearbySessionTrace.log("recovery=${state.stage} voters=${state.availableVoters} required=${state.requiredVoters}")
+            }
+        }
         scope.launch { events.consume(transport.events) }
         scope.launch { canvasState.collect { operations.withLock { handoff.canvasChanged() } } }
         recovery?.let { canvasBridge.configureCommitPublication(it::replicateAndPublish) }
@@ -327,6 +334,15 @@ class NearbyRoomRepository(
         publishPeople()
     }, awaitDelivery = true) { invitePerson(endpointId) }
 
+    /** Resolves the chosen identity again after leaving. Never attach a new invitation to a subsequent room. */
+    suspend fun inviteNewHuddle(profileId: String): Result<Unit> =
+        operation(awaitDelivery = true) {
+            require(hosted == null && client == null) { "The current huddle changed. Choose a person again." }
+            val person = directory.people.singleOrNull { it.profile.id == profileId }
+                ?: error("This person is no longer nearby.")
+            invitePerson(person.endpointId)
+        }
+
     /** Retries one selected identity against its current native endpoint. */
     suspend fun retryInvitation(profileId: String): Result<Unit> =
         operation(onFailure = { error ->
@@ -337,7 +353,7 @@ class NearbyRoomRepository(
             showError(error)
             publishPeople()
         }, awaitDelivery = true) {
-            val host = requireNotNull(hosted) { "There is no studio to retry." }
+            val host = requireNotNull(hosted) { "There is no waiting room to retry." }
             require(profileId in host.studio.profileIds) { "Choose this person first." }
             val person =
                 directory.people.singleOrNull { it.profile.id == profileId }
@@ -420,7 +436,9 @@ class NearbyRoomRepository(
     suspend fun submitCanvasConfirmed(command: CanvasCommand): Result<Long> {
         val started = discoveryClock()
         return canvasSubmission.submit(command).onSuccess {
-            diagnostics.measure(NearbyDiagnosticMetric.CANONICAL_CONFIRMATION, discoveryClock() - started)
+            val elapsed = discoveryClock() - started
+            diagnostics.measure(NearbyDiagnosticMetric.CANONICAL_CONFIRMATION, elapsed)
+            if (NearbySessionTrace.sample("canonical_confirmed")) NearbySessionTrace.log("stage=canonical_confirmed elapsed_ms=$elapsed")
         }
     }
 
@@ -675,7 +693,7 @@ class NearbyRoomRepository(
                         }
                     authorityCurrent && message.activityId == (hostAtCapture?.id ?: clientAtCapture?.id) &&
                         canvasState.value.document.id == document.id && canvasState.value.document.generation == document.generation &&
-                        directory[endpoint]?.profile?.id == peer && canvasBridge.outgoingInkCurrent(message)
+                        directory[endpoint]?.profile?.id == peer && canvasBridge.outgoingInkCurrent(message, endpoint)
                 }
                 is ActivityHostResponse -> hosted === hostAtCapture && hostAtCapture != null &&
                     endpoint in hostAtCapture.endpoints && hostAtCapture.snapshot(endpoint).resumeCredential == hostCredential
@@ -822,7 +840,7 @@ class NearbyRoomRepository(
         profileIds: Set<String>,
         initialDocument: CanvasDocument?,
     ) {
-        val host = requireNotNull(hosted?.takeIf { it.id == activityId }) { "This waiting studio has ended." }
+        val host = requireNotNull(hosted?.takeIf { it.id == activityId }) { "This waiting room has ended." }
         studioOpening.open(host, ownProfile(), profileIds, initialDocument)
         recovery?.membershipChanged()
     }
@@ -849,9 +867,24 @@ class NearbyRoomRepository(
             message: ActivityLeaveRequest,
         ) {
             with(owner) {
+                val host = hosted?.takeIf { it.id == message.activityId && endpointId in it.endpoints } ?: return
                 val recovery = recovery
-                if (recovery != null && hosted?.studio?.phase == NearbyActivityPhase.CANVAS) {
-                    recovery.launchRecovery { recovery.change { removeGuest(endpointId, message) } }
+                if (recovery != null && host.studio.phase == NearbyActivityPhase.CANVAS) {
+                    val person = directory[endpointId]?.profile?.id ?: return
+                    val credential = host.resumeCredential(person) ?: return
+                    recovery.launchRecovery {
+                        recovery.change {
+                            if (hosted === host && host.resumeCredential(person) == credential) {
+                                // The guest can close its native link while the earlier edits are draining.
+                                host.withdraw(person)?.let { currentEndpoint ->
+                                    handoff.disconnected(currentEndpoint)
+                                    canvasBridge.disconnected(currentEndpoint, revoked = true)
+                                }
+                                publishHostedState()
+                                broadcast(host.membership)
+                            }
+                        }
+                    }
                 } else {
                     removeGuest(endpointId, message)
                 }
@@ -1274,7 +1307,7 @@ class NearbyRoomRepository(
                     } else {
                         operation {
                             require(handoff.projection == null) { "Finish hosting transfer before changing the group." }
-                            val host = requireNotNull(hosted) { "There is no waiting studio." }
+                            val host = requireNotNull(hosted) { "There is no waiting room." }
                             studioMembership.withdraw(host, profileId)
                             if (host.studio.profileIds.isEmpty()) {
                                 canvasBridge.end()
@@ -1691,7 +1724,8 @@ private const val DISCOVERY_MAINTENANCE_MILLIS = 1_000L
 
 private fun CanvasWireMessage.isEditingRequest(): Boolean =
     when (this) {
-        is CanvasOperationRequest, is CanvasGameRequest -> true
+        is CanvasOperationRequest -> submittedInk?.origin != false
+        is CanvasGameRequest -> true
         is CanvasPreviewRequest -> element != null
         else -> false
     }

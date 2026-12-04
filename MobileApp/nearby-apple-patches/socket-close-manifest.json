@@ -1,0 +1,18 @@
+{
+  "revision": "a2ba4a485152f4ea648e56ab09d4a1a27311487b",
+  "upstream_url": "https://github.com/google/nearby.git",
+  "patch": "0005-backpressured-socket-close.patch",
+  "patch_sha256": "a5318b5045a9eb9fe5cda413977a4f13a3cde4800cb61365edf3295047f7e433",
+  "files": [
+    {
+      "path": "internal/platform/implementation/apple/Mediums/BLE/GNCMBleConnection.m",
+      "upstream_sha256": "7e3828a0a4b718bff57deec4994182c251db7f817efd1b09ebae532dcad44524",
+      "patched_sha256": "ee971fd265c115cd6261dd0f81ef218d3a26fb55ca97968d0585a87f53f6ab47"
+    },
+    {
+      "path": "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Peripheral/GNSPeripheralServiceManager.m",
+      "upstream_sha256": "86dfb715b385e274342425d2e395d981a46ad8a34ff99506fd47c446e7a94bfe",
+      "patched_sha256": "1e111bd4b1ed4ab313e82ec127993b50e0534a248cdd1d5d47ed0b94dfc0d8bb"
+    }
+  ]
+}

@@ -69,8 +69,8 @@ internal fun HuddleScene(
             },
     ) {
         val expanded = maxWidth >= 900.dp
-        Box(Modifier.fillMaxSize().orbitalAtmosphere(uiState.stage)) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Box(Modifier.fillMaxSize().then(if (workspace) Modifier else Modifier.orbitalAtmosphere(uiState.stage))) {
+            Column(Modifier.fillMaxSize().then(if (workspace) Modifier else Modifier.safeDrawingPadding())) {
                 if (!workspace) {
                     OrbitalHeader(
                         uiState,

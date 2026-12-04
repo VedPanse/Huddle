@@ -7,7 +7,10 @@ import com.kotlinfoundation.koko.domain.model.PeerProfile
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryStage
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryState
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceSharedState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 
@@ -27,6 +30,7 @@ private fun HuddleCanvasNoticeDesktopPreview() {
 
 private fun canvasNoticePreview() = HuddleUiState(
     stage = HuddleStage.CANVAS,
+    recovery = NearbyCrashRecoveryState(stage = NearbyCrashRecoveryStage.WAITING_FOR_QUORUM, availableVoters = 1, requiredVoters = 2),
     nearby = NearbyPeopleState(profile = PeerProfile("ved", "Ved"), isLoadingProfile = false),
     room = DrawingRoomState(
         status = RoomConnectionStatus.DISCONNECTED,
@@ -35,9 +39,10 @@ private fun canvasNoticePreview() = HuddleUiState(
         error = "The Bluetooth connection closed.",
     ),
     workspace = CanvasWorkspaceUiState(
+        offline = CanvasOfflineUiState(available = true, canCreate = true),
         shared = CanvasWorkspaceSharedState(
             readOnly = true,
-            recoveryMessage = "Waiting for another nearby participant to confirm the latest shared work. Your canvas stays here.",
+            recoveryMessage = "Reopen this huddle on one more participant’s device to resume drawing.",
         ),
         error = "Wait for the huddle's recovery quorum before editing.",
     ),

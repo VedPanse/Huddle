@@ -12,7 +12,8 @@
     {
       "path": "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Peripheral/GNSPeripheralServiceManager.m",
       "upstream_sha256": "4d230d08bcab39214b3eaf23343bf3bc2a87c782c421c097081741b0b3689e1a",
-      "patched_sha256": "86dfb715b385e274342425d2e395d981a46ad8a34ff99506fd47c446e7a94bfe"
+      "patched_sha256": "86dfb715b385e274342425d2e395d981a46ad8a34ff99506fd47c446e7a94bfe",
+      "successor_sha256": "1e111bd4b1ed4ab313e82ec127993b50e0534a248cdd1d5d47ed0b94dfc0d8bb"
     },
     {
       "path": "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Shared/GNSSocket.m",

@@ -139,7 +139,7 @@ internal class CanvasObjectEditor(
                         },
                 panel = CanvasPanel.NONE,
                 selection = emptySet(),
-                tool = CanvasTool.DRAW,
+                tool = if (it.drawModeEnabled) it.lastInstrument else CanvasTool.SELECT,
             )
         }
         fitContent()
@@ -380,7 +380,7 @@ internal class CanvasObjectEditor(
             element.copy(
                 content =
                     when (val content = element.content) {
-                        is CanvasContent.Ink -> content.copy(colorArgb = argb)
+                        is CanvasContent.Ink -> content.copy(colorArgb = content.nib.color(argb))
                         is CanvasContent.Text -> content.copy(colorArgb = argb)
                         is CanvasContent.Note -> content.copy(colorArgb = argb)
                         is CanvasContent.Shape -> content.copy(strokeArgb = argb)

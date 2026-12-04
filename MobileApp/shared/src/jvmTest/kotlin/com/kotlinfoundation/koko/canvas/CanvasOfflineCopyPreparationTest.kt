@@ -9,6 +9,7 @@ import com.kotlinfoundation.koko.presentation.canvas.CanvasBranchesRuntime
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasEditorController
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddKind
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiEvent
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +34,7 @@ class CanvasOfflineCopyPreparationTest {
                     editor.updateShared(frozen.shared.copy(readOnly = true))
                     manager.handle(CanvasOfflineUiEvent.CreateCopy("Copied during recovery"))
                     await { opened.isNotEmpty() && !editor.uiState.value.offline.isWorking }
+                    assertEquals(CanvasPanel.NONE, editor.uiState.value.panel)
                     val saved = opened.single()
                     val branch = assertNotNull(source.branches.get(saved.id, source.guest.id).getOrThrow())
                     assertEquals(frozen.shared.document, CanvasDocumentCodec.decode(branch.baseDocumentJson))

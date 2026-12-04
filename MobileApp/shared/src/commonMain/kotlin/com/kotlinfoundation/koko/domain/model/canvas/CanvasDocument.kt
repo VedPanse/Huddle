@@ -108,8 +108,14 @@ sealed interface CanvasContent {
         val points: List<CanvasPoint>,
         val colorArgb: Long,
         val width: Double,
+        val nib: CanvasInkNib = CanvasInkNib.PEN,
+        /** Indices that start a new disconnected path after part of this stroke has been erased. */
+        val breaks: List<Int> = emptyList(),
     ) : CanvasContent {
         init {
+            require(breaks.size < points.size && breaks.indices.all { index ->
+                breaks[index] in 1 until points.size && (index == 0 || breaks[index - 1] < breaks[index])
+            }) { "Invalid ink path breaks." }
             require(
                 points.size in 1..CanvasLimits.MAX_POINTS_PER_INK && points.all { it.x in 0.0..1.0 && it.y in 0.0..1.0 },
             ) { "Invalid ink points." }

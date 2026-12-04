@@ -5,6 +5,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
+import com.kotlinfoundation.koko.domain.model.canvas.subsampleInk
 import kotlin.math.round
 
 /** Bounded, disposable ink geometry; canonical operations and saved documents keep full precision. */
@@ -17,24 +18,17 @@ internal object CanvasInkPreviewCodec {
         element: CanvasElement,
         documentId: String,
     ): String? {
-        val ink = element.content as? CanvasContent.Ink
-        return if (ink == null || ink.points.isEmpty()) null else encodeInk(element, documentId, ink)
-    }
-
-    private fun encodeInk(
-        element: CanvasElement,
-        documentId: String,
-        ink: CanvasContent.Ink,
-    ): String? {
-        val count = minOf(ink.points.size, MAX_POINTS)
-        val points =
-            List(count) { index ->
-                val sourceIndex = if (count == 1) 0 else index * ink.points.lastIndex / (count - 1)
-                val point = ink.points[sourceIndex]
-                CanvasPoint(round(point.x * 1_000) / 1_000, round(point.y * 1_000) / 1_000)
-            }
-        val preview = element.copy(content = ink.copy(points = points))
+        val preview = sample(element) ?: return null
         val encoded = CanvasDocumentCodec.encode(CanvasDocument(id = documentId, elements = listOf(preview)))
         return encoded.takeIf { it.encodeToByteArray().size <= MAX_BYTES }
+    }
+
+    /** Share one display geometry budget between live input and the subsequent submitted-stroke outline. */
+    fun sample(element: CanvasElement): CanvasElement? {
+        val ink = element.content as? CanvasContent.Ink ?: return null
+        if (ink.breaks.isNotEmpty()) return null
+        val (sample, breaks) = subsampleInk(ink.points, ink.breaks, MAX_POINTS)
+        val points = sample.map { point -> CanvasPoint(round(point.x * 1_000) / 1_000, round(point.y * 1_000) / 1_000) }
+        return element.copy(content = ink.copy(points = points, breaks = breaks))
     }
 }

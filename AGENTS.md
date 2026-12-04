@@ -29,7 +29,7 @@ Use Kotlin idioms, immutable `val` data, small cohesive functions, semantic name
 
 Public profile exchange does not admit a peer. Pending/declined invitations never grant document access. The host derives actor identity from an admitted endpoint, validates generations/versions/resource budgets and publishes canonical changes. Preserve consent, credential and reconnect boundaries.
 
-The application protocol is HDL10; update participating apps together. Native byte dispatch is limited to one terminal-delivery frame at a time, with priority scheduling between 484-byte frame bodies (512 bytes with framing). Compression is lossless and bounded by the declared decoded size; queue budgets charge raw bytes. Recovery promises/accepted values must be durable before votes or canonical publication. A fixed admitted majority authorizes recovery; never shrink quorum to connected peers or let one of two take over. Full process restart cannot restore voting/admission authority from public UUIDs or reset durable promises/terminal markers.
+The application protocol is HDL12; update participating apps together. Native byte dispatch is limited to one terminal-delivery frame at a time, with priority scheduling between 484-byte frame bodies (512 bytes with framing). Compression is lossless and bounded by the declared decoded size; queue budgets charge raw bytes. Recovery promises/accepted values must be durable before votes or canonical publication. A fixed admitted majority authorizes recovery; never shrink quorum to connected peers or let one of two take over. Full process restart cannot restore voting/admission authority from public UUIDs or reset durable promises/terminal markers.
 
 Recovered active membership requires a current private proof-bound connection. A retained endpoint/profile match alone grants no activity access. Generic delivery/recovery errors preserve completed local intentions; only pure host-validation failures authorize an exact emission-correlated rollback. Keep correlation bounded, clear it on admission/host/document/generation changes, and protect newer equal-content edits, duplicate replies and private views. Finish the active gesture before capturing recovery work.
 
@@ -72,6 +72,8 @@ When the user requests a code review, run the automated quality gates first, the
 Spotless/ktlint reports configured violations, not a numerical quality score. Tests run on JDK 21 while code compiles for Java 17; FileKit has Java 21 dependency bytecode. Keep this distinction and avoid its Java-21 inline helpers when compiling Java-17 code. Kotlin/Compose/AGP/Gradle versions remain pinned in the version catalog/wrapper.
 
 A successful Android assembly is the Android build gate; do not install/launch repeatedly to verify it. Use headless UI tests/previews. Long-running desktop run tasks do not exit: start once and keep them running. Physical Mac↔Android BLE behavior, permissions, range and latency require real hardware; an emulator and protocol doubles do not prove those properties.
+
+After user-facing app changes pass their functional checks, install the updated builds on the Mac and available supported devices. Prefer devicectl for paired iPhones and iPads, including wireless connections. Report which installs succeeded and which devices were unavailable.
 
 ## Working in parallel
 

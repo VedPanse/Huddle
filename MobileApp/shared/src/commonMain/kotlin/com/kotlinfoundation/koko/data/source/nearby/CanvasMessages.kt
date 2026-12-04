@@ -1,7 +1,10 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /** A separate admitted-only protocol family; public profile channels cannot access documents. */
 @Serializable
@@ -10,11 +13,36 @@ sealed interface CanvasWireMessage : NearbyMessage {
 }
 
 @Serializable
+@OptIn(ExperimentalSerializationApi::class)
 @SerialName("canvas_operation")
 data class CanvasOperationRequest(
     @SerialName("activity_id") override val activityId: String,
     @SerialName("operation") val operation: String,
     @SerialName("request_ack") val requestAck: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("submitted_ink") val submittedInk: CanvasSubmittedInkScope? = null,
+    @Transient val compactInk: Boolean = false,
+) : CanvasWireMessage
+
+/** A display-only outline bound to one admitted sender or recipient. */
+@Serializable
+data class CanvasSubmittedInkScope(
+    @SerialName("document") val documentId: String,
+    @SerialName("author") val authorId: String,
+    @SerialName("stream") val streamId: String,
+    @SerialName("generation") val generation: Long,
+    @SerialName("withdrawn") val withdrawn: Boolean = false,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("origin") val origin: Boolean = false,
+)
+
+/** Confirms support for compact submitted ink on this admitted snapshot connection. */
+@Serializable
+@SerialName("canvas_ink_ready")
+data class CanvasInkReadyRequest(
+    @SerialName("activity_id") override val activityId: String,
+    @SerialName("stream") val streamId: String,
 ) : CanvasWireMessage
 
 /** A canonical host outcome, correlated to the operation's original generation even after Clear. */
@@ -136,6 +164,7 @@ data class CanvasInkEnvelope(
     @SerialName("gesture_ordinal") val gestureOrdinal: Long,
     @SerialName("sequence") val sequence: Long,
     @SerialName("phase") val phase: String,
+    @SerialName("finish_sequence") val finishSequence: Long? = null,
 )
 
 @Serializable

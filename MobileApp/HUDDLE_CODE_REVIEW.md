@@ -148,7 +148,7 @@ using the existing 16-point/2-KiB codec, without sampling canonical saved geomet
 | Android debug assembly | Passed. |
 | Current shared iOS source compilation | Passed. No routine iOS tests or reinstall was added by this quality pass. |
 | Desktop distributable | Passed. |
-| Visual checks | Actual phone/desktop canvas, studio and history PNGs inspected. |
+| Visual checks | Actual phone/desktop canvas, waiting room and history PNGs inspected. |
 
 Final logs are `/tmp/huddle-undo-quality-gates.log`, `/tmp/huddle-undo-quality-detekt.log` and
 `/tmp/huddle-undo-quality-qodana.log`. The Qodana report completed at 12:44 UTC on November 29.
@@ -159,7 +159,7 @@ included in the Android host count.
 
 ### Manual scope and limits
 
-Review covered current Shared Studio admission/opening/reconnect, selected-group history and SQLite
+Review covered waiting room admission, opening and reconnection, selected-group history and SQLite
 predicates, repositories and queues, Room v4/migrations/legacy tables, actor/generation/version rules,
 game privacy/recovery, media/export budgets, UI/editor/lifecycle/file-context handling, gesture/focus
 regressions, Android/JVM/iOS adapters and both Swift bridges, delivery backpressure, unsupported native
@@ -172,7 +172,7 @@ points, generated Room and SQLite JSON1 handling, existing buffer-identity/publi
 exact version pins. These are reviewed framework or compatibility boundaries, not 735 application bugs.
 See [the current conventions and workflow](CODING_CONVENTIONS.md) for details and primary sources.
 
-The main chat's Shared Studio and presentation changes are separately recorded in the progress log;
+The main chat's waiting room and presentation changes are separately recorded in the progress log;
 they are not described as behavior-preserving formatting. The quality refactors preserve that current
 product flow while correcting the documented preview/history invariants. Physical Android, three-device
 recovery, independently verified radio settings, range and measured latency remain separate acceptance

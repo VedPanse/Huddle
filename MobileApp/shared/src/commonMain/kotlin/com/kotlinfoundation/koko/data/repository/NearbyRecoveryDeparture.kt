@@ -6,11 +6,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Explicit Leave is global only after a terminal majority; an isolated device can always leave locally. */
+/** A departing leader leaves a viable voting group open. Ending a smaller group still needs a durable majority. */
 internal suspend fun NearbyCrashRecovery.prepareDeparture(): Boolean {
-    val host = operations.withLock { binding.host() }
-    val context = operations.withLock { active }
+    val (host, context) = operations.withLock { binding.host() to active }
     if (host != null) {
+        if (context != null && context.configuration.hasQuorum(context.configuration.profileIds - context.selfId)) {
+            binding.pauseAndDrain()
+            return false
+        }
         if (context != null) terminate(NearbyCrashRecoveryTerminalKind.ENDED)
     } else {
         val client = operations.withLock { binding.client() }

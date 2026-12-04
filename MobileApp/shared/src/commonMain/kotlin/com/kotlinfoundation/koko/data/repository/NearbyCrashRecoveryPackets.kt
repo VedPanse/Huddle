@@ -172,9 +172,12 @@ internal class NearbyCrashRecoveryPackets(
                 val before = parts.receivedParts
                 val encoded = parts.accept(message)
                 val ballot = CanvasRecoveryBallot(incoming.message.round, incoming.message.candidateId)
-                if (parts.receivedParts > before && ballot == context.promisedBallot && person.profile.id == context.leaderProfileId) {
-                    context.lastLeaderContact = nowMillis()
-                    context.lastProposalProgress = nowMillis()
+                if (parts.receivedParts > before && ballot == context.promisedBallot) {
+                    if (incoming.message.adoption) context.remoteCampaign.progress(ballot, nowMillis())
+                    if (person.profile.id == context.leaderProfileId) {
+                        context.lastLeaderContact = nowMillis()
+                        context.lastProposalProgress = nowMillis()
+                    }
                 }
                 encoded?.let {
                     incoming.persisting = true
@@ -242,7 +245,14 @@ internal class NearbyCrashRecoveryPackets(
     ) = with(owner) {
         val row = requireNotNull(context.row)
         if (row.acceptedValueSha256 == message.valueSha256) {
-            launchRecovery { sendParts(context, person.profile.id, message.requestId, row.acceptedValueJson) }
+            // A successor may need our full accepted checkpoint before it can propose its adoption.
+            val ballot = context.promisedBallot?.takeIf { it.candidateId == person.profile.id }
+            launchRecovery {
+                sendParts(
+                    context, person.profile.id, message.requestId, row.acceptedValueJson,
+                    onProgress = { ballot?.let { context.remoteCampaign.progress(it, nowMillis()) } },
+                )
+            }
         }
     }
 

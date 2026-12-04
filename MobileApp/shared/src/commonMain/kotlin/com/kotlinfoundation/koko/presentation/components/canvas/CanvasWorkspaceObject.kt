@@ -64,7 +64,7 @@ internal fun CanvasObject(
         }
     when (val content = element.content) {
         is CanvasContent.Ink -> {
-            CanvasCachedInk(content, (camera.zoom * density).toFloat(), modifier)
+            CanvasCachedInk(element.id, content, (camera.zoom * density).toFloat(), modifier)
         }
 
         is CanvasContent.Shape -> {
@@ -128,7 +128,7 @@ private fun CanvasStaticObject(element: CanvasElement, camera: CanvasViewport, d
             .graphicsLayer { rotationZ = element.rotationDegrees.toFloat() }
     }
     when (val content = element.content) {
-        is CanvasContent.Ink -> CanvasCachedInk(content, (camera.zoom * density).toFloat(), modifier)
+        is CanvasContent.Ink -> CanvasCachedInk(element.id, content, (camera.zoom * density).toFloat(), modifier)
         is CanvasContent.Shape -> Canvas(modifier) { drawCanvasShape(content, size, (camera.zoom * density).toFloat()) }
         is CanvasContent.Text -> CanvasTextObject(content, modifier, camera.zoom)
         is CanvasContent.Note -> CanvasNoteObject(content, modifier, camera.zoom)

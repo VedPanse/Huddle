@@ -41,6 +41,7 @@ internal class CrashRecoveryTestRoom(
                 assets = assets,
                 recoveryCheckpoints = CanvasRecoveryCheckpointRepository(retained.votes, executor) { scope.testScheduler.currentTime },
                 canvasStorage = CanvasStorageRepository(retained.work, executor) { scope.testScheduler.currentTime },
+                canvasClock = { scope.testScheduler.currentTime },
                 recoveryClock = { scope.testScheduler.currentTime },
             )
         }.apply {

@@ -42,7 +42,7 @@ internal class NearbyCrashRecoveryElection(
     ) = with(owner) {
         val durable = requireNotNull(checkpoints.get(context.configuration.groupId).getOrThrow())
         operations.withLock { context.install(durable) }
-        val round = begin(context)
+        val round = begin(context) ?: return@with
         var completed = false
         try {
             val promised = checkpoints.promise(context.configuration.groupId, context.configurationSha256, round.ballot).getOrThrow()
@@ -85,9 +85,10 @@ internal class NearbyCrashRecoveryElection(
             withContext(NonCancellable) {
                 operations.withLock {
                     if (context.round === round) context.round = null
-                    if (!completed && !context.retired) {
+                    val superseded = context.promisedBallot?.let { it > round.ballot } == true
+                    if (!completed && !context.retired && !superseded) {
                         context.needsRepair = true
-                        binding.ready(false, "This term was not confirmed. Recovering its durable promise…")
+                        binding.ready(false, RECOVERING_EDITS_MESSAGE)
                     }
                 }
             }
@@ -166,11 +167,12 @@ internal class NearbyCrashRecoveryElection(
         message: RecoveryGrant,
     ) = grants.receive(context, person, message)
 
-    private suspend fun begin(context: NearbyCrashRecoveryContext): NearbyCrashRecoveryRound.Promises =
+    private suspend fun begin(context: NearbyCrashRecoveryContext): NearbyCrashRecoveryRound.Promises? =
         with(owner) {
-            binding.ready(false, "Choosing a host with the admitted majority…")
+            binding.ready(false, RECOVERING_HOST_MESSAGE)
             operations.withLock {
                 require(!context.retired && context.row?.status !in RECOVERY_TERMINAL_STATUSES)
+                if (context.awaitingCandidate(nowMillis())) return@withLock null
                 val promised = requireNotNull(context.promisedBallot)
                 val observed = context.highestObservedBallot ?: promised
                 val ballot = CanvasRecoveryBallot(MathSafe.next(maxOf(promised.round, observed.round)), context.selfId)

@@ -1,5 +1,7 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -91,6 +93,7 @@ data class RecoveryFetch(
 ) : NearbyCrashRecoveryMessage
 
 @Serializable
+@OptIn(ExperimentalSerializationApi::class)
 @SerialName("recovery_propose")
 data class RecoveryPropose(
     @SerialName("group_id") override val groupId: String,
@@ -106,6 +109,7 @@ data class RecoveryPropose(
     @SerialName("payload_sha256") val payloadSha256: String,
     @SerialName("payload_bytes") val payloadBytes: Int,
     @SerialName("adoption") val adoption: Boolean,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("previous_voters") val previousVoters: List<String> = emptyList(),
 ) : NearbyCrashRecoveryMessage
 

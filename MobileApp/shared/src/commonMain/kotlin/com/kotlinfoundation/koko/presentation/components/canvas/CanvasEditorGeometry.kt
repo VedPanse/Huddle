@@ -17,6 +17,7 @@ internal fun hitTest(
     elements: List<CanvasElement>,
     point: CanvasPoint,
     tolerance: Double,
+    erasing: Boolean = false,
 ): CanvasElement? =
     elements.sortedByDescending { it.zIndex }.firstOrNull { element ->
         val radians = -element.rotationDegrees * kotlin.math.PI / 180
@@ -27,29 +28,32 @@ internal fun hitTest(
                 element.bounds.center.x + dx * cos(radians) - dy * sin(radians),
                 element.bounds.center.y + dx * sin(radians) + dy * cos(radians),
             )
+        val outsideX = maxOf(element.bounds.x - local.x, local.x - element.bounds.x - element.bounds.width, 0.0)
+        val outsideY = maxOf(element.bounds.y - local.y, local.y - element.bounds.y - element.bounds.height, 0.0)
+        val touchesBounds = if (erasing) hypot(outsideX, outsideY) <= tolerance else element.bounds.contains(local)
         when (val content = element.content) {
             is CanvasContent.Ink -> {
                 val points = content.points.map { element.bounds.world(it) }
                 val radius = content.width / 2 + tolerance
-                if (points.size == 1) {
-                    hypot(local.x - points[0].x, local.y - points[0].y) <= radius
-                } else {
-                    points.zipWithNext().any { (a, b) -> segmentDistance(local, a, b) <= radius }
+                points.indices.any { index ->
+                    val end = points[index]
+                    val start = if (index == 0 || content.breaks.binarySearch(index) >= 0) end else points[index - 1]
+                    segmentDistance(local, start, end) <= radius
                 }
             }
 
             is CanvasContent.Frame -> {
-                element.bounds.contains(local) &&
+                touchesBounds &&
                     minOf(
                         abs(local.x - element.bounds.x),
                         abs(local.x - element.bounds.x - element.bounds.width),
                         abs(local.y - element.bounds.y),
                         abs(local.y - element.bounds.y - element.bounds.height),
-                    ) <= tolerance * 2
+                    ) <= if (erasing) tolerance else tolerance * 2
             }
 
             else -> {
-                element.bounds.contains(local)
+                touchesBounds
             }
         }
     }

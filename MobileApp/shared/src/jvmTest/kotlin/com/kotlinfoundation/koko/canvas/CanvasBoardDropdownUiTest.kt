@@ -51,7 +51,7 @@ class CanvasBoardDropdownUiTest {
         }
 
     @Test
-    fun `desktop dropdown follows the title after sidebar reflow and Escape dismisses it`() =
+    fun `desktop dropdown follows the title and reopens after Escape dismisses it`() =
         runSkikoComposeUiTest(size = Size(1280f, 860f)) {
             val editor = showWorkspace()
             assertAnchoredMenu()
@@ -59,8 +59,6 @@ class CanvasBoardDropdownUiTest {
             mainClock.advanceTimeByFrame()
             runOnIdle { assertEquals(CanvasPanel.NONE, editor.uiState.value.panel, "Escape must dismiss the focused document menu.") }
             onNodeWithTag("canvas-board-dropdown").assertDoesNotExist()
-            onNodeWithTag("canvas-hide-sidebar").performClick()
-            mainClock.advanceTimeByFrame()
             assertAnchoredMenu()
             runOnIdle { assertEquals(CanvasPanel.MORE, editor.uiState.value.panel) }
         }
@@ -111,13 +109,32 @@ class CanvasBoardDropdownUiTest {
             mainClock.advanceTimeByFrame()
             onNodeWithTag("canvas-name-input").performTextReplacement("  Night sketches  ")
             mainClock.advanceTimeByFrame()
-            onNodeWithText("Save").performClick()
+            onNodeWithTag("canvas-name-input").performKeyInput { pressKey(Key.Enter) }
             mainClock.advanceTimeByFrame()
             onNodeWithTag("canvas-board-dropdown").assertDoesNotExist()
             runOnIdle {
                 val rename = effects.filterIsInstance<CanvasWorkspaceEffect.Commit>().single().command
                 assertEquals(CanvasCommand.Rename("", "Night sketches"), rename)
             }
+        }
+
+    @Test
+    fun `tapping Untitled edits the toolbar in place and Escape leaves the board untouched`() =
+        runSkikoComposeUiTest(size = Size(820f, 1180f)) {
+            val effects = mutableListOf<CanvasWorkspaceEffect>()
+            showWorkspace(effects::add)
+            val title = onNodeWithTag("canvas-title")
+            val originalBounds = title.fetchSemanticsNode().boundsInWindow
+            title.performClick()
+            mainClock.advanceTimeByFrame()
+            val input = onNodeWithTag("canvas-name-input").assertIsDisplayed()
+            assertTrue(input.fetchSemanticsNode().boundsInWindow.top < originalBounds.bottom)
+            onNodeWithTag("canvas-board-dropdown").assertDoesNotExist()
+            input.performTextReplacement("Temporary name")
+            input.performKeyInput { pressKey(Key.Escape) }
+            mainClock.advanceTimeByFrame()
+            onNodeWithText("Untitled").assertIsDisplayed()
+            runOnIdle { assertTrue(effects.none { it is CanvasWorkspaceEffect.Commit }) }
         }
 
     private fun ComposeUiTest.showWorkspace(onEffect: (CanvasWorkspaceEffect) -> Unit = {}): CanvasEditorController {

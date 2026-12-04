@@ -96,7 +96,7 @@ internal class NearbyCrashRecovery(
                     context.publishing = false
                     if (confirmed && !context.retired && binding.document() != edit.next) {
                         context.needsRepair = true
-                        binding.ready(false, "Recovering the accepted canvas publication…")
+                        binding.ready(false, "The devices are restoring the last confirmed canvas before editing resumes.")
                     }
                 }
             }
@@ -155,8 +155,16 @@ internal class NearbyCrashRecovery(
         val retained = operations.withLock { contexts.values.filterNot { it.retired }.toList() }
         retained.forEach { checkpoints.fence(it.configuration.groupId, CanvasRecoveryStatus.LEFT).getOrThrow() }
         operations.withLock {
+            // Public discovery can stay on after Leave. Retire the old leader's proof-bound connections
+            // so an election cannot treat that still-visible device as a member of the recovered canvas.
+            val leaderLinks = if (binding.host() != null && active?.value?.terminal == null) {
+                active?.bindings?.values?.toSet().orEmpty()
+            } else {
+                emptySet()
+            }
             departing = true
             reset()
+            leaderLinks.forEach { directory.disconnectPublic(it) }
         }
     }
 
@@ -299,8 +307,10 @@ internal fun NearbyCrashRecoveryContext.install(row: CanvasRecoveryCheckpoint) {
                 it
         }
     if (newerPromise == false) return
+    if (row.acceptedValueJson.isNotEmpty() && (previous?.acceptedValueJson != row.acceptedValueJson || value == null)) {
+        value = NearbyCrashRecoveryCodec.value(row.acceptedValueJson)
+    }
     this.row = row
-    if (row.acceptedValueJson.isNotEmpty()) value = NearbyCrashRecoveryCodec.value(row.acceptedValueJson)
     durability.value = row
 }
 

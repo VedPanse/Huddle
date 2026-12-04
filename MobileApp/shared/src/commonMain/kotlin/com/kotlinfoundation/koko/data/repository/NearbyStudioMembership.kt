@@ -30,6 +30,7 @@ internal class NearbyStudioMembership(
         person: NearbyPerson,
     ) {
         val pending = NearbyInvitations.Pending(uuid4().toString(), person.endpointId, host.id, person)
+        NearbySessionTrace.invitation("offer", pending.id)
         invitations.offer(pending)
         // Failed delivery can still have shown the prompt; rollback preserves cancellation afterward.
         @Suppress("TooGenericExceptionCaught")
@@ -59,6 +60,7 @@ internal class NearbyStudioMembership(
         requireValidDrawingId(request.activityId)
         if (invitations.findIncoming(request.id) != null) return
         if (!idle || invitations.incoming.size >= NearbyLimits.MAX_PARTICIPANTS) {
+            NearbySessionTrace.invitation("unavailable", request.id)
             send(person.endpointId, ActivityAnswerRequest(request.id, accepted = false))
             return
         }

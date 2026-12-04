@@ -25,7 +25,7 @@ These checks require real hardware and are not established by compilation or fak
 
 1. Disable Wi-Fi in **iPhone Settings**, disable Mac Wi-Fi, and disconnect any Ethernet/tethered internet. Keep Bluetooth enabled. Control Center's Wi-Fi button alone is not the test setup. Do this after the build and installation; dependency downloads require internet during development.
 2. Confirm both profiles with distinct names/colors. They should appear in each other's nearby rail. Record discovery time and the exact hardware/OS versions.
-3. On Mac, tap the iPhone: its invitation must appear before Create huddle is used. Decline first; no canvas/archive is granted. Invite again and accept: iPhone shows Shared Studio waiting while Mac remains on Nearby. Mac chooses Create huddle, then New huddle or a compatible past board; iPhone enters that canvas automatically. Repeat with iPhone inviting and Mac waiting, including acceptance after the host has already opened a board.
+3. On Mac, tap the iPhone: its invitation must appear before Create huddle is used. Decline first; no canvas/archive is granted. Invite again and accept: iPhone shows the waiting room while Mac remains on Nearby. Mac chooses Create huddle, then New huddle or a compatible past board; iPhone enters that canvas automatically. Repeat with iPhone inviting and Mac waiting, including acceptance after the host has already opened a board.
 4. Draw several strokes in both directions, change colors, add text/shapes and move objects. Verify the accepted canvas converges while each device keeps its own pan/zoom. Repeat with iPhone hosting.
 5. Briefly disable Bluetooth on the client. Editing must pause after disconnection. Restore Bluetooth, foreground both apps and use Reconnect; the authoritative board must return without duplicate changes.
 6. Leave normally and reopen the locally saved huddle on each device. It opens read-only without rejoining. Restart both apps and confirm profile setup preserves identity and saved work.
@@ -75,11 +75,11 @@ The user initially reported a success card with no picker or resulting file. Sub
 
 These media runs did not independently verify radio/network settings or measure latency. Automated Mac drag synthesis produced dots rather than a continuous curve; a dedicated mouse-input regression checks the application's held-pointer path separately. Physical Android, three-device gameplay/recovery, range and instrumented performance acceptance remain open. Personal photos and device logs are not bundled in the repository.
 
-## Shared Studio navigation acceptance — November 29, 2026
+## Waiting room navigation acceptance — November 29, 2026
 
 Both applications were updated to `HDL4`, retaining saved names, colors and profile IDs. Device Hub
 and Mac accessibility observations confirm that tapping the Mac on iPhone delivers an invitation
-before Create huddle. Accepting puts Mac in Shared Studio with a waiting caption and Leave room,
+before Create huddle. Accepting opens the waiting room on Mac with a waiting caption and Leave room,
 while iPhone stays on Nearby and then its board chooser. New huddle opens the canvas on Mac
 automatically; the received board becomes editable after its snapshot arrives.
 
@@ -88,7 +88,7 @@ and clicking a past-board card on Mac automatically opened its restored drawing 
 drawing mark was delivered to Mac, saved with the accepted group and restored through that restart.
 The user confirmed that a continuous physical Mac stroke draws smoothly and appears on iPhone.
 The new shared regression suite covers late acceptance after opening, larger historical groups,
-consent denial, cancellation, obsolete requests and exclusion of unopened studios from archives.
+consent denial, cancellation, obsolete requests and exclusion of waiting rooms from archives.
 
 These were foreground navigation and interoperability checks. Wi-Fi/radio settings were not
 disabled or independently verified, and no latency/range measurement or three-device claim is made.
@@ -195,3 +195,36 @@ HDL8 December 2 retest result: **failed**. The entrant reports no drawing sync f
 The failed HDL8 drawing result led to fixes for per-message overhead and false recovery: 484-byte frame bodies/512-byte complete frames, whole-recovery-payload lossless compression before paging, bounded progress-based waits, stale-term reply handling and ordered per-voter delivery that continues after majority completion. A late exact acceptance can recover the current durable commit notification. All admission, proof, fixed-majority and canonical precision requirements remain intact.
 
 The source passes 880 JVM and 527 Android host tests, 25 focused native iOS tests, Android assembly, signed desktop packaging and a signed physical-iOS build. These are not radio/latency results. Matching HDL9 must be installed on every participating device; deployment and physical acceptance are pending. The optional SDK packet-size overlay is compiled into both Apple builds and activated only by `HUDDLE_BLE_PACKET_METRICS=1`. The Mac drains all other SDK stderr without retaining it. No data reset is required.
+
+### Capturing an intermittent session delay
+
+Use matching debug builds and capture both consoles from before the invitation through the first slow stroke or reconnect. On macOS, quit Huddle normally, then run `open --env APP_DEBUG=true --stderr /tmp/huddle-mac-session.log /Applications/Huddle.app`. On a paired iPad or iPhone, run `xcrun devicectl device process launch --device DEVICE --console com.kotlinfoundation.koko` from the Mac and save its output. On Android, filter logcat by the HuddleNearby tag. Keep logs local.
+
+1. Send one invitation. Match its short random-invitation reference through offer, queued, dispatch, delivered, decoded, handled, and dialog_composed. A delivered packet has a native receipt. The dialog marker means Compose presented the invitation state.
+2. Draw a continuous stroke, pause, then draw again. Look for local_draw, preview dispatch, native frame delivery, decoded, remote_draw, and canonical_confirmed. The logs sample high-frequency stages once per second per kind. A missing sample alone does not establish packet loss. Item numbers identify a sender-local queue entry. Stroke references help match ink across devices.
+3. When the retry appears, note elapsed session time, which device hosted, and whether either app left the foreground. Look for the first native disconnect, failed frame, receive_wait, growing queue, or recovery stage change and voter counts. Compare sustained drawing against idle periods and repeat once during an import.
+
+Use durations and monotonic timestamps within one process. Cross-device monotonic clocks have different origins. To measure absolute input-to-display latency, film both displays together or synchronize the capture clocks. A reconnect notice alone does not establish weak Bluetooth signal.
+
+### December 3 sustained handwriting and recovery capture
+
+The iPad log ends at 02:09:42 Pacific. The physical crash report records SIGABRT in `__GNCVerifyDealloc_block_invoke` with a connected peripheral socket still retained. Core Bluetooth had refused an outgoing characteristic update during teardown. The Mac had already entered recovery and subsequently reported one available voter out of the two required, disconnections and a failed prepare. These logs establish the crash during recovery; they do not establish its cause as the first missed heartbeat.
+
+The iPad system reports show that its Bluetooth service also crashed at 02:09:42. At 02:30:36 the service crashed again on the explicitly selected GATT path. Huddle survived the second reset with the socket cleanup patch. The Pencil capture contained 19 strokes. The Mac showed 18 canonical strokes in their original order before the disconnect. Its first visible version of stroke 12 appeared after stroke 18, approximately 23.5 seconds after the iPad first painted it. The Mac had received a preview of stroke 19 when the link dropped. The iPad’s local recovery checkpoint contained stroke 19. These captures do not identify what caused the operating system service to crash.
+
+A second run on the same build negotiated encrypted LE L2CAP on both Mac and iPad. With Huddle in the foreground, twelve short Device Hub gestures on a fresh iPad-hosted canvas all reached the Mac. Paired wall-clock estimates were 88 ms median and 744 ms at the 95th percentile for first appearance, and 732 ms median and 1.333 s at the 95th percentile for first canonical paint. The Mac first showed four of the marks out of order. The GATT run used handwritten Pencil input, so these runs do not isolate the effect of the transport. The L2CAP invite had a 7 ms sender-side delivery receipt, and the Mac composed the invitation 65 ms after decoding it. Device-clock synchronization and Wi-Fi radio settings were not independently verified.
+
+On the follow-up build, Mac and iPad again confirmed encrypted LE L2CAP. Two six-gesture Device Hub bursts produced twelve pen-up events and twelve canonical renders on Mac, all visible in order. Eight also had a local first paint timestamp. For those eight, median first visibility was 364 ms and the 95th percentile was 555 ms. The final Mac canonical paint was approximately 401 ms after the last iPad lift. Four very short gestures finished between render frames, so first-paint latency for those is unavailable. Pen-up and canonical counts cover all twelve. This is a two-device foreground test.
+
+For HDL12 Bluetooth-only A/B captures use the [native trial procedure](nearby-apple-patches/README.md#compare-gatt-and-le-credit-based-channels-on-physical-devices). First-paint records include an anonymized stroke reference and a wall timestamp. Match the author's first draw with the earliest remote preview or object draw for that reference on each observer separately. Use synchronized clocks or a single-camera recording for absolute delay. Verify final convergence independently.
+
+
+### December 3 iPad handwriting and three-device departure
+
+On the earlier build, the entrant wrote “Nascar” with Apple Pencil and observed the full word on all three devices within about a second. The trailing letters disappeared and returned a few seconds later. A three-device protocol regression reproduced the disappearance when majority acknowledgements were delayed. It now checks every observed canvas state through the delay, plus the order and geometry of every confirmed stroke.
+
+The entrant reproduced the same disappearing letters on the first updated build. Mac hosted, iPad wrote and both Mac and iPhone lost the final letters. A later three-editor regression withheld the original iPad operations for 6.5 seconds, with the same result on the old build. The revised sender queues a small submitted outline alongside each full stroke. In a second regression a long stroke takes over five seconds to reach Mac on a serial link, with two more letters drawn during the transfer. Both remote editors must retain each stroke from first appearance through canonical replacement.
+
+The updated host Leave path and the lost-acknowledgement repair have separate three-device regressions. A four-device regression also verifies that all three remaining artists can draw after the host leaves. The signed mobile package was installed through devicectl on the iPad Air and iPhone 17 Pro Max; both device inventories matched their installation receipts. Physical acceptance covers writing a multi-stroke word, pausing past five seconds, then leaving from the host and confirming that both remaining devices can draw. Repeat the departure from a guest on a fresh huddle.
+
+For the revised pre-delivery outline test, the Mac shared-code digest was verified after installation. Both mobile installation receipts matched the installed application URLs reported by devicectl.

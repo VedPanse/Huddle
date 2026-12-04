@@ -46,6 +46,7 @@ internal class NearbyOutboundScheduler(
     private val active = mutableSetOf<Delivery>()
     private var bytes = 0
     private var turn = 0
+    private var inkOpportunity = true
     private var closed = false
     private var nextOrder = 0L
     private val nativeLimit = transport.maximumConcurrentSends.coerceIn(1, MAX_IN_FLIGHT)
@@ -74,19 +75,36 @@ internal class NearbyOutboundScheduler(
         val encoded = NearbyWireCompression.encode(raw)
         val lane = lane(message)
         val stream = stream(message)
+        // Compact wire bytes and the original JSON geometry are both retained until terminal delivery.
+        val retainedGeometry = when (message) {
+            is CanvasPreviewRequest -> message.element.takeIf { CompactInkPacket.matches(raw) }
+            is CanvasPreviewResponse -> message.element.takeIf { CompactInkPacket.matches(raw) }
+            is CanvasOperationRequest -> message.operation.takeIf { CompactInkOperationPacket.matches(raw) }
+            else -> null
+        }
+        val accountedBytes = raw.size + 2 * retainedGeometry.orEmpty().length
         val delivery = Delivery(
             endpoint, incarnation, encoded, lane, stream, replaceable(message), guard ?: capture(endpoint, message), nowMillis(),
             connections.value[endpoint]?.frameBodyBytes ?: NearbyFramer.CHUNK_BYTES,
-            raw.size,
+            accountedBytes, message, NearbySessionTrace.describe(message),
             progress = { frameProgress(endpoint, message); progress() },
         )
+        delivery.liveInk = when (message) {
+            is CanvasOperationRequest -> message.submittedInk != null
+            is CanvasPreviewRequest -> message.ink != null
+            is CanvasPreviewResponse -> message.ink != null
+            else -> false
+        }
         delivery.barrier = message is ActivityPhaseResponse ||
             message is ActivityHostResponse && message.message is com.kotlinfoundation.koko.data.source.remote.response.drawing.RoomSnapshotResponse ||
             message is RecoveryBootstrap
         mutex.withLock {
             check(!closed && connections.value[endpoint]?.incarnation == incarnation) { "This nearby connection has changed." }
+            delivery.order = nextOrder++
+            delivery.fairOrder = delivery.order
             if (delivery.replaceable) {
                 pending.filter { it.endpoint == endpoint && it.stream == stream && it.replaceable && it.nextFrame == 0 }.forEach { previous ->
+                    delivery.fairOrder = minOf(delivery.fairOrder, previous.fairOrder)
                     pending.remove(previous)
                     bytes -= previous.accountedBytes
                     previous.done.complete(Unit)
@@ -94,21 +112,65 @@ internal class NearbyOutboundScheduler(
                 }
             }
             val retained = pending.filter { it.endpoint == endpoint } + active.filter { it.endpoint == endpoint }
-            check(retained.count { !it.replaceable } < MAX_RELIABLE_PER_ENDPOINT || delivery.replaceable) {
+            if (delivery.submissionOutline) {
+                check(retained.count { it.submissionOutline } < MAX_SUBMISSION_OUTLINES) { "The ink display queue is busy." }
+            }
+            check(delivery.submissionOutline || delivery.replaceable ||
+                retained.count { !it.replaceable && !it.submissionOutline } < MAX_RELIABLE_PER_ENDPOINT) {
                 "This person's delivery queue is full. Keep Huddle open while it catches up."
             }
-            check(retained.sumOf { it.accountedBytes } + raw.size <= MAX_ENDPOINT_BYTES && bytes + raw.size <= MAX_GLOBAL_BYTES) {
+            check(retained.sumOf { it.accountedBytes } + accountedBytes <= MAX_ENDPOINT_BYTES && bytes + accountedBytes <= MAX_GLOBAL_BYTES) {
                 "Nearby transfers are busy. Wait a moment, then retry."
             }
-            delivery.order = nextOrder++
+            if (message.scopedInk?.phase == "finished") combineFinalOutline(delivery)
+            val seal = message.scopedInk?.takeIf { it.finishSequence != null }
+            if (seal != null) {
+                pending.filter { queued ->
+                    queued.endpoint == endpoint && queued.incarnation == incarnation && queued.stream == stream &&
+                        queued.replaceable && queued.nextFrame == 0 &&
+                        queued.message.scopedInk?.let { it.sameGesture(seal) && it.sequence <= seal.sequence } == true
+                }.forEach { superseded ->
+                    delivery.fairOrder = minOf(delivery.fairOrder, superseded.fairOrder)
+                    pending.remove(superseded)
+                    bytes -= superseded.accountedBytes
+                    superseded.done.complete(Unit)
+                    diagnostics.record(NearbyDiagnosticEvent.PREVIEW_COALESCED)
+                }
+            }
             pending += delivery
-            bytes += raw.size
+            bytes += delivery.accountedBytes
             diagnostics.queue(bytes, pending.size + active.size)
         }
+        NearbySessionTrace.packet(delivery.diagnosticMessage, "queued") { "item=${delivery.order} lane=$lane bytes=${raw.size} frames=${delivery.frames.count}" }
         wake.trySend(Unit)
-        if (lane == Lane.CONTROL || lane == Lane.CANONICAL) currentCoroutineContext()[NearbyDeliveryBatch]?.retain(delivery.done)
+        if (!delivery.submissionOutline && (lane == Lane.CONTROL || lane == Lane.CANONICAL)) {
+            currentCoroutineContext()[NearbyDeliveryBatch]?.retain(delivery.done)
+        }
         delivery.done.invokeOnCompletion { if (delivery.done.isCancelled) wake.trySend(Unit) }
         return delivery.done
+    }
+
+    private fun combineFinalOutline(terminal: Delivery) {
+        val previous = pending.asSequence().filter {
+            it.endpoint == terminal.endpoint && it.incarnation == terminal.incarnation && it.stream == terminal.stream
+        }.maxByOrNull { it.order } ?: return
+        if (!previous.replaceable || previous.nextFrame != 0 || previous.done.isCancelled || terminal.frames.count != 1) return
+        val combined = terminal.message.withFinishedOutline(previous.message) ?: return
+        val packet = CompactInkPacket.encode(combined) ?: return
+        val receipt = previous.done
+        val originalGuard = previous.guard
+        val terminalGuard = terminal.guard
+        terminal.finishedOutline = GuardedFrame(
+            NearbyFramer().outgoing(packet, terminal.frames.chunkBytes).frame(0),
+            NearbyOutboundGuard { terminalGuard.current() && !receipt.isCancelled && originalGuard.current() },
+        )
+        terminal.fairOrder = previous.fairOrder
+        terminal.accountedBytes += previous.accountedBytes
+        pending.remove(previous)
+        bytes -= previous.accountedBytes
+        terminal.done.invokeOnCompletion { cause ->
+            if (cause == null) receipt.complete(Unit) else receipt.completeExceptionally(cause)
+        }
     }
 
     fun close() {
@@ -138,30 +200,46 @@ internal class NearbyOutboundScheduler(
                 pending.remove(next)
                 active += next
                 if (next.nextFrame == 0) diagnostics.measure(NearbyDiagnosticMetric.QUEUE_WAIT, nowMillis() - next.enqueuedAt)
+                if (next.nextFrame == 0) NearbySessionTrace.packet(next.diagnosticMessage, "dispatch") {
+                    "item=${next.order} wait_ms=${nowMillis() - next.enqueuedAt} pending=${pending.size} queued_bytes=$bytes"
+                }
                 next.job = scope.launch { deliverFrame(next) }
             }
         }
     }
 
     private fun select(): Delivery? {
+        // A complete fresh ink packet can go at the next physical boundary. Alternate this opportunity
+        // with the normal weighted rotation so a continuously moving pen cannot starve a reliable lane.
+        val reserve = minOf(CONTROL_RESERVE, nativeLimit - 1)
+        val hasDataSlot = active.count { it.lane != Lane.CONTROL } < nativeLimit - reserve
+        if (inkOpportunity && hasDataSlot) {
+            pending.asSequence()
+                .filter { it.liveInk && it.frames.count == 1 && eligible(it) }
+                .minByOrNull { it.fairOrder }
+                ?.let {
+                    inkOpportunity = false
+                    return it
+                }
+        }
         repeat(WEIGHTS.size) {
             val lane = WEIGHTS[turn]
             turn = (turn + 1) % WEIGHTS.size
-            val reserve = minOf(CONTROL_RESERVE, nativeLimit - 1)
-            if (lane != Lane.CONTROL && active.count { it.lane != Lane.CONTROL } >= nativeLimit - reserve) {
-                return@repeat
+            if (lane != Lane.CONTROL && !hasDataSlot) return@repeat
+            val candidate = pending.firstOrNull { it.lane == lane && eligible(it) }
+            if (candidate != null) {
+                inkOpportunity = true
+                return candidate
             }
-            // The first packet of a stream is its dependency fence, even when a later packet has higher priority.
-            val candidate = pending.firstOrNull { candidate ->
-                candidate.lane == lane && canDispatch(candidate) &&
-                    (pending.asSequence() + active.asSequence()).none {
-                        it.endpoint == candidate.endpoint && it.order < candidate.order && (it.stream == candidate.stream || it.barrier)
-                    }
-            }
-            if (candidate != null) return candidate
         }
         return null
     }
+
+    /** Earlier work in the same stream and admission barriers must reach the peer first. */
+    private fun eligible(candidate: Delivery): Boolean = canDispatch(candidate) &&
+        (pending.asSequence() + active.asSequence()).none {
+            it.endpoint == candidate.endpoint && it.order < candidate.order && (it.stream == candidate.stream || it.barrier)
+        }
 
     /** A held bulk receipt retains one data slot; one priority packet can still service the same peer. */
     private fun canDispatch(candidate: Delivery): Boolean {
@@ -181,8 +259,13 @@ internal class NearbyOutboundScheduler(
         val started = nowMillis()
         try {
             withTimeout(DELIVERY_TIMEOUT_MILLIS.milliseconds) {
-                if (!nativeCurrent(delivery) || delivery.done.isCancelled || !validate(delivery.guard)) throw StaleNearbyDelivery()
-                val frame = delivery.frames.frame(delivery.nextFrame)
+                if (!nativeCurrent(delivery) || delivery.done.isCancelled) throw StaleNearbyDelivery()
+                val outline = delivery.finishedOutline
+                val frame = when {
+                    outline != null && validate(outline.guard) -> outline.bytes
+                    validate(delivery.guard) -> delivery.frames.frame(delivery.nextFrame)
+                    else -> throw StaleNearbyDelivery()
+                }
                 sendFrame(delivery, frame)
                 diagnostics.frame(frame.size, nowMillis() - started)
                 if (validate(delivery.guard)) delivery.progress()
@@ -190,6 +273,9 @@ internal class NearbyOutboundScheduler(
             delivery.nextFrame++
             yielded = delivery.nextFrame < delivery.frames.count
             if (!yielded) {
+                NearbySessionTrace.packet(delivery.diagnosticMessage, "delivered") {
+                    "item=${delivery.order} lane=${delivery.lane} elapsed_ms=${nowMillis() - delivery.enqueuedAt} frames=${delivery.frames.count}"
+                }
                 delivery.done.complete(Unit)
                 diagnostics.measure(NearbyDiagnosticMetric.NATIVE_DELIVERY, nowMillis() - delivery.enqueuedAt)
                 diagnostics.record(NearbyDiagnosticEvent.DELIVERED)
@@ -207,6 +293,9 @@ internal class NearbyOutboundScheduler(
                         // A failed/uncertain native send already retires only this peer channel.
                     }
                 }
+            }
+            NearbySessionTrace.packet(delivery.diagnosticMessage, "failed") {
+                "item=${delivery.order} lane=${delivery.lane} frame=${delivery.nextFrame} elapsed_ms=${nowMillis() - delivery.enqueuedAt} cause=${error::class.simpleName}"
             }
             val reported = if (error is TimeoutCancellationException) NearbyDeliveryTimeout(error) else error
             if (error is TimeoutCancellationException) diagnostics.record(NearbyDiagnosticEvent.DELIVERY_TIMED_OUT)
@@ -245,6 +334,8 @@ internal class NearbyOutboundScheduler(
         require(bytes == NearbyFramer.CHUNK_BYTES || bytes == NearbyFramer.PREFERRED_CHUNK_BYTES) { "Unsupported nearby frame size." }
     }
 
+    private class GuardedFrame(val bytes: ByteArray, val guard: NearbyOutboundGuard)
+
     private class Delivery(
         val endpoint: String,
         val incarnation: Long,
@@ -255,15 +346,22 @@ internal class NearbyOutboundScheduler(
         val guard: NearbyOutboundGuard,
         val enqueuedAt: Long,
         frameBodyBytes: Int,
-        val accountedBytes: Int,
+        var accountedBytes: Int,
+        val message: NearbyMessage,
+        val diagnosticMessage: NearbySessionTrace.Packet,
         val progress: suspend () -> Unit,
         val done: CompletableDeferred<Unit> = CompletableDeferred(),
         var job: Job? = null,
         var barrier: Boolean = false,
     ) {
+        val submissionOutline = message is CanvasOperationRequest && message.submittedInk != null
         val frames = NearbyFramer().outgoing(bytes, frameBodyBytes)
+        var finishedOutline: GuardedFrame? = null
         var nextFrame = 0
         var order = 0L
+        // Replacing an unsent update keeps its place among other authors/recipients.
+        var fairOrder = 0L
+        var liveInk = false
     }
 
     private enum class Lane { CONTROL, CANONICAL, TRANSIENT, BULK }
@@ -273,20 +371,22 @@ internal class NearbyOutboundScheduler(
         is CanvasBlobResponse -> if (message.kind in setOf("document", "lineage", "game_document", "game_projection")) Lane.CANONICAL else Lane.BULK
         is ProfilePhotoRequest, is ProfilePhotoChunk, is HostHandoffDocumentPart -> Lane.BULK
         is CanvasPresenceRequest, is CanvasPresenceResponse -> Lane.TRANSIENT
-        is CanvasPreviewRequest -> if (message.ink?.phase == "update" || message.ink == null && message.element != null) Lane.TRANSIENT else Lane.CANONICAL
-        is CanvasPreviewResponse -> if (message.ink?.phase == "update" || message.ink == null && message.element != null) Lane.TRANSIENT else Lane.CANONICAL
+        is CanvasPreviewRequest -> if (replaceable(message)) Lane.TRANSIENT else Lane.CANONICAL
+        is CanvasPreviewResponse -> if (replaceable(message)) Lane.TRANSIENT else Lane.CANONICAL
         is CanvasWireMessage -> Lane.CANONICAL
         else -> Lane.CONTROL
     }
 
     private fun replaceable(message: NearbyMessage): Boolean = when (message) {
         is CanvasPresenceRequest, is CanvasPresenceResponse -> true
-        is CanvasPreviewRequest -> message.ink?.phase == "update" || message.ink == null && message.element != null
-        is CanvasPreviewResponse -> message.ink?.phase == "update" || message.ink == null && message.element != null
+        is CanvasPreviewRequest -> message.ink?.replaceable ?: (message.element != null)
+        is CanvasPreviewResponse -> message.ink?.replaceable ?: (message.element != null)
         else -> false
     }
 
     private fun stream(message: NearbyMessage): String = when (message) {
+        is CanvasOperationRequest -> message.submittedInk?.let { "submitted:${message.activityId}:${it.authorId}" }
+            ?: "canvas:${message.activityId}"
         is CanvasPreviewRequest -> "ink:${message.activityId}:self"
         is CanvasPreviewResponse -> "ink:${message.activityId}:${message.personId}"
         is CanvasPresenceRequest -> "presence:${message.activityId}:self"
@@ -302,6 +402,7 @@ internal class NearbyOutboundScheduler(
 
     companion object {
         private const val MAX_RELIABLE_PER_ENDPOINT = 64
+        private const val MAX_SUBMISSION_OUTLINES = 32
         private const val MAX_ENDPOINT_BYTES = 1024 * 1024
         private const val MAX_GLOBAL_BYTES = 8 * 1024 * 1024
         private const val MAX_IN_FLIGHT = 16

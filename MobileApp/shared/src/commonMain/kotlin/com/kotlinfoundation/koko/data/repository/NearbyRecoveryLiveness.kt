@@ -54,7 +54,7 @@ internal class NearbyRecoveryLiveness(
 
     private suspend fun repair(context: NearbyCrashRecoveryContext) =
         with(owner) {
-            binding.ready(false, "Recovering the durable voting term…")
+            binding.ready(false, RECOVERING_EDITS_MESSAGE)
             start(context, retainActivity = true)
         }
 
@@ -70,7 +70,12 @@ internal class NearbyRecoveryLiveness(
             if (context.round == null) {
                 val currentTerm = context.acceptedBallot == context.promisedBallot
                 val ready = available >= context.configuration.quorum && currentTerm
-                binding.ready(ready, if (ready) null else "Waiting for a majority of this huddle…")
+                val message = when {
+                    ready -> null
+                    available < context.configuration.quorum -> missingVotersMessage(context.configuration.quorum - available)
+                    else -> "The devices are checking which canvas edits they last confirmed. Keep this huddle open."
+                }
+                binding.ready(ready, message)
                 mutable.value =
                     NearbyCrashRecoveryState(
                         context.configuration.groupId,
@@ -85,11 +90,23 @@ internal class NearbyRecoveryLiveness(
             publication.retryGrants(context)
         }
 
-    private fun start(
+    private suspend fun start(
         context: NearbyCrashRecoveryContext,
         retainActivity: Boolean,
     ) = with(owner) {
-        if (context.election?.isActive == true || context.round != null) return@with
+        if (context.election?.isActive == true || context.round != null || context.awaitingCandidate(nowMillis())) return@with
+        // Followers do not ping one another. Their current private links bound the voters they could reach;
+        // a majority of links permits a campaign, while only a majority of durable votes can win it.
+        val reachable = 1 + context.liveBindings.size
+        val required = context.configuration.quorum
+        if (reachable < required) {
+            binding.ready(false, missingVotersMessage(required - reachable))
+            mutable.value = NearbyCrashRecoveryState(
+                context.configuration.groupId, NearbyCrashRecoveryStage.WAITING_FOR_QUORUM,
+                context.leaderProfileId, reachable, required,
+            )
+            return@with
+        }
         context.election =
             launchRecovery {
                 try {
@@ -196,5 +213,9 @@ internal class NearbyRecoveryLiveness(
                 .forEach { id -> publication.queueHeartbeat(context, id, packet) }
         }
 }
+
+private fun missingVotersMessage(missing: Int): String =
+    if (missing == 1) "Reopen this huddle on one more participant’s device to resume drawing."
+    else "Reopen this huddle on $missing more participants’ devices to resume drawing."
 
 private const val RECOVERY_SUCCESSOR_DELAY_MILLIS = 1_500L

@@ -109,7 +109,12 @@ data class CanvasWorkspaceSharedState(
     val isOpening: Boolean = false,
 )
 
-enum class CanvasTool { DRAW, SELECT, HAND, ERASER, HIGHLIGHTER }
+enum class CanvasTool {
+    DRAW, PEN, FOUNTAIN_PEN, BRUSH, HIGHLIGHTER, ERASER, PIXEL_ERASER, REGION_SELECT, RULER, SELECT, HAND;
+
+    val isTrayInstrument: Boolean
+        get() = this != SELECT && this != HAND
+}
 
 enum class CanvasPanel { NONE, DRAW, ADD, SHAPES, MEDIA, PEOPLE, EXPORT, MORE, REPLAY, PHOTO, OFFLINE }
 
@@ -161,15 +166,21 @@ data class CanvasWorkspaceUiState(
     val shared: CanvasWorkspaceSharedState = CanvasWorkspaceSharedState(),
     val viewport: CanvasViewport = CanvasViewport(),
     val tool: CanvasTool = CanvasTool.DRAW,
-    val sidebarVisible: Boolean = true,
+    val drawModeEnabled: Boolean = true,
+    val ruler: CanvasRuler? = null,
+    val eraserMode: CanvasTool = CanvasTool.ERASER,
+    val lastInstrument: CanvasTool = CanvasTool.DRAW,
     val panel: CanvasPanel = CanvasPanel.NONE,
-    val colorArgb: Long = 0xFFA9F4C5,
+    val colorArgb: Long = 0xFFFFFFFF,
     val strokeWidth: Double = 3.0,
+    val eraserSize: CanvasEraserSize = CanvasEraserSize.SMALL,
     val selection: Set<String> = emptySet(),
     val draft: CanvasElement? = null,
     val inkDraft: CanvasInkDraft? = null,
     val optimistic: Map<String, CanvasElement?> = emptyMap(),
+    val erasePreview: Map<String, CanvasElement?> = emptyMap(),
     val selectionBox: CanvasBounds? = null,
+    val lassoPoints: List<CanvasPoint> = emptyList(),
     val editor: CanvasTextEditor? = null,
     val followPersonId: String? = null,
     val activeGameId: String? = null,
@@ -192,16 +203,14 @@ data class CanvasWorkspaceUiState(
                 ?: activeGame?.document
                 ?: shared.document
     val elements: List<CanvasElement>
-        get() =
-            if (replayIndex !=
-                null
-            ) {
-                document.elements.sortedBy { it.zIndex }
-            } else {
-                val visibleElements =
-                    document.elements.filterNot { optimistic.containsKey(it.id) } + optimistic.values.filterNotNull()
-                visibleElements.sortedBy { it.zIndex }
+        get() {
+            if (replayIndex != null) return document.elements.sortedBy { it.zIndex }
+            val visible = document.elements.filterNot { it.id in optimistic } + optimistic.values.filterNotNull()
+            val preview = if (erasePreview.isEmpty()) visible else visible.mapNotNull { element ->
+                if (element.id in erasePreview) erasePreview[element.id] else element
             }
+            return preview.sortedBy { it.zIndex }
+        }
     val selectedElements: List<CanvasElement> get() = elements.filter { it.id in selection }
     val selectedPhotoAdjustments: CanvasPhotoAdjustments?
         get() {

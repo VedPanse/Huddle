@@ -1,6 +1,8 @@
 package com.kotlinfoundation.koko.data.repository
 
+import com.kotlinfoundation.koko.data.source.nearby.CanvasBlobResponse
 import com.kotlinfoundation.koko.data.source.nearby.CanvasInkEnvelope
+import com.kotlinfoundation.koko.data.source.nearby.CanvasInkPreviewCodec
 import com.kotlinfoundation.koko.data.source.nearby.CanvasInkScope
 import com.kotlinfoundation.koko.data.source.nearby.CanvasOperationRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasPreviewRequest
@@ -8,6 +10,13 @@ import com.kotlinfoundation.koko.data.source.nearby.CanvasSnapshotRequest
 import com.kotlinfoundation.koko.data.source.nearby.NearbyFramer
 import com.kotlinfoundation.koko.data.source.nearby.ProfilePing
 import com.kotlinfoundation.koko.data.source.nearby.RecoveryHeartbeat
+import com.kotlinfoundation.koko.data.source.nearby.NearbyMessage
+import com.kotlinfoundation.koko.data.source.nearby.dispatchCanvasFrames
+import com.kotlinfoundation.koko.data.source.nearby.withFinishedOutline
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -20,6 +29,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Virtual byte costs establish scheduling order and backpressure, not physical Bluetooth latency. */
@@ -72,6 +82,97 @@ class NearbyOutboundSerialDeliveryTest {
             assertEquals(1, fixture.native.maximumPhysicallyActive)
             assertTrue(fixture.native.calls.all { it.bytes.size <= NearbyFramer.PREFERRED_CHUNK_BYTES + NearbyFramer.HEADER_BYTES })
             assertTrue(fixture.failures.isEmpty())
+        } finally {
+            fixture.close()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun `a pending pen across two recipients reaches the next frame while an import and queued commits drain`() = runTest {
+        // Replay a 250 ms native receipt from the measured 200–400 ms range. Hold one frame on the
+        // radio and fill the queue before pen-down. Replacing geometry must retain the first peer's turn.
+        val fixture = SerialDeliveryFixture(backgroundScope, { testScheduler.currentTime }, frameCostMillis = { 250L })
+        try {
+            fixture.connect("first", "second", "importing")
+            val bulk = fixture.enqueue("importing", CanvasBlobResponse(
+                "room", "asset-page", "asset", "{}", 0, 1, 3072, geometryBytes(3_072),
+            ))
+            runCurrent()
+            val commits = List(6) { index -> fixture.enqueue("first", CanvasOperationRequest("room", "edit-$index")) }
+            val ping = fixture.enqueue("second", ProfilePing("alive"))
+            fixture.enqueue("first", preview(1))
+            val second = fixture.enqueue("second", preview(1))
+            val fresh = fixture.enqueue("first", preview(2))
+            advanceTimeBy(500)
+            runCurrent()
+            fresh.await()
+            val firstInk = fixture.native.messages.single { it.message is CanvasPreviewRequest }
+            assertEquals("first", firstInk.endpoint)
+            assertEquals(500L, firstInk.completedAt)
+            assertEquals(preview(2), firstInk.message)
+            assertFalse(bulk.isCompleted)
+            ping.await()
+            second.await()
+            val secondInk = fixture.native.messages.first { it.endpoint == "second" && it.message is CanvasPreviewRequest }
+            assertTrue(secondInk.completedAt <= 1_000)
+            commits.forEach { it.await() }
+            bulk.await()
+            assertTrue(fixture.failures.isEmpty())
+            assertEquals(1, fixture.native.maximumOutstanding)
+        } finally {
+            fixture.close()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun `a short completed stroke survives the next gesture in one physical receipt`() = runTest {
+        val fixture = SerialDeliveryFixture(backgroundScope, { testScheduler.currentTime }, frameCostMillis = { 250L })
+        try {
+            fixture.connect("peer")
+            fixture.enqueue("peer", ProfilePing("awake"))
+            runCurrent()
+            val sample = preview(2)
+            val info = requireNotNull(sample.ink)
+            val finish = sample.copy(element = null, ink = info.copy(phase = "finished", sequence = 3))
+            val first = fixture.enqueue("peer", sample)
+            val last = fixture.enqueue("peer", finish)
+            val next = preview(1, ordinal = 2)
+            fixture.enqueue("peer", next)
+            assertFalse(first.isCompleted)
+            assertFalse(last.isCompleted)
+            listOf(first, last).forEach { it.await() }
+            val combined = fixture.native.messages.single { it.message is CanvasPreviewRequest }
+            assertEquals(500L, combined.completedAt)
+            assertEquals(2, fixture.native.calls.count { it.completedAt != null })
+            assertEquals(listOf(sample, finish), buildList<NearbyMessage> { (combined.message as CanvasPreviewRequest).dispatchCanvasFrames { add(it) } })
+            assertNull(finish.withFinishedOutline(next))
+            assertNull(finish.copy(ink = info.copy(phase = "cancelled")).withFinishedOutline(sample))
+            assertNull(finish.copy(ink = info.copy(phase = "finished", scope = info.scope.copy(generation = 2))).withFinishedOutline(sample))
+        } finally {
+            fixture.close()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun `revoking the unsent sample still allows its valid terminal fence through`() = runTest {
+        var sampleCurrent = true
+        val fixture = SerialDeliveryFixture(backgroundScope, { testScheduler.currentTime }, frameCostMillis = { 250L }) { _, message ->
+            NearbyOutboundGuard { message !is CanvasPreviewRequest || message.element == null || sampleCurrent }
+        }
+        try {
+            fixture.connect("peer")
+            fixture.enqueue("peer", ProfilePing("awake"))
+            runCurrent()
+            val sample = preview(2)
+            val finish = sample.copy(element = null, ink = requireNotNull(sample.ink).copy(phase = "finished", sequence = 3))
+            fixture.enqueue("peer", sample)
+            val terminal = fixture.enqueue("peer", finish)
+            sampleCurrent = false
+            terminal.await()
+            assertEquals(listOf(ProfilePing("awake"), finish), fixture.native.messages.map { it.message })
         } finally {
             fixture.close()
             runCurrent()
@@ -146,11 +247,16 @@ class NearbyOutboundSerialDeliveryTest {
         }
     }
 
-    private fun preview(sequence: Long) = CanvasPreviewRequest(
-        "room",
-        "bounded-ink-".repeat(50),
-        ink = CanvasInkEnvelope(CanvasInkScope("board", 1, "authority", "connection"), "gesture", 1, sequence, "update"),
-    )
+    private fun preview(sequence: Long, ordinal: Long = 1): CanvasPreviewRequest {
+        val points = List(16) { CanvasPoint(it / 15.0, it / 15.0) }
+        val gesture = "gesture-$ordinal"
+        val element = CanvasElement(gesture, "artist", CanvasBounds(0.0, 0.0, 80.0, 80.0), CanvasContent.Ink(points, 0xFFFFFFFF, 2.0))
+        return CanvasPreviewRequest(
+            "room",
+            CanvasInkPreviewCodec.encode(element, "board"),
+            ink = CanvasInkEnvelope(CanvasInkScope("board", 1, "authority", "connection"), gesture, ordinal, sequence, "update"),
+        )
+    }
 
     /** Stable high-entropy ASCII keeps compression from collapsing the multi-frame scheduling case. */
     private fun geometryBytes(size: Int): String {

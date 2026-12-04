@@ -66,7 +66,7 @@ internal class NearbyRecoveryReadPackets(
         context: NearbyCrashRecoveryContext,
         row: CanvasRecoveryCheckpoint,
     ) {
-        if (row.acceptedValueJson.isEmpty()) return
+        if (context.reads.isEmpty() || row.acceptedValueJson.isEmpty()) return
         val value = NearbyCrashRecoveryCodec.value(row.acceptedValueJson)
         context.reads[value.operationId]?.takeIf { value.actorId == context.selfId }?.let { pending ->
             pending.acceptedHash = row.acceptedValueSha256

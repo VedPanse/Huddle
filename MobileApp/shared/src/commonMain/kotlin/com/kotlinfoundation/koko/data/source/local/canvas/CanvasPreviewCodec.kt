@@ -2,6 +2,7 @@ package com.kotlinfoundation.koko.data.source.local.canvas
 
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
+import com.kotlinfoundation.koko.domain.model.canvas.subsampleInk
 
 /** History queries carry a small drawing preview, never the canonical document, replay, or images. */
 object CanvasPreviewCodec {
@@ -16,19 +17,8 @@ object CanvasPreviewCodec {
                     content =
                         when (val content = element.content) {
                             is CanvasContent.Ink -> {
-                                content.copy(
-                                    points =
-                                        if (content.points.size <=
-                                            MAX_POINTS
-                                        ) {
-                                            content.points
-                                        } else {
-                                            List(MAX_POINTS) { index ->
-                                                val sampledPosition = index * (content.points.lastIndex.toDouble() / (MAX_POINTS - 1))
-                                                content.points[sampledPosition.toInt()]
-                                            }
-                                        },
-                                )
+                                val (points, breaks) = subsampleInk(content.points, content.breaks, MAX_POINTS)
+                                content.copy(points = points, breaks = breaks)
                             }
 
                             is CanvasContent.Text -> {

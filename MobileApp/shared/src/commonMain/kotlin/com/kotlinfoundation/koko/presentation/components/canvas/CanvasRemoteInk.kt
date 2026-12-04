@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import com.kotlinfoundation.koko.data.repository.NearbySessionTrace
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -13,9 +14,6 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
@@ -53,6 +51,7 @@ internal class CanvasInkTailReveal {
 @Composable
 internal fun CanvasRemoteInk(element: CanvasElement, camera: CanvasViewport, density: Float) {
     val ink = element.content as? CanvasContent.Ink ?: return
+    val mark = remember(element.id) { NearbySessionTrace.firstPaint("remote_first_draw", element.id) }
     val reveal = remember(element.id) { CanvasInkTailReveal() }
     val frame = remember(element.id) { mutableLongStateOf(0) }
     val coroutineScope = rememberCoroutineScope()
@@ -77,6 +76,8 @@ internal fun CanvasRemoteInk(element: CanvasElement, camera: CanvasViewport, den
         }
     }
     Canvas(Modifier.fillMaxSize()) {
+        mark()
+        NearbySessionTrace.ink("remote_draw", element.id, ink.points.size)
         var remaining = if (reducedMotion) length else reveal.visibleLength(frame.longValue)
         val color = Color(ink.colorArgb)
         val width = (ink.width * camera.zoom * density).toFloat()
@@ -103,8 +104,8 @@ internal fun CanvasRemoteInk(element: CanvasElement, camera: CanvasViewport, den
                 segments++
                 remaining -= length
             }
-            if (segments == 0) drawCircle(color, width / 2, first)
-            else drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val dabs = if (segments == 0) listOf(first) else emptyList()
+            paintCanvasNib(CanvasInkShape(path, dabs), ink.nib, color, width)
         }
     }
 }

@@ -27,6 +27,9 @@ internal object NearbyCrashRecoveryCodec {
             exceptionsWithDebugInfo = false
         }
 
+    // The full value is hashed and persisted verbatim. Only the separate proposal metadata may omit defaults.
+    private val wireMetadata = Json(json) { encodeDefaults = false }
+
     fun configuration(configuration: NearbyCrashRecoveryConfiguration): String =
         json
             .encodeToString(
@@ -39,22 +42,27 @@ internal object NearbyCrashRecoveryCodec {
     }
 
     fun value(value: NearbyCrashRecoveryValue): String {
-        metadata(value)
+        boundedMetadata(json.encodeToString(value.dto(encodedDocument = null)))
         return json.encodeToString(value.dto()).also { require(it.encodeToByteArray().size <= CanvasRecoveryLimits.MAX_VALUE_BYTES) }
     }
 
     fun value(encoded: String): NearbyCrashRecoveryValue {
         require(encoded.encodeToByteArray().size in 1..CanvasRecoveryLimits.MAX_VALUE_BYTES)
         return json.decodeFromString<ValueDto>(encoded).domain().also {
-            metadata(it)
+            boundedMetadata(json.encodeToString(it.dto(encodedDocument = null)))
             pendingRecoverySources(it)
         }
     }
 
-    fun metadata(value: NearbyCrashRecoveryValue): String =
-        json.encodeToString(value.dto(encodedDocument = null)).also {
-            require(it.encodeToByteArray().size <= MAX_METADATA_BYTES) { "The recovery ancestry/game-reset metadata is too large." }
-        }
+    fun metadata(value: NearbyCrashRecoveryValue): String {
+        val host = value.documentHostProfileId.takeUnless { it == value.leaderProfileId }
+        val dto = value.dto(encodedDocument = null).copy(documentHostProfileId = host)
+        return boundedMetadata(wireMetadata.encodeToString(dto))
+    }
+
+    private fun boundedMetadata(encoded: String): String = encoded.also {
+        require(it.encodeToByteArray().size <= MAX_METADATA_BYTES) { "The recovery ancestry/game-reset metadata is too large." }
+    }
 
     fun withDocument(
         metadata: String,
@@ -63,7 +71,7 @@ internal object NearbyCrashRecoveryCodec {
         require(metadata.encodeToByteArray().size <= MAX_METADATA_BYTES)
         val dto = json.decodeFromString<ValueDto>(metadata)
         require(dto.document == null)
-        return dto.copy(document = json.parseToJsonElement(CanvasDocumentCodec.encode(document))).domain()
+        return dto.domain(document)
     }
 
     fun hash(value: NearbyCrashRecoveryValue): String = canvasSha256(this.value(value).encodeToByteArray())
@@ -105,9 +113,9 @@ internal object NearbyCrashRecoveryCodec {
         },
     )
 
-    private fun ValueDto.domain() =
+    private fun ValueDto.domain(canvas: CanvasDocument = CanvasDocumentCodec.decode(requireNotNull(document).toString())) =
         NearbyCrashRecoveryValue(
-            CanvasDocumentCodec.decode(requireNotNull(document).toString()),
+            canvas,
             leaderProfileId,
             operationId,
             actorId,

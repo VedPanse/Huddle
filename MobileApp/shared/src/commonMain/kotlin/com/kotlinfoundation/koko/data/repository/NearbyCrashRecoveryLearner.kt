@@ -88,13 +88,18 @@ internal class NearbyCrashRecoveryLearner(
             operations.withLock {
                 if (context.retired) return@withLock
                 context.install(committed)
+                if (context.promisedBallot == ballot && context.acceptedBallot == ballot &&
+                    context.row?.committedValueSha256 == message.valueSha256
+                ) {
+                    context.needsRepair = false
+                }
                 context.lastLeaderContact = nowMillis()
                 context.committedVoters = message.voters.toSet()
                 reads.learn(context, committed)
                 if (value.terminal != null) {
                     context.active = false
                     mutable.value = mutable.value.copy(stage = NearbyCrashRecoveryStage.FENCED)
-                    binding.ready(false, "The previous authority has closed.")
+                    binding.ready(false, "This shared session has ended. Open Past huddles to return to a saved canvas.")
                 } else {
                     resumeAdmittedClient(context, value, ballot)
                 }

@@ -69,6 +69,7 @@ class NearbyProtocolTest {
         assertFailsWith<IllegalArgumentException> { NearbyProtocol.announcedProfileId("HDL7:abc".encodeToByteArray()) }
         assertFailsWith<IllegalArgumentException> { NearbyProtocol.announcedProfileId("HDL8:abc".encodeToByteArray()) }
         assertFailsWith<IllegalArgumentException> { NearbyProtocol.announcedProfileId("HDL9:abc".encodeToByteArray()) }
+        assertFailsWith<IllegalArgumentException> { NearbyProtocol.announcedProfileId("HDL10:abc".encodeToByteArray()) }
     }
 
     @Test

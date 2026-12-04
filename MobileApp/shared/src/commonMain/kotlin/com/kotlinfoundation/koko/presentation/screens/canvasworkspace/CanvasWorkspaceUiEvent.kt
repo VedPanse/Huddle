@@ -21,9 +21,7 @@ sealed interface CanvasWorkspaceUiEvent {
         val id: String,
     ) : CanvasWorkspaceUiEvent
 
-    data class SidebarVisibilityChanged(
-        val visible: Boolean,
-    ) : CanvasWorkspaceUiEvent
+    data object ToggleDrawMode : CanvasWorkspaceUiEvent
 
     data class ToolSelected(
         val tool: CanvasTool,
@@ -45,6 +43,8 @@ sealed interface CanvasWorkspaceUiEvent {
         val anchor: CanvasPoint? = null,
     ) : CanvasWorkspaceUiEvent
 
+    data class RulerPositionChanged(val ruler: CanvasRuler) : CanvasWorkspaceUiEvent
+
     data class PointerDown(
         val point: CanvasPoint,
         val extendSelection: Boolean = false,
@@ -59,6 +59,11 @@ sealed interface CanvasWorkspaceUiEvent {
         val points: List<CanvasPoint>,
     ) : CanvasWorkspaceUiEvent
 
+    data class BeginRotation(val targetIds: Set<String>) : CanvasWorkspaceUiEvent
+
+    /** Total twist from finger placement, in clockwise screen degrees. */
+    data class RotationChanged(val degrees: Double) : CanvasWorkspaceUiEvent
+
     data object PointerUp : CanvasWorkspaceUiEvent
 
     data object CancelGesture : CanvasWorkspaceUiEvent
@@ -70,6 +75,8 @@ sealed interface CanvasWorkspaceUiEvent {
     data class ColorSelected(
         val argb: Long,
     ) : CanvasWorkspaceUiEvent
+
+    data class EraserSizeSelected(val size: CanvasEraserSize) : CanvasWorkspaceUiEvent
 
     data class WidthSelected(
         val width: Double,

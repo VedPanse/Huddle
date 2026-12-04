@@ -256,7 +256,9 @@ internal class CanvasBranchesRuntime(
         navigation.prepareCopy()
         requireCurrent(sourceEpoch, captured)
         navigation.openWork(saved)
-        editor.onUiEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.OFFLINE))
+        if (workspace.panel == CanvasPanel.OFFLINE) {
+            editor.onUiEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.OFFLINE))
+        }
     }
 
     private suspend fun review(id: String) {

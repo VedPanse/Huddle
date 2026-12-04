@@ -56,7 +56,8 @@ internal class NearbyDiagnostics {
         if (now - previous >= 1_000 && lastFrameLog.compareAndSet(previous, now)) {
             val snapshot = mutable.value
             Napier.i(
-                "transport frame_bytes=$bytes frame_ms=$millis queued_messages=${snapshot.queuedMessages} queued_bytes=${snapshot.queuedBytes}",
+                "transport t_ms=$now total_bytes=${snapshot.deliveredNativeBytes} frame_bytes=$bytes frame_ms=$millis " +
+                    "queued_messages=${snapshot.queuedMessages} queued_bytes=${snapshot.queuedBytes}",
                 tag = "HuddleNearby",
             )
         }

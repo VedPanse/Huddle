@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		B1D4D1E10000000000000001 /* IosNearbyDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1D4D1E10000000000000002 /* IosNearbyDriver.swift */; };
+		B1D4D1E10000000000000007 /* IosNearbyRadioTransition.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1D4D1E10000000000000008 /* IosNearbyRadioTransition.swift */; };
 		B1D4D1E10000000000000003 /* NearbyConnections in Frameworks */ = {isa = PBXBuildFile; productRef = B1D4D1E10000000000000004 /* NearbyConnections */; };
 		A631C8A62C8DE8B50075EE70 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A631C8A52C8DE8B50075EE70 /* ContentView.swift */; };
 		A93A953B29CC810C00F8E227 /* iosApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A93A953A29CC810C00F8E227 /* iosApp.swift */; };
@@ -17,6 +18,7 @@
 
 /* Begin PBXFileReference section */
 		B1D4D1E10000000000000002 /* IosNearbyDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosNearbyDriver.swift; sourceTree = "<group>"; };
+		B1D4D1E10000000000000008 /* IosNearbyRadioTransition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosNearbyRadioTransition.swift; sourceTree = "<group>"; };
 		A631C8A52C8DE8B50075EE70 /* ContentView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A631C8B72C8DEAA50075EE70 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A6C616B02D7C8E90008FE51C /* DebugConfig.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = DebugConfig.xcconfig; sourceTree = "<group>"; };
@@ -71,6 +73,7 @@
 			isa = PBXGroup;
 			children = (
 				B1D4D1E10000000000000002 /* IosNearbyDriver.swift */,
+				B1D4D1E10000000000000008 /* IosNearbyRadioTransition.swift */,
 				A631C8B72C8DEAA50075EE70 /* Info.plist */,
 				A631C8A52C8DE8B50075EE70 /* ContentView.swift */,
 				A93A953A29CC810C00F8E227 /* iosApp.swift */,
@@ -185,6 +188,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B1D4D1E10000000000000001 /* IosNearbyDriver.swift in Sources */,
+				B1D4D1E10000000000000007 /* IosNearbyRadioTransition.swift in Sources */,
 				A93A953B29CC810C00F8E227 /* iosApp.swift in Sources */,
 				A631C8A62C8DE8B50075EE70 /* ContentView.swift in Sources */,
 			);

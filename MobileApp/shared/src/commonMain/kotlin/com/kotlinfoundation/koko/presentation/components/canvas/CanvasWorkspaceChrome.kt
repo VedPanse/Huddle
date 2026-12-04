@@ -10,12 +10,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,24 +29,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.sp
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalProfilePhoto
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddKind
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 import kotlin.math.roundToInt
@@ -98,62 +91,7 @@ internal fun CanvasBoardMenu(
                 Modifier.testTag("canvas-leave"),
             )
         }
-        var anchor by remember { mutableStateOf(IntRect.Zero) }
-        Box(
-            Modifier.onGloballyPositioned { coordinates ->
-                val bounds = coordinates.boundsInWindow()
-                anchor =
-                    IntRect(
-                        bounds.left.roundToInt(),
-                        bounds.top.roundToInt(),
-                        bounds.right.roundToInt(),
-                        bounds.bottom.roundToInt(),
-                    )
-            },
-        ) {
-            CanvasChromeTapTarget(
-                label = "$title, $more",
-                onClick = { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MORE)) },
-                modifier = Modifier.canvasMenuAnchor(CanvasPanel.MORE).testTag("canvas-board-menu"),
-                enabled = !state.shared.isOpening,
-                selected = state.panel == CanvasPanel.MORE,
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                CanvasBoardTitle(state, title)
-            }
-            CanvasBoardDropdown(state, onEvent, anchor)
-        }
-    }
-}
-
-@Composable
-private fun CanvasBoardTitle(state: CanvasWorkspaceUiState, title: String) {
-    Row(
-        Modifier.padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.widthIn(max = 128.dp).weight(1f, fill = false)) {
-            Text(
-                title,
-                color = chromeInk,
-                fontFamily = FontFamily.SansSerif,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!state.shared.isOpening && (state.shared.readOnly || state.replayIndex != null)) {
-                Text(
-                    canvasText(CanvasCopy.ReadOnlyBadge),
-                    color = chromeInk.copy(alpha = 0.58f),
-                    fontFamily = FontFamily.SansSerif,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                )
-            }
-        }
-        CanvasChromeGlyph(CanvasChromeIcon.CHEVRON_DOWN, chromeInk.copy(alpha = 0.58f), Modifier.size(13.dp))
+        CanvasEditableTitle(state, title, more, onEvent)
     }
 }
 
@@ -207,24 +145,15 @@ internal fun CanvasInsertToolbar(
             CanvasChromeIconButton(
                 CanvasChromeIcon.DRAW,
                 canvasText(CanvasCopy.Draw),
-                {
-                    onEvent(
-                        if (state.tool == CanvasTool.DRAW) {
-                            CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.DRAW)
-                        } else {
-                            CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.DRAW)
-                        },
-                    )
-                },
+                { onEvent(CanvasWorkspaceUiEvent.ToggleDrawMode) },
                 Modifier.testTag("canvas-insert-draw"),
-                enabled = canEdit,
-                selected = state.tool == CanvasTool.DRAW || state.tool == CanvasTool.HIGHLIGHTER || state.tool == CanvasTool.ERASER,
+                selected = state.drawModeEnabled,
             )
             CanvasChromeIconButton(
-                CanvasChromeIcon.NOTE,
-                canvasText(CanvasCopy.Note),
-                { onEvent(CanvasWorkspaceUiEvent.Add(CanvasAddKind.NOTE)) },
-                Modifier.testTag("canvas-add-note"),
+                CanvasChromeIcon.TEXT,
+                canvasText(CanvasCopy.Text),
+                { onEvent(CanvasWorkspaceUiEvent.Add(CanvasAddKind.TEXT)) },
+                Modifier.testTag("canvas-add-text"),
                 enabled = canInsert,
             )
             CanvasChromeIconButton(
@@ -236,15 +165,15 @@ internal fun CanvasInsertToolbar(
                 selected = state.panel == CanvasPanel.SHAPES,
             )
             CanvasChromeIconButton(
-                CanvasChromeIcon.TEXT,
-                canvasText(CanvasCopy.Text),
-                { onEvent(CanvasWorkspaceUiEvent.Add(CanvasAddKind.TEXT)) },
-                Modifier.testTag("canvas-add-text"),
+                CanvasChromeIcon.NOTE,
+                canvasText(CanvasCopy.Note),
+                { onEvent(CanvasWorkspaceUiEvent.Add(CanvasAddKind.NOTE)) },
+                Modifier.testTag("canvas-add-note"),
                 enabled = canInsert,
             )
             CanvasChromeIconButton(
-                CanvasChromeIcon.PHOTO,
-                canvasText(CanvasCopy.Photo),
+                CanvasChromeIcon.ATTACH,
+                canvasText(CanvasCopy.Media),
                 { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MEDIA)) },
                 Modifier.canvasMenuAnchor(CanvasPanel.MEDIA).testTag("canvas-panel-media"),
                 enabled = canInsert,
@@ -350,7 +279,7 @@ internal fun CanvasViewportControls(
 }
 
 @Composable
-private fun CanvasChromeTapTarget(
+internal fun CanvasChromeTapTarget(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

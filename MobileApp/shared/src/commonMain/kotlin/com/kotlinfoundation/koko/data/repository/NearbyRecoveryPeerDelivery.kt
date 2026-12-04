@@ -13,12 +13,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -32,13 +32,7 @@ internal class NearbyRecoveryPeerDelivery(private val owner: NearbyCrashRecovery
     }
 
     private data class PlanKey(val context: NearbyCrashRecoveryContext, val requestId: String)
-    private class Progress(initial: Long) {
-        private val time = MutableStateFlow(initial)
-        var at: Long
-            get() = time.value
-            set(value) { time.value = value }
-    }
-    private class Pending(val plan: Plan, val progress: Progress) {
+    private class Pending(val plan: Plan) {
         val accepted = CompletableDeferred<Unit>()
     }
 
@@ -111,7 +105,7 @@ internal class NearbyRecoveryPeerDelivery(private val owner: NearbyCrashRecovery
             retainedBytes += plan.bytes
         }
         plan.references++
-        peer.queue.addLast(Pending(plan, Progress(owner.nowMillis())))
+        peer.queue.addLast(Pending(plan))
         peer.bytes += plan.bytes
         if (peer.job == null) {
             val job = owner.scope.launch(start = CoroutineStart.LAZY) { work(peer) }
@@ -129,7 +123,6 @@ internal class NearbyRecoveryPeerDelivery(private val owner: NearbyCrashRecovery
             packet.round == header.round && packet.candidateId == header.candidateId &&
             packet.sequence == header.sequence && packet.valueSha256 == header.valueSha256
         if (!matching || person.endpointId != peer.endpoint || !current(peer)) return false
-        pending.progress.at = owner.nowMillis()
         context.contacts[peer.profileId] = owner.nowMillis()
         return pending.accepted.complete(Unit)
     }
@@ -195,13 +188,11 @@ internal class NearbyRecoveryPeerDelivery(private val owner: NearbyCrashRecovery
     }
 
     private suspend fun deliver(peer: Peer, pending: Pending) = with(owner) {
-        val progress = pending.progress
         val requestId = pending.plan.header.requestId
         val stillCurrent = { current(peer) }
         // The scheduler retains these small callbacks, not the large immutable payload plan.
         val onProgress = {
             if (current(peer)) {
-                progress.at = nowMillis()
                 peer.context.lastProposalProgress = nowMillis()
                 val round = peer.context.round as? NearbyCrashRecoveryRound.Acceptance
                 if (round?.requestId == requestId && round.ballot == peer.ballot) round.lastProgress = nowMillis()
@@ -213,9 +204,19 @@ internal class NearbyRecoveryPeerDelivery(private val owner: NearbyCrashRecovery
                 peer.context, peer.profileId, pending.plan.header.requestId, pending.plan.payload,
                 stillCurrent = stillCurrent, onProgress = onProgress,
             )
-            pending.accepted.awaitNearbyProgress(
-                RECOVERY_ROUND_TIMEOUT_MILLIS, RECOVERY_TRANSFER_TIMEOUT_MILLIS, nowMillis, { progress.at },
-            )
+            awaitReceipt(peer, pending)
+        }
+    }
+
+    /** A lost vote receipt must not strand this voter's FIFO. Replay only the header after all pages were delivered. */
+    private suspend fun awaitReceipt(peer: Peer, pending: Pending) = withTimeout(RECOVERY_ROUND_TIMEOUT_MILLIS.milliseconds) {
+        val accepted = pending.accepted
+        if (withTimeoutOrNull(RECEIPT_PROBE_DELAY_MILLIS.milliseconds) { accepted.await() } == null) {
+            owner.operations.withLock {
+                val guard = NearbyOutboundGuard { !accepted.isCompleted && current(peer) }
+                if (guard.current()) owner.directory.enqueue(peer.endpoint, pending.plan.header, guard)
+            }
+            accepted.await()
         }
     }
 
@@ -251,6 +252,7 @@ internal class NearbyRecoveryPeerDelivery(private val owner: NearbyCrashRecovery
     }
 
     private companion object {
+        const val RECEIPT_PROBE_DELAY_MILLIS = RECOVERY_ROUND_TIMEOUT_MILLIS / 3
         const val MAX_PEER_MESSAGES = 64
         const val MAX_HEADER_BYTES = 256 * 1024
         const val MAX_PEER_BYTES = CanvasRecoveryLimits.MAX_VALUE_BYTES + MAX_HEADER_BYTES

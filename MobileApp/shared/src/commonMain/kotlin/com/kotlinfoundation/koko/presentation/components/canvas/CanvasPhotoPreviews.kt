@@ -106,7 +106,6 @@ internal fun canvasPhotoPreviewState(
                 height = if (compact) 844.0 else 860.0,
             ),
         tool = CanvasTool.SELECT,
-        sidebarVisible = false,
         panel = CanvasPanel.PHOTO,
         selection = setOf(photo.id),
     )

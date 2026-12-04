@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import com.kotlinfoundation.koko.data.repository.NearbySessionTrace
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,12 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
@@ -24,23 +21,21 @@ import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasView
 /** Accepted ink geometry is cached independently of cursors, local gestures and panel state. */
 @Composable
 internal fun CanvasCachedInk(
+    elementId: String,
     ink: CanvasContent.Ink,
     scale: Float,
     modifier: Modifier,
 ) {
+    val mark = remember(elementId) { NearbySessionTrace.firstPaint("object_first_draw", elementId) }
     val drawing =
-        remember(ink, scale) {
+        remember(ink, scale, mark) {
             Modifier.drawWithCache {
                 val color = Color(ink.colorArgb)
                 val width = ink.width.toFloat() * scale
-                val first = ink.points.first()
-                val path = if (ink.points.size > 1) normalizedInkPath(ink, size) else null
+                val shape = ink.shapeAt(size)
                 onDrawBehind {
-                    if (path == null) {
-                        drawCircle(color, width / 2, Offset(first.x.toFloat() * size.width, first.y.toFloat() * size.height))
-                    } else {
-                        drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    }
+                    paintCanvasNib(shape, ink.nib, color, width)
+                    mark()
                 }
             }
         }
@@ -54,9 +49,12 @@ internal fun CanvasActiveInk(
     camera: CanvasViewport,
     density: Float,
 ) {
+    val mark = remember(draft.id) { NearbySessionTrace.firstPaint("local_first_draw", draft.id) }
     val cache = remember(draft.id) { CanvasInkPathCache() }
     val prepared = remember(draft) { cache.update(draft) }
     Canvas(Modifier.fillMaxSize()) {
+        mark()
+        NearbySessionTrace.ink("local_draw", draft.id, prepared.count)
         val position = camera.screenAt(prepared.origin)
         val drawScale = (camera.zoom * density).toFloat()
         withTransform({
@@ -64,11 +62,8 @@ internal fun CanvasActiveInk(
             scale(drawScale, drawScale, pivot = Offset.Zero)
         }) {
             val color = Color(draft.colorArgb)
-            if (prepared.count == 1) {
-                drawCircle(color, draft.width.toFloat() / 2, Offset.Zero)
-            } else {
-                drawPath(prepared.path, color, style = Stroke(draft.width.toFloat(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
+            val dabs = if (prepared.count == 1) listOf(Offset.Zero) else emptyList()
+            paintCanvasNib(CanvasInkShape(prepared.path, dabs), draft.nib, color, draft.width.toFloat())
         }
     }
 }
@@ -106,15 +101,3 @@ internal class PreparedCanvasInkPath(
     val origin: CanvasPoint,
     val count: Int,
 )
-
-private fun normalizedInkPath(
-    ink: CanvasContent.Ink,
-    extent: Size,
-): Path =
-    Path().apply {
-        ink.points.forEachIndexed { index, point ->
-            val x = point.x.toFloat() * extent.width
-            val y = point.y.toFloat() * extent.height
-            if (index == 0) moveTo(x, y) else lineTo(x, y)
-        }
-    }

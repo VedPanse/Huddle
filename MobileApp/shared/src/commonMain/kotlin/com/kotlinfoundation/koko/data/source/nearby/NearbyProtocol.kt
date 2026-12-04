@@ -8,27 +8,34 @@ import kotlin.time.TimeSource
 
 /** Versioned, strictly bounded public-profile and activity envelopes over native bytes. */
 object NearbyProtocol {
+    private const val ANNOUNCEMENT_PREFIX = "HDL12:"
+
     fun announcement(profileId: String): ByteArray {
         requireValidDrawingId(profileId)
-        return "HDL10:$profileId".encodeToByteArray().also { require(it.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) }
+        return "$ANNOUNCEMENT_PREFIX$profileId".encodeToByteArray().also { require(it.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) }
     }
 
     fun announcedProfileId(bytes: ByteArray): String {
         require(bytes.size in MIN_ANNOUNCEMENT_BYTES..NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES) { "Invalid nearby announcement." }
         val text = bytes.decodeToString(throwOnInvalidSequence = true)
-        require(text.startsWith("HDL10:")) { "Unsupported nearby version. Update Huddle on both devices." }
-        return text.removePrefix("HDL10:").also(::requireValidDrawingId)
+        require(text.startsWith(ANNOUNCEMENT_PREFIX)) { "Unsupported nearby version. Update Huddle on both devices." }
+        return text.removePrefix(ANNOUNCEMENT_PREFIX).also(::requireValidDrawingId)
     }
 
     fun encode(message: NearbyMessage): ByteArray =
-        DrawingProtocol.json.encodeToString<NearbyMessage>(message).encodeToByteArray().also {
-            require(it.size <= DrawingProtocol.MAX_FRAME_BYTES) { "The nearby message is too large." }
-        }
+        CompactInkPacket.encode(message) ?: CompactInkOperationPacket.encode(message)
+            ?: DrawingProtocol.json.encodeToString<NearbyMessage>(message).encodeToByteArray().also {
+                require(it.size <= DrawingProtocol.MAX_FRAME_BYTES) { "The nearby message is too large." }
+            }
 
     fun decode(bytes: ByteArray): NearbyMessage {
         require(bytes.size in 1..DrawingProtocol.MAX_FRAME_BYTES) { "Invalid nearby message size." }
         val raw = NearbyWireCompression.decode(bytes)
-        return DrawingProtocol.json.decodeFromString<NearbyMessage>(raw.decodeToString(throwOnInvalidSequence = true))
+        return when {
+            CompactInkPacket.matches(raw) -> CompactInkPacket.decode(raw)
+            CompactInkOperationPacket.matches(raw) -> CompactInkOperationPacket.decode(raw)
+            else -> DrawingProtocol.json.decodeFromString<NearbyMessage>(raw.decodeToString(throwOnInvalidSequence = true))
+        }
     }
 }
 

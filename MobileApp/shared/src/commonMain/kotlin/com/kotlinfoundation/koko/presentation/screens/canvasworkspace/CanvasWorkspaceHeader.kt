@@ -1,5 +1,7 @@
 package com.kotlinfoundation.koko.presentation.screens.canvasworkspace
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -11,18 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasBoardMenu
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasChromeIcon
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasChromeIconButton
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasCopy
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasGlassSurface
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasInsertToolbar
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasSessionToolbar
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasUndoRedoToolbar
-import com.kotlinfoundation.koko.presentation.components.canvas.canvasText
 
 @Composable
 internal fun BoxScope.CanvasWorkspaceHeader(
@@ -32,18 +28,19 @@ internal fun BoxScope.CanvasWorkspaceHeader(
     singleRow: Boolean,
     narrow: Boolean,
     edge: Dp,
-    sidebarAvailable: Boolean,
-    sidebarShown: Boolean,
+    insetModifier: Modifier,
 ) {
     Box(
         Modifier
             .align(
                 Alignment.TopCenter,
             ).fillMaxWidth()
-            .padding(horizontal = edge, vertical = if (compact) 10.dp else 14.dp),
+            .background(Color.Black.copy(alpha = 0.88f))
+            .then(insetModifier)
+            .padding(horizontal = edge, vertical = if (compact) 8.dp else 7.dp),
     ) {
         if (singleRow) {
-            CanvasWorkspaceWideHeader(uiState, onUiEvent, sidebarAvailable, sidebarShown)
+            CanvasWorkspaceWideHeader(uiState, onUiEvent)
         } else {
             CanvasWorkspaceCompactHeader(uiState, onUiEvent, compact, narrow)
         }
@@ -54,32 +51,15 @@ internal fun BoxScope.CanvasWorkspaceHeader(
 private fun CanvasWorkspaceWideHeader(
     uiState: CanvasWorkspaceUiState,
     onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
-    sidebarAvailable: Boolean,
-    sidebarShown: Boolean,
 ) {
-    Box(Modifier.fillMaxWidth().height(50.dp)) {
+    Row(
+        Modifier.fillMaxWidth().height(50.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CanvasBoardMenu(uiState, onUiEvent, Modifier.weight(1f))
+        CanvasInsertToolbar(uiState, onUiEvent)
         Row(
-            Modifier.align(Alignment.CenterStart),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (sidebarAvailable && !sidebarShown) {
-                CanvasGlassSurface(cornerRadius = 22.dp) {
-                    CanvasChromeIconButton(
-                        CanvasChromeIcon.SIDEBAR,
-                        canvasText(CanvasCopy.ShowSidebar),
-                        {
-                            onUiEvent(CanvasWorkspaceUiEvent.SidebarVisibilityChanged(true))
-                        },
-                        Modifier.testTag("canvas-sidebar-show"),
-                    )
-                }
-            }
-            CanvasBoardMenu(uiState, onUiEvent)
-        }
-        CanvasInsertToolbar(uiState, onUiEvent, modifier = Modifier.align(Alignment.Center))
-        Row(
-            Modifier.align(Alignment.CenterEnd),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -57,6 +57,18 @@ class CanvasHost(
 
     fun canRedo(actorId: String): Boolean = history.canRedo(actorId)
 
+    /** Geometry eligible for display while the queued Add awaits its durable decision. Never mutates authority. */
+    internal fun submittedInk(operation: CanvasOperation, actorId: String): CanvasElement? {
+        val element = (operation.command as? CanvasCommand.Add)?.element ?: return null
+        val ink = element.content as? CanvasContent.Ink ?: return null
+        if (ink.breaks.isNotEmpty() || actorId !in members || operation.generation != document.generation || operation.id in seen ||
+            element.id in versions || seen.size >= CanvasLimits.MAX_OPERATIONS || versions.size >= MAX_TRACKED_CANVAS_IDS ||
+            document.elements.size >= CanvasLimits.MAX_ELEMENTS || document.revision == Long.MAX_VALUE
+        ) return null
+        val points = document.elements.sumOf { (it.content as? CanvasContent.Ink)?.points?.size ?: 0 }
+        return element.copy(authorId = actorId, version = 1).takeIf { points + ink.points.size <= CanvasLimits.MAX_TOTAL_POINTS }
+    }
+
     /**
      * Stages an edit without publishing or changing accepted authority. Callers replace the original
      * only after durable replication and exact session/base validation; a document alone loses tombstones and undo.

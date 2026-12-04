@@ -3,9 +3,11 @@ package com.kotlinfoundation.koko.nearby
 import com.kotlinfoundation.koko.data.repository.NearbyDiagnosticEvent
 import com.kotlinfoundation.koko.data.source.local.entity.CanvasRecoveryCheckpointEntity
 import com.kotlinfoundation.koko.data.source.nearby.RecoveryAccepted
+import com.kotlinfoundation.koko.data.source.nearby.RecoveryPart
 import com.kotlinfoundation.koko.data.source.nearby.RecoveryPropose
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryStage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +30,36 @@ class NearbyRecoveryMinorityCatchupTest {
             room.settle()
 
             assertCaughtUp(room, held)
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
+    fun `host and slower voter can confirm the next edit after the other voter crashes and one earlier receipt was lost`() = runTest {
+        val room = CrashRecoveryTestRoom(this)
+        try {
+            val held = prepareTwoEdits(room)
+            val fast = room.guests.first()
+            val survivor = room.guests.last()
+            room.network.partition(room.host.endpoint, fast.endpoint)
+            room.network.partition(survivor.endpoint, fast.endpoint)
+            room.network.packetDelivery = null
+
+            val edit = async { room.host.repository.submitCanvasConfirmed(note("remaining-majority", room.host.id)) }
+            room.settle(8_000)
+
+            assertTrue(edit.isCompleted, "The remaining majority stalled after one receipt was lost. ${room.errors()}")
+            assertTrue(edit.await().isSuccess, room.errors())
+            val accepted = room.stores.getValue(survivor.id).votes.rows.value.getValue(held.acknowledgement.groupId)
+            assertTrue(accepted.committedSequence > held.second.committedSequence)
+            val current = room.host.repository.canvasState.value.document
+            assertEquals(listOf("first-majority-edit", "second-majority-edit", "remaining-majority"), current.elements.map { it.id })
+            assertEquals(current, survivor.repository.canvasState.value.document)
+            assertEquals(1, room.network.packets.count { packet ->
+                packet.from == room.host.endpoint && packet.to == survivor.endpoint &&
+                    (packet.message as? RecoveryPart)?.requestId == held.acknowledgement.requestId
+            })
         } finally {
             room.close()
         }

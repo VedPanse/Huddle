@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -54,7 +56,7 @@ internal fun CanvasWorkspaceSurface(
             .semantics {
                 contentDescription = description
                 if (!state.canEdit) disabled()
-            }.onSizeChanged { onEvent(CanvasWorkspaceUiEvent.SizeChanged(it.width / density.toDouble(), it.height / density.toDouble())) }
+            }.onSizeChanged { currentEvent(CanvasWorkspaceUiEvent.SizeChanged(it.width / density.toDouble(), it.height / density.toDouble())) }
             .canvasMouseInput(
                 density,
                 { currentState },
@@ -63,8 +65,9 @@ internal fun CanvasWorkspaceSurface(
     ) {
         CanvasDotGrid(state.viewport)
         CanvasWorkspaceObjects(state, onEvent, density)
-        CanvasSelectionOverlay(state, density)
+        if (state.editor?.kind != CanvasAddKind.TEXT) CanvasSelectionOverlay(state, density)
         CanvasPresenceLabels(state, density)
+        if (state.drawModeEnabled) state.ruler?.let { CanvasStraightedge(it) }
     }
 }
 
@@ -77,7 +80,7 @@ private fun CanvasWorkspaceObjects(
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
     density: Float,
 ) {
-    val elements = remember(state.document, state.optimistic, state.replayIndex) { state.elements }
+    val elements = remember(state.document, state.optimistic, state.erasePreview, state.replayIndex) { state.elements }
     val editingTextId = state.editor?.takeIf { it.kind == CanvasAddKind.TEXT }?.elementId
     elements.forEach { element ->
         if (element.id != editingTextId) key(element.id) { CanvasObject(element, state, onEvent, density) }
@@ -106,7 +109,7 @@ private fun CanvasSelectionOverlay(
     state: CanvasWorkspaceUiState,
     density: Float,
 ) {
-    if (state.selection.isEmpty() && state.selectionBox == null) return
+    if (state.selection.isEmpty() && state.selectionBox == null && state.lassoPoints.isEmpty()) return
     Canvas(Modifier.fillMaxSize()) {
         val camera = state.viewport
 
@@ -148,6 +151,18 @@ private fun CanvasSelectionOverlay(
                     ),
                 )
             }
+        }
+        if (state.lassoPoints.size >= 2) {
+            val outline = Path().apply {
+                state.lassoPoints.forEachIndexed { index, point ->
+                    val at = screen(point)
+                    if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y)
+                }
+                close()
+            }
+            drawPath(outline, HuddlePalette.orbital.accent.copy(alpha = 0.07f))
+            val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+            drawPath(outline, HuddlePalette.orbital.accent, style = Stroke(1.5.dp.toPx(), pathEffect = dash))
         }
         state.selectionBox?.let { bounds ->
             val topLeft = screen(CanvasPoint(x = bounds.x, y = bounds.y))

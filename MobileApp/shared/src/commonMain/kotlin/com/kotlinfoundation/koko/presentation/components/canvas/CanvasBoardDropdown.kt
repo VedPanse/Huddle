@@ -36,6 +36,7 @@ internal fun CanvasBoardDropdown(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
     anchorBounds: IntRect,
+    onRename: () -> Unit,
 ) {
     if (state.panel != CanvasPanel.MORE || state.shared.isOpening) return
     val density = LocalDensity.current
@@ -70,7 +71,7 @@ internal fun CanvasBoardDropdown(
                     }
                 }.focusable(),
         ) {
-            CanvasMorePanel(state, onEvent, narrow)
+            CanvasMorePanel(state, onEvent, narrow, onRename)
         }
     }
 }

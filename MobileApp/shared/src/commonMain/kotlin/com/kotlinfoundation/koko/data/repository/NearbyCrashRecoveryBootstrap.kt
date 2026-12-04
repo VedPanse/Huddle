@@ -316,7 +316,7 @@ internal class NearbyCrashRecoveryBootstrap(
                 context.active = true
                 context.votingReady.complete(Unit)
                 active = context
-                binding.ready(false, "A newer successor term is being chosen…")
+                binding.ready(false, RECOVERING_HOST_MESSAGE)
                 return@withLock
             }
             context.active = true

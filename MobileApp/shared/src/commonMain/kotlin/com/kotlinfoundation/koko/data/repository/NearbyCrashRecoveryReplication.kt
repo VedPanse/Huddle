@@ -9,7 +9,6 @@ import com.kotlinfoundation.koko.data.source.nearby.RecoveryPropose
 import com.kotlinfoundation.koko.domain.model.CanvasRecoveryAcceptance
 import com.kotlinfoundation.koko.domain.model.CanvasRecoveryAcceptanceKind
 import com.kotlinfoundation.koko.domain.model.CanvasRecoveryBallot
-import com.kotlinfoundation.koko.domain.model.CanvasRecoveryCheckpoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplicatedEdit
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPerson
@@ -141,7 +140,7 @@ internal class NearbyCrashRecoveryReplication(
                         if (context.round === round) context.round = null
                         if (!completed && !context.retired) {
                             context.needsRepair = true
-                            binding.ready(false, "This write was not confirmed. Recovering its durable voting term…")
+                            binding.ready(false, "The other devices haven’t confirmed the last edit. Keep this canvas open while Huddle checks it.")
                         }
                     }
                 }
@@ -159,7 +158,7 @@ internal class NearbyCrashRecoveryReplication(
         with(owner) {
             val encoded = NearbyCrashRecoveryCodec.value(value)
             val digest = canvasSha256(encoded.encodeToByteArray())
-            val previous = operations.withLock { requireNotNull(context.row) }
+            val (previous, previousValue) = operations.withLock { requireNotNull(context.row) to requireNotNull(context.value) }
             val ballot = adoptionBallot ?: CanvasRecoveryBallot(previous.acceptedRound, previous.acceptedCandidateId)
             val duplicateTerminal = value.terminal != null && previous.acceptedValueSha256 == digest
             val nextSequence = if (duplicateTerminal) previous.acceptedSequence else MathSafe.next(previous.acceptedSequence)
@@ -176,7 +175,7 @@ internal class NearbyCrashRecoveryReplication(
                     if (emptyAdoption) CanvasRecoveryAcceptanceKind.ADOPT else CanvasRecoveryAcceptanceKind.APPEND,
                 )
             val round = NearbyCrashRecoveryRound.Acceptance(uuid4().toString(), ballot, sequence, digest, requiredVoter)
-            CanvasAcceptancePlan(previous, proposal, round)
+            CanvasAcceptancePlan(previousValue, proposal, round)
         }
 
     private suspend fun acceptInstalledRound(
@@ -200,6 +199,7 @@ internal class NearbyCrashRecoveryReplication(
                 round.voters += context.selfId
                 if (round.hasQuorum(context)) round.complete.complete(round.voters.toSet())
             }
+            val rawPayload = payload.encodeToByteArray()
             val header =
                 RecoveryPropose(
                     context.configuration.groupId,
@@ -211,11 +211,11 @@ internal class NearbyCrashRecoveryReplication(
                     proposal.previousValueSha256,
                     digest,
                     NearbyCrashRecoveryCodec.metadata(value),
-                    if (emptyAdoption) emptyList() else deleted(previous, value.document),
-                    canvasSha256(payload.encodeToByteArray()),
-                    payload.encodeToByteArray().size,
+                    if (emptyAdoption) emptyList() else deleted(previous.document, value.document),
+                    canvasSha256(rawPayload),
+                    rawPayload.size,
                     emptyAdoption,
-                    previousVoters = if (emptyAdoption) emptyList() else context.committedVoters.toList(),
+                    previousVoters = if (!emptyAdoption && previous.sources.isNotEmpty()) context.committedVoters.toList() else emptyList(),
                 )
             val targets = operations.withLock { context.bindings.keys.toList() }
             operations.withLock { targets.forEach { id -> peerDelivery.enqueue(context, id, header, payload) } }
@@ -265,20 +265,18 @@ internal class NearbyCrashRecoveryReplication(
     }
 
     private fun deleted(
-        previous: CanvasRecoveryCheckpoint,
+        previous: CanvasDocument,
         next: CanvasDocument,
     ): List<String> {
         val present = next.elements.map { it.id }.toSet()
-        return NearbyCrashRecoveryCodec
-            .value(previous.acceptedValueJson)
-            .document.elements
+        return previous.elements
             .map { it.id }
             .filterNot { it in present }
     }
 }
 
 private data class CanvasAcceptancePlan(
-    val previous: CanvasRecoveryCheckpoint,
+    val previous: NearbyCrashRecoveryValue,
     val proposal: CanvasRecoveryAcceptance,
     val round: NearbyCrashRecoveryRound.Acceptance,
 )

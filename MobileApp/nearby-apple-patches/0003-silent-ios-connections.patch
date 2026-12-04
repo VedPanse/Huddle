@@ -1,0 +1,17 @@
+--- a/internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Central/GNSCentralManager.m
++++ b/internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Central/GNSCentralManager.m
+@@ -233,6 +233,14 @@
+ 
+ - (void)connectPeripheralForPeer:(GNSCentralPeerManager *)peer
+                          options:(nullable NSDictionary<NSString *, id> *)options {
++#if TARGET_OS_IPHONE
++  // A nearby session must not ask someone to reopen Huddle after switching apps.
++  NSMutableDictionary *quietOptions = [options mutableCopy] ?: [NSMutableDictionary dictionary];
++  quietOptions[CBConnectPeripheralOptionNotifyOnConnectionKey] = @NO;
++  quietOptions[CBConnectPeripheralOptionNotifyOnDisconnectionKey] = @NO;
++  quietOptions[CBConnectPeripheralOptionNotifyOnNotificationKey] = @NO;
++  options = quietOptions;
++#endif
+   GNCLoggerInfo(@"Connect peer %@ options %@", peer, options);
+   [_cbCentralManager connectPeripheral:peer.cbPeripheral options:options];
+ }

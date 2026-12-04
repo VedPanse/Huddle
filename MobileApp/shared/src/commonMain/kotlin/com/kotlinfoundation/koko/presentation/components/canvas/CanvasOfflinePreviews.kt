@@ -103,7 +103,6 @@ private fun OfflineWorkspacePreview(
                         height = if (compact) 844.0 else 860.0,
                     ),
                 tool = CanvasTool.SELECT,
-                sidebarVisible = false,
                 panel = CanvasPanel.OFFLINE,
                 offline = offline,
             ),

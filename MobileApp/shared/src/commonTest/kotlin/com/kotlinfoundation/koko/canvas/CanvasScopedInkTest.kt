@@ -4,6 +4,7 @@ import com.kotlinfoundation.koko.data.source.nearby.CanvasInkEnvelope
 import com.kotlinfoundation.koko.data.source.nearby.CanvasInkPreviewCodec
 import com.kotlinfoundation.koko.data.source.nearby.CanvasInkScope
 import com.kotlinfoundation.koko.data.source.nearby.CanvasLiveState
+import com.kotlinfoundation.koko.data.source.nearby.CanvasPresenceRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasRoomContext
 import com.kotlinfoundation.koko.data.source.nearby.CanvasRoomTransients
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
@@ -50,12 +51,39 @@ class CanvasScopedInkTest {
     }
 
     @Test
+    fun `a late finish for a committed stroke leaves the next gesture visible`() {
+        val fixture = Fixture()
+        fixture.state.value = fixture.state.value.copy(document = fixture.state.value.document.copy(elements = listOf(fixture.element)))
+        val next = fixture.element.copy(id = "next")
+        val nextPacket = fixture.packet(1).copy(gestureId = next.id, gestureOrdinal = 2)
+        assertTrue(fixture.accept(nextPacket, CanvasInkPreviewCodec.encode(next, "board")))
+        assertFalse(fixture.accept(fixture.packet(3, "finished"), null))
+        assertEquals(next.id, fixture.state.value.previews.single().id)
+    }
+
+    @Test
     fun `wrong document generation and game turn never enter transient state`() {
         val fixture = Fixture()
         assertFalse(fixture.accept(fixture.packet(1).let { it.copy(scope = it.scope.copy(documentId = "other")) }, fixture.encoded))
         assertFalse(fixture.accept(fixture.packet(1).let { it.copy(scope = it.scope.copy(generation = 1)) }, fixture.encoded))
         assertFalse(fixture.accept(fixture.packet(1).let { it.copy(scope = it.scope.copy(turnIndex = 1)) }, fixture.encoded))
         assertTrue(fixture.state.value.previews.isEmpty())
+    }
+
+    @Test
+    fun `drawing suppresses cursor motion while publishing changed viewports and pen departure`() {
+        val fixture = Fixture()
+        val position = CanvasPresenceRequest("room", 1.0, 1.0, 0.0, 0.0, 320.0, 240.0)
+        assertTrue(fixture.transients.canSendPresence(position))
+        fixture.now = 600
+        fixture.transients.noteLocalInk()
+        assertFalse(fixture.transients.canSendPresence(position.copy(x = 2.0)))
+        assertTrue(fixture.transients.canSendPresence(position.copy(viewX = 32.0)))
+        fixture.now = 1100
+        fixture.transients.noteLocalInk()
+        assertTrue(fixture.transients.canSendPresence(position.copy(x = null, y = null, viewX = 32.0)))
+        fixture.now = 1600
+        assertTrue(fixture.transients.canSendPresence(position.copy(x = 16.0, viewX = 32.0)))
     }
 
     private class Fixture {

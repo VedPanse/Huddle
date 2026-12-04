@@ -1,0 +1,103 @@
+--- a/internal/platform/implementation/apple/Mediums/BLE/GNCMBleConnection.m
++++ b/internal/platform/implementation/apple/Mediums/BLE/GNCMBleConnection.m
+@@ -19,7 +19,7 @@
+ #import "internal/platform/implementation/apple/Mediums/BLE/GNCLeaks.h"
+ #import "internal/platform/implementation/apple/Mediums/BLE/GNCMBleUtils.h"
+ #import "internal/platform/implementation/apple/Mediums/BLE/GNCMConnection.h"
+-#import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Shared/GNSSocket.h"
++#import "internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Shared/GNSSocket+Private.h"
+ 
+ NS_ASSUME_NONNULL_BEGIN
+ 
+@@ -43,14 +43,18 @@
+   socket.delegate = connection;
+   connection.serviceIDHash = serviceID ? GNCMServiceIDHash(serviceID) : nil;
+   connection.callbackQueue = callbackQueue;
+-  connection.selfQueue = dispatch_queue_create("GNCMBleConnectionQueue", DISPATCH_QUEUE_SERIAL);
++  // Weave counters and the owner's pending Core Bluetooth writes belong to the socket queue.
++  connection.selfQueue = socket.queue;
+   connection.expectedIntroPacket = expectedIntroPacket;
+   return connection;
+ }
+ 
+ - (void)dealloc {
+-  [_socket disconnect];
+-  GNCVerifyDealloc(_socket, 2);  // assert if not deallocated
++  GNSSocket *socket = _socket;
++  dispatch_async(socket.queue, ^{
++    [socket disconnect];
++    GNCVerifyDealloc(socket, 2);
++  });
+ }
+ 
+ #pragma mark GNCMConnection
+--- a/internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Peripheral/GNSPeripheralServiceManager.m
++++ b/internal/platform/implementation/apple/Mediums/BLE/Sockets/Source/Peripheral/GNSPeripheralServiceManager.m
+@@ -394,8 +394,9 @@
+   [_peripheralManager
+       updateOutgoingCharOnSocket:socket
+                      withHandler:^() {
+-                       __typeof__(weakSelf) strongSelf = weakSelf;
+-                       if (!strongSelf || (checkConnected && !socket.isConnected)) {
++                       GNSPeripheralServiceManager *strongSelf = weakSelf;
++                       if (!strongSelf || (checkConnected && !socket.isConnected) ||
++                           (!checkConnected && strongSelf->_sockets[socket.peerIdentifier] != socket)) {
+                          // Socket is gone or disconnected; don't reschedule.
+                          if (completion) {
+                            completion();
+@@ -431,6 +432,9 @@
+   } else {
+     GNCLoggerInfo(@"Socket disconnected %@", socket);
+   }
++  if (_sockets[socket.peerIdentifier] != socket) {
++    return;
++  }
+   [_sockets removeObjectForKey:socket.peerIdentifier];
+   [socket didDisconnectWithError:error];
+   [_peripheralManager socketDidDisconnect:socket];
+@@ -469,10 +473,10 @@
+   [_peripheralManager
+       updateOutgoingCharOnSocket:socket
+                      withHandler:^{
+-                       if (self.cbServiceState == GNSBluetoothServiceStateNotAdded) {
++                       if (!socket.isConnected || self.cbServiceState == GNSBluetoothServiceStateNotAdded) {
+                          if (completion) {
+                            dispatch_async(_queue, ^{
+-                             completion(nil);
++                             completion(GNSErrorWithCode(GNSErrorNoConnection));
+                            });
+                          }
+                          return YES;
+@@ -504,15 +508,10 @@
+   // packet, as this will cause the central to disconnect.
+   GNSWeaveErrorPacket *errorPacket =
+       [[GNSWeaveErrorPacket alloc] initWithPacketCounter:socket.sendPacketCounter];
+-  __weak __typeof__(self) weakSelf = self;
+-  [self sendPacket:errorPacket
+-          toSocket:socket
+-        completion:^{
+-          if (weakSelf) {
+-            GNCLoggerInfo(@"Error packet sent (to force the central to disconnect).");
+-            [weakSelf removeSocket:socket withError:nil];
+-          }
+-        }];
++  // An unsubscribed or backpressured central may never accept this final indication.
++  // Close locally and drain queued data completions whether or not it was accepted.
++  [self sendPacket:errorPacket toSocket:socket completion:nil];
++  [self removeSocket:socket withError:nil];
+ }
+ 
+ - (void)socketWillBeDeallocated:(GNSSocket *)socket {
+@@ -568,9 +567,10 @@
+       [self sendPacket:confirm
+               toSocket:socket
+             completion:^{
+-              if (weakSelf) {
++              __typeof__(self) strongSelf = weakSelf;
++              if (strongSelf && strongSelf->_sockets[socket.peerIdentifier] == socket) {
+                 GNCLoggerInfo(@"Connection confirm packet sent.");
+-                [weakSelf socketReady:socket];
++                [strongSelf socketReady:socket];
+               }
+             }];
+     });

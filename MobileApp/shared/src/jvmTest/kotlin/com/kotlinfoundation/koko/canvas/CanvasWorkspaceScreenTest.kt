@@ -6,8 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -141,6 +145,8 @@ class CanvasWorkspaceScreenTest {
             onNodeWithTag("canvas-add-text").assertIsNotEnabled()
             onNodeWithTag("canvas-panel-shapes").assertIsNotEnabled()
             onNodeWithTag("canvas-panel-media").assertIsNotEnabled()
+            onNodeWithTag("canvas-tool-settings").performClick()
+            mainClock.advanceTimeBy(100)
             onNodeWithTag("canvas-tool-hand").performClick()
             mainClock.advanceTimeBy(100)
             runOnIdle {
@@ -231,20 +237,72 @@ class CanvasWorkspaceScreenTest {
             val zoom = onNodeWithTag("canvas-fit").fetchSemanticsNode().boundsInRoot
             assertTrue(palette.top >= insert.bottom, "Drawing tools must clear the insertion toolbar")
             assertTrue(palette.top >= zoom.bottom, "Phone zoom controls must clear the bottom drawing toolbar")
-            onNodeWithTag("canvas-tool-draw").performClick()
-            mainClock.advanceTimeBy(100)
-            onNodeWithTag("canvas-brush-highlighter").performClick()
+            onNodeWithTag("canvas-tool-highlighter").performClick()
             mainClock.advanceTimeBy(200)
             runOnIdle {
                 assertEquals(CanvasTool.HIGHLIGHTER, editor.uiState.value.tool)
                 assertEquals(CanvasPanel.NONE, editor.uiState.value.panel)
             }
-            onNodeWithTag("canvas-tool-draw").performClick()
+            onNodeWithTag("canvas-tool-highlighter").performClick()
             mainClock.advanceTimeBy(100)
             onNodeWithContentDescription("Width").assertIsDisplayed()
             onNodeWithContentDescription("Close").performClick()
             mainClock.advanceTimeBy(100)
             onNodeWithTag("canvas-dock").assertIsDisplayed()
+        }
+
+    @Test
+    fun `switching tools eases their tips between equal fixed resting and raised positions`() =
+        runSkikoComposeUiTest(size = Size(1100f, 800f)) {
+            mainClock.autoAdvance = false
+            val editor = CanvasEditorController()
+            editor.updateShared(CanvasWorkspaceSharedState(isConnected = true))
+            setContent {
+                val state by editor.uiState.collectAsState()
+                CanvasWorkspaceScreen(state, editor::onUiEvent)
+            }
+            mainClock.advanceTimeBy(250)
+            fun top(tool: String) = onNodeWithTag("canvas-instrument-art-$tool", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot.top
+            val raised = top("draw")
+            val resting = top("pen")
+            assertTrue(raised < resting)
+            onNodeWithTag("canvas-tool-pen").performClick()
+            mainClock.advanceTimeBy(100)
+            assertTrue(top("pen") > raised && top("pen") < resting)
+            assertTrue(top("draw") > raised && top("draw") < resting)
+            mainClock.advanceTimeBy(250)
+            assertEquals(raised, top("pen"), 1f)
+            assertEquals(resting, top("draw"), 1f)
+        }
+
+    @Test
+    fun `double tapping the eraser chooses and retains its mode across instrument switches`() =
+        runSkikoComposeUiTest(size = Size(1100f, 800f)) {
+            val editor = CanvasEditorController()
+            editor.updateShared(CanvasWorkspaceSharedState(isConnected = true))
+            setContent {
+                val state by editor.uiState.collectAsState()
+                CanvasWorkspaceScreen(state, editor::onUiEvent)
+            }
+            val eraser = onNodeWithTag("canvas-tool-eraser")
+            eraser.assertIsDisplayed().performTouchInput { doubleClick() }
+            val pixelMode = onNodeWithTag("canvas-eraser-mode-pixel_eraser")
+            pixelMode.performClick()
+            val largeSize = onNodeWithTag("canvas-eraser-size-large")
+            largeSize.performClick()
+            runOnIdle { assertEquals(22, editor.uiState.value.eraserSize.radiusDp) }
+            largeSize.performKeyInput { pressKey(Key.Escape) }
+            pixelMode.assertDoesNotExist()
+            runOnIdle { assertEquals(CanvasTool.PIXEL_ERASER, editor.uiState.value.tool) }
+            onNodeWithTag("canvas-tool-pen").assertIsDisplayed().performClick()
+            runOnIdle { assertEquals(CanvasTool.PEN, editor.uiState.value.tool) }
+            eraser.assertIsDisplayed().performClick()
+            mainClock.advanceTimeBy(500) // Allow the eraser to distinguish a single tap from a double tap.
+            runOnIdle { assertEquals(CanvasTool.PIXEL_ERASER, editor.uiState.value.tool) }
+            eraser.performTouchInput { doubleClick() }
+            onNodeWithTag("canvas-eraser-mode-eraser").performClick()
+            runOnIdle { assertEquals(CanvasTool.ERASER, editor.uiState.value.tool) }
         }
 
     @Test
@@ -279,7 +337,7 @@ class CanvasWorkspaceScreenTest {
         }
 
     @Test
-    fun `desktop sidebar toggles without changing the document and routes real history navigation`() =
+    fun `desktop canvas fills the window and its menus open people and saved history`() =
         runSkikoComposeUiTest(size = Size(1280f, 860f)) {
             mainClock.autoAdvance = false
             val events = mutableListOf<CanvasWorkspaceUiEvent>()
@@ -296,14 +354,18 @@ class CanvasWorkspaceScreenTest {
                 )
             }
             mainClock.advanceTimeBy(100)
-            onNodeWithTag("canvas-sidebar").assertIsDisplayed()
+            val board = onNodeWithTag("huddle_canvas").fetchSemanticsNode().boundsInWindow
+            assertEquals(0f, board.left)
+            assertEquals(1280f, board.width)
             val original = editor.uiState.value.shared.document
-            onNodeWithTag("canvas-hide-sidebar").performClick()
-            mainClock.advanceTimeBy(100)
-            onNodeWithTag("canvas-sidebar").assertDoesNotExist()
-            onNodeWithTag("canvas-sidebar-show").performClick()
-            mainClock.advanceTimeBy(100)
-            onNodeWithTag("canvas-sidebar-history").performClick()
+            onNodeWithTag("canvas-panel-people").performClick()
+            mainClock.advanceTimeByFrame()
+            runOnIdle { assertEquals(CanvasPanel.PEOPLE, editor.uiState.value.panel) }
+            onNodeWithContentDescription("Close").performClick()
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("canvas-board-menu").performClick()
+            mainClock.advanceTimeByFrame()
+            onNodeWithText("Past huddles").performScrollTo().performClick()
             runOnIdle {
                 assertEquals(original, editor.uiState.value.shared.document)
                 assertTrue(CanvasWorkspaceUiEvent.OpenHistory in events)

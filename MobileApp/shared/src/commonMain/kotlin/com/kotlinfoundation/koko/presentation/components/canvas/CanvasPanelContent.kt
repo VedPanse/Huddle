@@ -1,13 +1,10 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,6 +39,7 @@ import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalOrb
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddKind
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasHostHandoffUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTemplate
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
@@ -101,53 +99,13 @@ internal fun DrawPanel(
             colors = SliderDefaults.colors(thumbColor = HuddleStyle.colors.ink, activeTrackColor = HuddleStyle.colors.accent),
         )
     }
+    CanvasStrokeWidthChoices(
+        width = state.strokeWidth,
+        onWidth = { onEvent(CanvasWorkspaceUiEvent.WidthSelected(it)) },
+        enabled = state.canEdit && state.shared.isConnected,
+    )
     CanvasMenuDivider()
     CanvasColors(state, onEvent)
-}
-
-@Composable
-internal fun CanvasColors(
-    state: CanvasWorkspaceUiState,
-    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
-    compact: Boolean = false,
-) {
-    val label = canvasText(CanvasCopy.Color)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        drawingColorChoices.forEach { color ->
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = state.canEdit && state.shared.isConnected, role = Role.Button) {
-                        onEvent(CanvasWorkspaceUiEvent.ColorSelected(color))
-                    }.huddlePointer(state.canEdit && state.shared.isConnected)
-                    .semantics {
-                        contentDescription = "$label #${color.toString(COLOR_HEX_RADIX).takeLast(COLOR_HEX_DIGITS)}"
-                        selected = state.colorArgb == color
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .size(if (compact) 25.dp else 30.dp)
-                        .border(
-                            if (state.colorArgb ==
-                                color
-                            ) {
-                                2.dp
-                            } else {
-                                1.dp
-                            },
-                            if (state.colorArgb == color) Color.White else Color(UNSELECTED_COLOR_BORDER_ARGB),
-                            CircleShape,
-                        ).padding(4.dp)
-                        .clip(CircleShape)
-                        .background(Color(color)),
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -163,6 +121,9 @@ internal fun AddPanel(
     }
     when (section) {
         null -> {
+            CanvasMenuRow(canvasText(CanvasCopy.Draw), CanvasChromeIcon.DRAW, {
+                onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.DRAW))
+            }, trailing = true)
             InsertionPanel(state, onEvent, listOf(CanvasAddKind.TEXT, CanvasAddKind.NOTE, CanvasAddKind.STICKER))
             CanvasMenuDivider()
             CanvasMenuRow(canvasText(CanvasCopy.Shapes), CanvasChromeIcon.SHAPES, { section = InsertSection.SHAPES }, trailing = true)
@@ -311,8 +272,3 @@ private fun CanvasAddKind.menuIcon(): CanvasChromeIcon =
         CanvasAddKind.ARROW -> CanvasChromeIcon.ARROW
         CanvasAddKind.FRAME -> CanvasChromeIcon.FRAME
     }
-
-private val drawingColorChoices = listOf(0xFFF2F1EB, 0xFFA9F4C5, 0xFF93ACFF, 0xFFFF8E91, 0xFFF7D28C, 0xFF080D0B)
-private const val COLOR_HEX_RADIX = 16
-private const val COLOR_HEX_DIGITS = 6
-private const val UNSELECTED_COLOR_BORDER_ARGB = 0xFF49534E

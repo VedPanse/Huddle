@@ -1,7 +1,6 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
 import com.benasher44.uuid.uuid4
-import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.domain.canvas.CanvasHost
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
@@ -22,7 +21,7 @@ internal class CanvasOperationFeedback(
         intentId: String?,
         room: CanvasRoomContext,
         apply: suspend (CanvasOperation, String) -> Unit,
-        send: suspend (String, CanvasWireMessage) -> Unit,
+        send: suspend (String, CanvasOperation, Boolean) -> Unit,
     ) {
         check(room.activityId.isNotEmpty() && state.value.ready) { "Refresh the canvas before editing." }
         val operation = CanvasOperation(uuid4().toString(), state.value.document.generation, command)
@@ -30,7 +29,7 @@ internal class CanvasOperationFeedback(
         if (room.isHost) {
             apply(operation, room.selfId)
         } else {
-            send(requireNotNull(room.hostEndpoint), CanvasOperationRequest(room.activityId, CanvasDocumentCodec.encodeOperation(operation)))
+            send(requireNotNull(room.hostEndpoint), operation, false)
         }
     }
 

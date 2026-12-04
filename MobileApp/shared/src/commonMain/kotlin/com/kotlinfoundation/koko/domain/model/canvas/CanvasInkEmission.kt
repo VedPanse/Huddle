@@ -14,4 +14,5 @@ data class CanvasInkEmission(
     val element: CanvasElement? = null,
     val gameId: String? = null,
     val turnIndex: Int? = null,
+    val finishSequence: Long? = null,
 )

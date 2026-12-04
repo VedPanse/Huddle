@@ -1,0 +1,64 @@
+--- a/connections/swift/NearbyCoreAdapter/Sources/GNCCoreAdapter.mm
++++ b/connections/swift/NearbyCoreAdapter/Sources/GNCCoreAdapter.mm
+@@ -16,12 +16,15 @@
+ 
+ #import <Foundation/Foundation.h>
+ 
++#include <cstdio>
+ #include <memory>
+ #include <string>
+ #include <utility>
+ #include <vector>
+ 
+ #include "connections/core.h"
++#include "connections/implementation/flags/nearby_connections_feature_flags.h"
++#include "internal/flags/nearby_flags.h"
+ 
+ #import "connections/swift/NearbyCoreAdapter/Sources/GNCAdvertisingOptions+CppConversions.h"
+ #import "connections/swift/NearbyCoreAdapter/Sources/GNCConnectionOptions+CppConversions.h"
+@@ -121,6 +124,17 @@
+ - (instancetype)init {
+   self = [super init];
+   if (self) {
++#if DEBUG
++    // Diagnostic A/B on a fresh process; no runtime switch on an admitted link.
++    NSString *trial = NSProcessInfo.processInfo.environment[@"HUDDLE_BLE_CHANNEL_TRIAL"];
++    if ([trial isEqualToString:@"candidate"] || [trial isEqualToString:@"baseline"]) {
++      const bool candidate = [trial isEqualToString:@"candidate"];
++      nearby::NearbyFlags::GetInstance().OverrideBoolFlagValue(
++          nearby::connections::config_package_nearby::nearby_connections_feature::kEnableBleL2cap,
++          candidate);
++      std::fprintf(stderr, "huddle_channel trial=%s\n", candidate ? "candidate" : "baseline");
++    }
++#endif
+     _serviceControllerRouter = std::make_unique<ServiceControllerRouter>();
+     _core = std::make_unique<Core>(_serviceControllerRouter.get());
+   }
+--- a/connections/implementation/base_endpoint_channel.cc
++++ b/connections/implementation/base_endpoint_channel.cc
+@@ -18,6 +18,8 @@
+ #include <climits>
+ #include <cstddef>
+ #include <cstdint>
++#include <cstdio>
++#include <cstdlib>
+ #include <memory>
+ #include <string>
+ #include <utility>
+@@ -355,6 +357,16 @@
+     std::shared_ptr<EncryptionContext> context) {
+   absl::MutexLock crypto_lock(crypto_mutex_);
+   crypto_context_ = context;
++#if DEBUG
++  const char* trial = std::getenv("HUDDLE_BLE_CHANNEL_TRIAL");
++  if (context && trial != nullptr &&
++      (absl::string_view(trial) == "candidate" || absl::string_view(trial) == "baseline")) {
++    const auto medium = GetMedium();
++    if (medium == BLE || medium == BLE_L2CAP) {
++      std::fprintf(stderr, "huddle_channel encrypted=%s\n", medium == BLE_L2CAP ? "l2cap" : "gatt");
++    }
++  }
++#endif
+ }
+ 
+ void BaseEndpointChannel::DisableEncryption() {

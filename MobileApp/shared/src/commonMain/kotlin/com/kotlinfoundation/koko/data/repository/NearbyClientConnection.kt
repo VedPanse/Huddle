@@ -91,7 +91,7 @@ internal class NearbyClientConnection(
         ownProfile: () -> PeerProfile,
     ) {
         activity.requireHost(person, update.activityId)
-        require(activity.credential.isNotEmpty()) { "Accept the studio invitation before opening its canvas." }
+        require(activity.credential.isNotEmpty()) { "Accept the invitation before opening the canvas." }
         val phase = update.phase.asActivityPhase()
         if (phase == NearbyActivityPhase.CANVAS && activity.openCanvas()) {
             canvas.configureClient(activity, ownProfile().id, roomState.value)

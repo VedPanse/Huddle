@@ -16,9 +16,10 @@ import kotlinx.coroutines.launch
 internal class SerialDeliveryFixture(
     scope: CoroutineScope,
     nowMillis: () -> Long,
+    frameCostMillis: (Int) -> Long = { it + SerialSdkTransport.FRAME_OVERHEAD_MILLIS },
     capture: (String, NearbyMessage) -> NearbyOutboundGuard = { _, _ -> NearbyOutboundGuard { true } },
 ) {
-    val native = SerialSdkTransport(scope, nowMillis)
+    val native = SerialSdkTransport(scope, nowMillis, frameCostMillis)
     val diagnostics = NearbyDiagnostics()
     val failures = mutableListOf<Throwable>()
     val scheduler = NearbyOutboundScheduler(
@@ -43,7 +44,11 @@ internal class SerialDeliveryFixture(
 }
 
 /** One FCFS byte executor models the pinned SDK, including sends waiting invisibly behind another peer. */
-internal class SerialSdkTransport(scope: CoroutineScope, private val nowMillis: () -> Long) : NearbyTransport {
+internal class SerialSdkTransport(
+    scope: CoroutineScope,
+    private val nowMillis: () -> Long,
+    frameCostMillis: (Int) -> Long,
+) : NearbyTransport {
     override val isSupported = true
     override val maximumConcurrentSends = 1
     override val events = emptyFlow<NearbyTransportEvent>()
@@ -67,7 +72,7 @@ internal class SerialSdkTransport(scope: CoroutineScope, private val nowMillis: 
                 maximumPhysicallyActive = maxOf(maximumPhysicallyActive, physicallyActive)
                 try {
                     // Byte-proportional virtual cost exposes large-payload head-of-line blocking.
-                    delay(call.bytes.size.toLong() + FRAME_OVERHEAD_MILLIS)
+                    delay(frameCostMillis(call.bytes.size))
                     if (!call.receipt.isActive) continue
                     framer.accept(call.endpoint, call.bytes)?.let { encoded ->
                         val message = NearbyProtocol.decode(encoded)

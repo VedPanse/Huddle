@@ -202,6 +202,34 @@ class CanvasRoomBridgeTest {
         }
 
     @Test
+    fun `a burst of short pen gestures reaches both receivers in pen-up order`() = runTest {
+        val network = BridgeNetwork(this)
+        network.start()
+        val expected = (1L..8L).toList()
+        expected.forEach { ordinal ->
+            val point = CanvasContent.Ink(listOf(CanvasPoint(0.0, 0.0)), 0xFFFFFFFF, 2.0)
+            val stroke = CanvasElement("ink-$ordinal", "alice", CanvasBounds(0.0, 0.0, 40.0, 40.0), point)
+            network.preview("alice", stroke)
+            advanceTimeBy(35)
+            network.preview("alice", stroke.copy(content = point.copy(points = point.points + CanvasPoint(1.0, 1.0))))
+            network.preview("alice", null, finished = true)
+            network.deliver()
+            advanceTimeBy(35)
+        }
+        repeat(10) {
+            network.advancePreviewSlot()
+            network.deliver()
+        }
+        val direct = network.sent.mapNotNull { it.packet as? CanvasPreviewRequest }
+        val relayed = network.sent.filter { it.to == "bob" }.mapNotNull { it.packet as? CanvasPreviewResponse }
+        assertEquals(expected, direct.filter { it.element != null }.map { requireNotNull(it.ink).gestureOrdinal }.distinct())
+        assertEquals(expected, relayed.filter { it.element != null }.map { requireNotNull(it.ink).gestureOrdinal }.distinct())
+        for (stream in listOf(direct.mapNotNull { it.ink }, relayed.mapNotNull { it.ink })) {
+            assertEquals(expected, stream.filter { it.phase == "finished" || it.finishSequence != null }.map { it.gestureOrdinal })
+        }
+    }
+
+    @Test
     fun `a finished gesture keeps its last trailing preview until canonical geometry replaces it`() = runTest {
         val network = BridgeNetwork(this)
         network.start()

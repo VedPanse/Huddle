@@ -5,6 +5,7 @@ import com.kotlinfoundation.koko.data.repository.DrawingSession
 import com.kotlinfoundation.koko.data.repository.NearbyRoomRepository
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
 import com.kotlinfoundation.koko.presentation.canvas.HuddleCanvasRuntime
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -42,15 +43,13 @@ internal class HuddleConnectionActions(
                 true
             }
 
-            HuddleUiEvent.Leave -> {
+            HuddleUiEvent.Leave, is HuddleUiEvent.LeaveAndInvite -> {
                 runAction {
-                    canvas.flush().getOrThrow()
-                    if (input.value.isPrivateCanvas) {
-                        canvas.openLive()
-                        input.update { it.copy(stage = homeStage, isPrivateCanvas = false, selectedHistory = null) }
-                        Result.success(Unit)
-                    } else {
-                        repository.leave().onSuccess { input.update { it.copy(stage = homeStage, isPrivateCanvas = false) } }
+                    input.update { it.copy(isLeavingHuddle = true) }
+                    try {
+                        leave(event as? HuddleUiEvent.LeaveAndInvite)
+                    } finally {
+                        input.update { it.copy(isLeavingHuddle = false) }
                     }
                 }
                 true
@@ -60,6 +59,27 @@ internal class HuddleConnectionActions(
                 false
             }
         }
+
+    private suspend fun leave(next: HuddleUiEvent.LeaveAndInvite?): Result<Unit> {
+        val directory = nearby
+        fun requireCurrentActivity() {
+            if (next != null) require(directory?.peopleState?.value?.activity?.id == next.activityId) {
+                "The current huddle changed. Choose a person again."
+            }
+        }
+        requireCurrentActivity()
+        canvas.onUiEvent(CanvasWorkspaceUiEvent.PointerUp)
+        canvas.flush().getOrThrow()
+        requireCurrentActivity()
+        if (input.value.isPrivateCanvas) {
+            canvas.openLive()
+        } else {
+            repository.leave().getOrThrow()
+        }
+        input.update { it.copy(stage = homeStage, isPrivateCanvas = false, selectedHistory = null) }
+        if (next == null) return Result.success(Unit)
+        return requireNotNull(directory).inviteNewHuddle(next.profileId)
+    }
 
     private suspend fun prepareNewRoom(): Result<Unit> =
         if (repository.state.value.status == RoomConnectionStatus.DISCONNECTED) {

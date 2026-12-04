@@ -8,25 +8,55 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
+import com.kotlinfoundation.koko.domain.model.PeerProfile
+import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
+import com.kotlinfoundation.koko.domain.model.drawing.Participant
+import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryStage
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryState
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPersonUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasViewport
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceScreen
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceSharedState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
+import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleScreen
+import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleStage
+import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiState
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=160")
 @Composable
 @Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CanvasRecoveryWorkspacePhonePreview() {
-    AppTheme { CanvasWorkspaceScreen(recoveryWorkspaceState(compact = true), {}) }
+    RecoveryWorkspace(compact = true)
 }
 
 @Preview(device = "spec:width=1280dp,height=900dp,dpi=160")
 @Composable
 @Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CanvasRecoveryWorkspaceDesktopPreview() {
-    AppTheme { CanvasWorkspaceScreen(recoveryWorkspaceState(compact = false), {}) }
+    RecoveryWorkspace(compact = false)
+}
+
+@Composable
+private fun RecoveryWorkspace(compact: Boolean) {
+    val room = HuddleUiState(
+        stage = HuddleStage.CANVAS,
+        nearby = NearbyPeopleState(profile = PeerProfile("mia", "Mia"), isLoadingProfile = false),
+        room = DrawingRoomState(
+            status = RoomConnectionStatus.DISCONNECTED,
+            participantId = "mia",
+            participants = listOf(Participant("mia", "Mia")),
+        ),
+        recovery = NearbyCrashRecoveryState(
+            stage = NearbyCrashRecoveryStage.WAITING_FOR_QUORUM,
+            availableVoters = 1,
+            requiredVoters = 2,
+        ),
+        workspace = recoveryWorkspaceState(compact),
+    )
+    AppTheme { HuddleScreen(room, {}) }
 }
 
 private fun recoveryWorkspaceState(compact: Boolean): CanvasWorkspaceUiState {
@@ -58,11 +88,11 @@ private fun recoveryWorkspaceState(compact: Boolean): CanvasWorkspaceUiState {
             CanvasViewport(
                 center = CanvasPoint(NOTE_LEFT + NOTE_WIDTH / 2, NOTE_TOP + NOTE_HEIGHT / 2),
                 zoom = if (compact) PHONE_ZOOM else DESKTOP_ZOOM,
-                width = if (compact) PHONE_WIDTH else DESKTOP_WIDTH - DESKTOP_SIDEBAR_WIDTH,
+                width = if (compact) PHONE_WIDTH else DESKTOP_WIDTH,
                 height = if (compact) PHONE_HEIGHT else DESKTOP_HEIGHT,
             ),
-        sidebarVisible = !compact,
         tool = CanvasTool.SELECT,
+        offline = CanvasOfflineUiState(available = true, canCreate = true),
     )
 }
 
@@ -76,6 +106,5 @@ private const val PHONE_WIDTH = 390.0
 private const val PHONE_HEIGHT = 844.0
 private const val DESKTOP_WIDTH = 1280.0
 private const val DESKTOP_HEIGHT = 900.0
-private const val DESKTOP_SIDEBAR_WIDTH = 216.0
 private const val PHONE_ZOOM = 0.7
 private const val DESKTOP_ZOOM = 0.9

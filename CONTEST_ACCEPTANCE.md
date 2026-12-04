@@ -40,7 +40,7 @@ Code and protocol regressions do not verify BLE performance. Update both physica
 | --- | --- | --- |
 | M1 | Foreground Mac/iPhone/iPad discover each other without manual retries. Repeat launch order; measure each direction (initial discovery target p95 ≤10 s). | Initial HDL7 run failed; after fresh installation and the iPhone alert correction, the entrant confirmed all three see one another. Matching HDL8 builds are now installed; repeat discovery/timing not yet recorded. |
 | M2 | Bluetooth off/on and an OS permission wait recover automatically, without replacing a healthy scanner or another person's connection. | Not run on HDL7 |
-| M3 | Invite in each direction; recipient waits in Shared Studio, inviter chooses new or compatible past board, both open the same canonical canvas. | Not run on HDL7 |
+| M3 | Invite in each direction; recipient enters the waiting room, inviter chooses new or compatible past board, both open the same canonical canvas. | Not run on HDL7 |
 | M4 | Draw three-second curves, then simultaneously. Separate local feedback (target ≤2 display frames), first remote ink (p95 <500 ms) and canonical completion (p95 <1 s). Verify full precision and no lingering/cancelled ghosts. | HDL7 Mac/iPad Pencil run lagged about thirty seconds, then froze for recovery; duplicate notices were visible. HDL8 source/native regressions pass and all three apps are updated; fresh physical retest pending. No instrumented percentiles recorded. |
 | M5 | Import a local photo while drawing in both directions. Confirm progress, no spurious election or loss of accepted work, and complete photo bytes after delivery. | Not run on HDL7 |
 | M6 | Repeat disconnect/rejoin and app restart with fresh admission as required; saved work and durable recovery promises remain intact. | Not run on HDL7 |
@@ -57,7 +57,7 @@ Mac/iPhone/iPad were available December 2; their initial mutual discovery was co
 | --- | --- | --- |
 | G1 | Install the same current HDL7 build on all four devices. Record names, OS/builds, host role and actual radio settings with no internet/shared Wi-Fi. Keep all apps foregrounded. | Not run |
 | G2 | Start in different launch orders. Every device eventually shows the other 3 real profiles without a manual search retry, duplicates or disappearing admitted peers. Record each direction's discovery delay and any automatic refresh delay. | Not run |
-| G3 | Invite/accept all three guests. Each invitee waits in Shared Studio while the inviter continues selecting people. | Not run |
+| G3 | Invite/accept all three guests. Each invitee enters the waiting room while the inviter continues selecting people. | Not run |
 | G4 | Open a new huddle, then repeat with a saved huddle containing distinguishable objects. All four receive current content; Android joins with the same canonical state. Record opening delay per guest. | Not run |
 | G5 | Draw/edit on Android and each Apple device. Verify accepted content converges on all four; record first-preview and complete-stroke delay separately. | Not run |
 | G6 | Repeat with Android and an Apple mobile device hosting. Exercise a late acceptance and a temporary disconnect/reconnect without losing accepted content or another peer's connection. | Not run |
@@ -70,7 +70,7 @@ Use fresh test content while retaining existing saved records. For each row reco
 | --- | --- | --- |
 | A1 | Confirm distinct public names/colors and radio settings. Discover each real profile; record elapsed discovery time separately in each direction. | Not run |
 | A2 | Mac invites Android; Android declines. Android receives no board content or accepted archive from that declined invitation. Public profile visibility alone remains allowed. | Not run |
-| A3 | Tap a person and confirm the invitation appears immediately. Accept explicitly: guest shows Shared Studio, host stays on Nearby and can invite others. Choose New huddle or a compatible past board; accepted guests enter automatically, pending guests only after later acceptance. | Not run |
+| A3 | Tap a person and confirm the invitation appears immediately. Accept explicitly: the guest sees the waiting room, host stays on Nearby and can invite others. Choose New huddle or a compatible past board; accepted guests enter automatically, pending guests only after later acceptance. | Not run |
 | A4 | Draw identifiable strokes in both directions, then simultaneously. Confirm full final strokes without duplicates. Pan/zoom one camera; the other stays independent. | Not run |
 | A5 | Add/move a note and shape. Undo your own accepted change. Exercise a competing object edit; undo must not erase another person's later change. | Not run |
 | A6 | Import the local photo, annotate from the other device, crop/move it and explicitly export PNG. Open the saved PNG and verify photo and ink. | Not run |

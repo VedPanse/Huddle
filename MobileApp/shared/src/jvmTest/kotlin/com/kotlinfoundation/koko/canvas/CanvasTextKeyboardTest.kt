@@ -2,10 +2,13 @@ package com.kotlinfoundation.koko.canvas
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -18,11 +21,13 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasEditorController
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceEffect
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceScreen
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceSharedState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.assertIs
 
 @OptIn(ExperimentalTestApi::class)
@@ -43,6 +48,37 @@ class CanvasTextKeyboardTest {
             onNodeWithTag("canvas-text-input").assertDoesNotExist()
             runOnIdle {
                 assertFalse(effects.any { it is CanvasWorkspaceEffect.Commit })
+            }
+        }
+
+    @Test
+    fun `near-black ink stays legible while typing and keeps its color when saved`() =
+        runComposeUiTest {
+            val effects = mutableListOf<CanvasWorkspaceEffect>()
+            val editor = CanvasEditorController(effects::add)
+            val ink = 0xFF090909
+            editor.updateShared(CanvasWorkspaceSharedState(userId = "author", isConnected = true))
+            editor.onUiEvent(CanvasWorkspaceUiEvent.ColorSelected(ink))
+            setContent {
+                val state by editor.uiState.collectAsState()
+                CanvasWorkspaceScreen(state, editor::onUiEvent)
+            }
+            onNodeWithTag("canvas-add-text").performClick()
+            val field = onNodeWithTag("canvas-text-input")
+            field.assertIsFocused().performTextInput("Hello there")
+            val pixels = field.captureToImage().toPixelMap()
+            assertTrue(pixels[pixels.width * 3 / 4, pixels.height / 2].luminance() > 0.9f)
+            val glyphPixels = (2 until pixels.height - 2).sumOf { y ->
+                (2 until pixels.width / 2).count { x -> pixels[x, y].luminance() < 0.1f }
+            }
+            assertTrue(glyphPixels > 40, "Expected the near-black glyphs to be visible on the editing surface")
+            onNodeWithText("Done").performClick()
+            runOnIdle {
+                val added = effects.filterIsInstance<CanvasWorkspaceEffect.Commit>()
+                    .map { it.command }.filterIsInstance<CanvasCommand.Add>().single()
+                val text = assertIs<CanvasContent.Text>(added.element.content)
+                assertEquals("Hello there", text.text)
+                assertEquals(ink, text.colorArgb)
             }
         }
 

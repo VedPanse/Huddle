@@ -7,7 +7,7 @@ Use `../../MobileApp/CANVAS.md` for current detailed behavior and `../../CONTEST
 1. Launch to the dedicated profile page when required by first use or the prototype replay setting. Saved values are prefilled without erasing identity or work. Choose a name, optional local photo and one of six Orbital colors. Existing-profile editing supports Cancel/Back/Escape.
 2. Explain nearby visibility and obtain applicable Bluetooth/nearby consent lazily. Start foreground discovery only when profile, capability and permission permit it. No account, internet, common Wi-Fi, hotspot, code or address is needed.
 3. Show genuine profiles in the Nearby rail and useful empty/error states. A public-profile connection never admits anyone. A private canvas remains available independently of nearby support.
-4. Tap nearby people to send invitations immediately. Accepted guests wait in Shared Studio while the inviter continues inviting and chooses a new board or a past board containing all selected identities. The host’s board choice opens the canvas automatically for accepted guests; late acceptance joins that open board. Pending/declined peers receive no document.
+4. Tap nearby people to send invitations immediately. Accepted guests enter the waiting room while the inviter continues inviting and chooses a new board or a past board containing all selected identities. The host’s board choice opens the canvas automatically for accepted guests; late acceptance joins that open board. Pending/declined peers receive no document.
 
 ## Canvas and games
 

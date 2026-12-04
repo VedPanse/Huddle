@@ -21,22 +21,22 @@ import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiState
 @Preview(device = "spec:width=390dp,height=844dp,dpi=160")
 @Composable
 @Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
-private fun SharedStudioWaitingPhonePreview() = StudioWaitingPreview(host = false)
+private fun WaitingRoomPhonePreview() = StudioWaitingPreview(host = false)
 
 @Preview(device = "spec:width=1200dp,height=840dp,dpi=160")
 @Composable
 @Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
-private fun SharedStudioWaitingDesktopPreview() = StudioWaitingPreview(host = false)
+private fun WaitingRoomDesktopPreview() = StudioWaitingPreview(host = false)
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=160")
 @Composable
 @Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
-private fun InvitingStudioPhonePreview() = StudioWaitingPreview(host = true)
+private fun InvitingPeoplePhonePreview() = StudioWaitingPreview(host = true)
 
 @Preview(device = "spec:width=1200dp,height=840dp,dpi=160")
 @Composable
 @Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
-private fun InvitingStudioDesktopPreview() = StudioWaitingPreview(host = true)
+private fun InvitingPeopleDesktopPreview() = StudioWaitingPreview(host = true)
 
 @Composable
 private fun StudioWaitingPreview(host: Boolean) {

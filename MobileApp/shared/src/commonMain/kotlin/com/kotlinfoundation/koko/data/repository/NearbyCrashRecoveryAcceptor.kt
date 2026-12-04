@@ -42,12 +42,13 @@ internal class NearbyCrashRecoveryAcceptor(
         context.highestObservedBallot = maxOf(ballot, context.highestObservedBallot ?: ballot)
         launchRecovery {
             withTimeout(RECOVERY_BOOTSTRAP_TIMEOUT_MILLIS.milliseconds) { context.votingReady.await() }
-            binding.ready(false, "Choosing a host with the admitted majority…")
+            binding.ready(false, RECOVERING_HOST_MESSAGE)
             val promised = checkpoints.promise(context.configuration.groupId, context.configurationSha256, ballot).getOrThrow()
             operations.withLock {
                 if (context.retired || contexts[context.configuration.groupId] !== context) return@withLock
                 context.install(promised)
-                context.lastLeaderContact = nowMillis()
+                if (context.promisedBallot != ballot) return@withLock
+                context.remoteCampaign.promised(ballot, nowMillis())
                 val reply =
                     RecoveryPromise(
                         context.configuration.groupId,
@@ -112,6 +113,7 @@ internal class NearbyCrashRecoveryAcceptor(
             val pending = NearbyCrashRecoveryIncoming(person.profile.id, message)
             pending.parts = NearbyCrashRecoveryParts(message.payloadBytes, message.payloadSha256)
             context.incoming = pending
+            if (ballot == context.promisedBallot && message.adoption) context.remoteCampaign.progress(ballot, nowMillis())
             if (ballot == context.promisedBallot && message.candidateId == context.leaderProfileId) {
                 context.lastLeaderContact = nowMillis()
                 context.lastProposalProgress = nowMillis()
@@ -147,14 +149,13 @@ internal class NearbyCrashRecoveryAcceptor(
         ballot: CanvasRecoveryBallot,
     ): NearbyCrashRecoveryValue =
         with(owner) {
-            val previous = operations.withLock { requireNotNull(context.row) }
-            val previousValue = NearbyCrashRecoveryCodec.value(previous.acceptedValueJson)
             if (message.adoption) {
                 val source = NearbyCrashRecoveryCodec.value(encoded)
                 val adopted = adoptionValue(source, message.activityId, ballot.candidateId, message.metadata)
                 context.adoptedSource = source
                 adopted
             } else {
+                val (previous, previousValue) = operations.withLock { requireNotNull(context.row) to requireNotNull(context.value) }
                 require(previous.acceptedValueSha256 == message.previousSha256) { "The voting checkpoint needs a full refresh." }
                 require(previousValue.terminal == null) { "This voting group has closed." }
                 if (previousValue.sources.isNotEmpty()) {
@@ -182,7 +183,8 @@ internal class NearbyCrashRecoveryAcceptor(
             require(configuration.parentGroupId == message.groupId)
             if (!message.adoption) require(configuration.parentValueSha256 == message.previousSha256)
         }
-        require(NearbyCrashRecoveryCodec.hash(value) == message.valueSha256) {
+        val encoded = NearbyCrashRecoveryCodec.value(value)
+        require(canvasSha256(encoded.encodeToByteArray()) == message.valueSha256) {
             "The reconstructed checkpoint does not match its digest."
         }
         return CanvasRecoveryAcceptance(
@@ -191,7 +193,7 @@ internal class NearbyCrashRecoveryAcceptor(
             ballot,
             message.sequence,
             message.previousSha256,
-            NearbyCrashRecoveryCodec.value(value),
+            encoded,
             message.valueSha256,
             if (message.adoption) CanvasRecoveryAcceptanceKind.ADOPT else CanvasRecoveryAcceptanceKind.APPEND,
         )

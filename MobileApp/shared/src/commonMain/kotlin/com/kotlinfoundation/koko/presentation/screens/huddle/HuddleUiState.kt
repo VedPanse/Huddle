@@ -9,6 +9,8 @@ import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingStroke
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryStage
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryState
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
@@ -43,8 +45,14 @@ data class HuddleUiState(
     val draftStroke: DrawingStroke? = null,
     val pendingPreviews: List<DrawingStroke> = emptyList(),
     val isWorking: Boolean = false,
+    val isLeavingHuddle: Boolean = false,
+    val isBrowsingCanvas: Boolean = false,
     val actionError: String? = null,
+    val recovery: NearbyCrashRecoveryState = NearbyCrashRecoveryState(),
 ) {
+    val needsRecoveryPeers: Boolean
+        get() = recovery.stage == NearbyCrashRecoveryStage.WAITING_FOR_QUORUM &&
+            recovery.requiredVoters > 0 && recovery.availableVoters < recovery.requiredVoters
     val isConnected: Boolean get() = room.status == RoomConnectionStatus.CONNECTED
     val hasRoom: Boolean get() = isConnected || room.participants.any { it.id == room.participantId }
     val isWaitingStudio: Boolean get() = nearby?.activity?.phase == NearbyActivityPhase.WAITING
@@ -223,6 +231,8 @@ sealed interface HuddleUiEvent {
     data object Join : HuddleUiEvent
 
     data object Reconnect : HuddleUiEvent
+
+    data class LeaveAndInvite(val activityId: String, val profileId: String) : HuddleUiEvent
 
     data object Leave : HuddleUiEvent
 

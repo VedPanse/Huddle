@@ -66,11 +66,12 @@ class CanvasRoomBridge(
     private var documentReady = true
     private var recoveryFrozen = false
     private val inkSession = CanvasInkSession()
-    private class InkRelay(val cadence: CanvasLatestCadence<Pair<String, CanvasPreviewResponse>>, var latest: CanvasInkEnvelope?)
-    private val relays = linkedMapOf<Pair<String, String?>, InkRelay>()
+    private data class RelayInk(val endpoint: String, val packet: CanvasPreviewResponse)
+    private val relays = linkedMapOf<Pair<String, String?>, CanvasInkCadence<RelayInk>>()
     private var legacyGesture: CanvasInkEmission? = null
     private var legacyOrdinal = 0L
     private val transients = CanvasRoomTransients(mutable, ::context, nowMillis, ::validatePreviewActor, ::ensureTicker)
+    private val submittedInk = CanvasSubmittedInkRelay(::context, { host }, inkSession, transients, send)
     private val media = CanvasRoomMedia(mutable, ::context, assets, send, ::queue, nowMillis, ::ensureTicker, checkpoints)
     private val lineage = CanvasLineageSync(lineageRepository, ::context, ::acceptSnapshot)
     private val games: CanvasRoomGames =
@@ -111,7 +112,7 @@ class CanvasRoomBridge(
             nowMillis = nowMillis,
             deferOperation = { endpoint, operation, actor, acknowledgement ->
                 if (commits.enabled) {
-                    commits.enqueue(operation, actor, endpoint, acknowledgement)
+                    enqueueEdit(operation, actor, endpoint, acknowledgement)
                     true
                 } else {
                     false
@@ -120,6 +121,11 @@ class CanvasRoomBridge(
             rejectOperation = feedback::reject,
             validateInkScope = { endpoint, actor, ink -> inkSession.valid(context(), endpoint, actor, ink) },
             relayInk = ::relayInk,
+            receiveSubmittedInk = { endpoint, packet, scope ->
+                if (!scope.origin || mutable.value.ready) submittedInk.receive(endpoint, packet, scope)
+            },
+            confirmInkSupport = inkSession::confirmSupport,
+            withdrawInk = submittedInk::withdraw,
         ) { acknowledgement -> receipts.complete(acknowledgement) }
 
     private val commits: CanvasReplicatedCommits =
@@ -148,6 +154,7 @@ class CanvasRoomBridge(
             ensureTicker = ::ensureTicker,
             nowMillis = nowMillis,
             rejectLocal = feedback::reject,
+            withdrawInk = submittedInk::withdraw,
         )
 
     private val bulk =
@@ -178,7 +185,7 @@ class CanvasRoomBridge(
             send = send,
             broadcast = { packet -> broadcast(packet) },
             inkMetadata = inkSession::metadata,
-            acceptInk = inkSession::accept,
+            acceptInk = { metadata -> if (inkSession.accept(metadata)) transients.clearInk() },
         )
 
     private val maintenance: CanvasRoomMaintenance =
@@ -290,7 +297,10 @@ class CanvasRoomBridge(
         this.owner = owner
         hostProfileId = owner.id
         members = admitted
-        inkSession.host(admitted, connectionIds)
+        inkSession.host(admitted, connectionIds).forEach {
+            submittedInk.withdrawActor(it)
+            transients.disconnected(it, hostDisconnected = false)
+        }
         mutable.value = mutable.value.copy(wasShared = mutable.value.wasShared || admitted.isNotEmpty())
         games.updateParticipants()
         host?.updateParticipants(admitted.values.map { it.id }.toSet() + owner.id)
@@ -315,6 +325,7 @@ class CanvasRoomBridge(
         val changedHost = hostEndpoint != endpoint || this.hostProfileId != hostProfileId || clientConnectionId != connectionId
         if (changedHost) {
             inkSession.clear()
+            transients.clearInk()
             feedback.clear()
             lineage.reset()
             documentReady = false
@@ -340,7 +351,7 @@ class CanvasRoomBridge(
     suspend fun submit(
         command: CanvasCommand,
         intentId: String? = null,
-    ) = mutex.withLock { feedback.submit(command, intentId, context(), ::apply, send) }
+    ) = mutex.withLock { feedback.submit(command, intentId, context(), ::apply, submittedInk::sendOperation) }
 
     /** Returns a confirmation handle; its receipt must be awaited outside both session mutexes. */
     internal suspend fun beginConfirmed(command: CanvasCommand): CanvasPendingOperation =
@@ -348,7 +359,7 @@ class CanvasRoomBridge(
             check(activityId.isNotEmpty() && mutable.value.ready) { "Refresh the canvas before editing." }
             val operation = CanvasOperation(uuid4().toString(), mutable.value.document.generation, command)
             if (host != null) {
-                if (commits.enabled) return@withLock commits.enqueue(operation, selfId)
+                if (commits.enabled) return@withLock enqueueEdit(operation, selfId)
                 apply(operation, selfId)
                 val document = requireNotNull(host).document
                 CanvasPendingOperation(
@@ -360,10 +371,7 @@ class CanvasRoomBridge(
                 // Every failed/cancelled native send releases its bounded receipt before propagating the failure.
                 @Suppress("TooGenericExceptionCaught")
                 try {
-                    send(
-                        requireNotNull(hostEndpoint),
-                        CanvasOperationRequest(activityId, CanvasDocumentCodec.encodeOperation(operation), requestAck = true),
-                    )
+                    submittedInk.sendOperation(requireNotNull(hostEndpoint), operation, true)
                     CanvasPendingOperation(operation.id, receipt)
                 } catch (error: Exception) {
                     receipts.forget(operation.id)
@@ -437,35 +445,48 @@ class CanvasRoomBridge(
         validatePreviewActor(selfId, emission.gameId, clearing = emission.phase != CanvasInkPhase.UPDATE)
         val ink = inkSession.envelope(emission) ?: return
         require(emission.element == null || emission.element.content is CanvasContent.Ink) { "Only ink has a transient preview." }
-        val encoded = emission.element?.let { CanvasInkPreviewCodec.encode(it, emission.documentId) ?: return }
-        val response = CanvasPreviewResponse(activityId, selfId, encoded, emission.gameId, ink)
-        if (NearbyProtocol.encode(response).size > CanvasInkPreviewCodec.MAX_BYTES) return
+        val encoded = emission.element?.let { CanvasInkPreviewCodec.encode(it, emission.documentId) }
+        val sample = CanvasPreviewResponse(activityId, selfId, encoded, emission.gameId, ink)
+        val response = if ((emission.element == null || encoded != null) && NearbyProtocol.encode(sample).size <= CanvasInkPreviewCodec.MAX_BYTES) {
+            sample
+        } else {
+            val finish = ink.finishSequence ?: return
+            sample.copy(element = null, ink = ink.copy(phase = "finished", sequence = finish, finishSequence = null))
+        }
+        if (response.element != null) transients.noteLocalInk()
         if (host != null) broadcast(response)
-        else hostEndpoint?.let { send(it, CanvasPreviewRequest(activityId, encoded, emission.gameId, ink)) }
+        else hostEndpoint?.let { send(it, CanvasPreviewRequest(activityId, response.element, emission.gameId, response.ink)) }
     }
 
     private fun relayInk(except: String, packet: CanvasPreviewResponse) {
         val key = packet.personId to packet.gameId
         val ink = packet.ink ?: return
-        if (packet.ink?.phase != "update") {
-            val slot = relays[key]
-            if (ink.phase == "cancelled" && slot?.latest?.let { it.scope == ink.scope && it.gestureId == ink.gestureId } == true) {
-                slot.cadence.clear()
-            }
-            scope.launch { mutex.withLock { if (outgoingInkCurrent(packet)) broadcast(packet, except) } }
-        } else {
-            if (key !in relays && relays.size >= MAX_INK_RELAYS) relays.remove(relays.keys.first())?.cadence?.close()
-            val slot = relays.getOrPut(key) {
-                InkRelay(CanvasLatestCadence(scope, PREVIEW_INTERVAL_MILLIS, { (source, latest) ->
-                    mutex.withLock { if (outgoingInkCurrent(latest)) broadcast(latest, source) }
-                }, nowMillis), ink)
-            }
-            slot.latest = ink
-            slot.cadence.offer(except to packet)
+        if (key !in relays && relays.size >= MAX_INK_RELAYS) relays.remove(relays.keys.first())?.close()
+        val cadence = relays.getOrPut(key) {
+            CanvasInkCadence(
+                scope,
+                nowMillis,
+                sameGesture = { a, b -> a.endpoint == b.endpoint && requireNotNull(a.packet.ink).sameGesture(requireNotNull(b.packet.ink)) },
+                seal = { sample, finish ->
+                    (finish.packet.withFinishedOutline(sample.packet) as? CanvasPreviewResponse)?.let { finish.copy(packet = it) }
+                },
+            ) { (source, latest) -> mutex.withLock { if (outgoingInkCurrent(latest)) broadcast(latest, source) } }
         }
+        val value = RelayInk(except, packet)
+        if (ink.phase == "update") cadence.update(value) else cadence.finish(value, cancelled = ink.phase == "cancelled")
     }
 
-    internal fun outgoingInkCurrent(packet: CanvasWireMessage): Boolean {
+    internal fun outgoingInkCurrent(packet: CanvasWireMessage, endpoint: String? = null): Boolean {
+        val submitted = (packet as? CanvasOperationRequest)?.submittedInk
+        if (submitted != null) {
+            val document = mutable.value.document
+            val stream = if (submitted.origin && endpoint != null && endpoint == hostEndpoint) {
+                inkSession.clientSubmissionStream()
+            } else {
+                endpoint?.let(inkSession::submissionStream)
+            }
+            return submitted.streamId == stream && document.id == submitted.documentId && document.generation == submitted.generation
+        }
         if (!inkSession.outgoingCurrent(packet, selfId)) return false
         val (ink, game) = when (packet) {
             is CanvasPreviewRequest -> packet.ink to packet.gameId
@@ -596,7 +617,9 @@ class CanvasRoomBridge(
         packet: CanvasWireMessage,
     ) = mutex.withLock {
         require(packet.activityId == activityId && isAllowed(endpoint)) { "Accept an invitation before accessing this canvas." }
-        receiver.receive(endpoint, packet)
+        val previousGames = mutable.value.gameDocuments
+        packet.dispatchCanvasFrames { receiver.receive(endpoint, it) }
+        transients.synchronizeGames(previousGames)
     }
 
     suspend fun game(
@@ -610,7 +633,9 @@ class CanvasRoomBridge(
             // Canonical relay boundary maps any rejected operation/transfer to existing error state; cancellation is rethrown.
             @Suppress("TooGenericExceptionCaught")
             try {
+                val previousGames = mutable.value.gameDocuments
                 games.action(selfId, request)
+                transients.synchronizeGames(previousGames)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 mutable.value = mutable.value.copy(error = error.message?.take(MAX_REJECTION_LENGTH) ?: "This game action was rejected.")
@@ -627,7 +652,8 @@ class CanvasRoomBridge(
         assembler.forget(endpoint)
         val hostDisconnected = host == null && endpoint == hostEndpoint
         members[endpoint]?.id?.let { actor ->
-            relays.keys.filter { it.first == actor }.forEach { relays.remove(it)?.cadence?.close() }
+            submittedInk.withdrawActor(actor)
+            relays.keys.filter { it.first == actor }.forEach { relays.remove(it)?.close() }
         }
         if (hostDisconnected) inkSession.clear()
         if (hostDisconnected) receipts.clear()
@@ -664,7 +690,7 @@ class CanvasRoomBridge(
         media.clear()
         transients.clear()
         inkSession.clear()
-        relays.values.forEach { it.cadence.close() }
+        relays.values.forEach { it.close() }
         relays.clear()
         legacyGesture = null
         legacyOrdinal = 0
@@ -715,7 +741,7 @@ class CanvasRoomBridge(
         actor: String,
     ) {
         if (commits.enabled) {
-            commits.enqueue(operation, actor)
+            enqueueEdit(operation, actor)
             return
         }
         val authority = requireNotNull(host)
@@ -735,18 +761,33 @@ class CanvasRoomBridge(
         ensureTicker()
     }
 
+    /** Ownership precedes display. The queued request is independently revalidated against its eventual canonical base. */
+    private suspend fun enqueueEdit(
+        operation: CanvasOperation,
+        actor: String,
+        endpoint: String? = null,
+        acknowledgement: Boolean = false,
+    ): CanvasPendingOperation {
+        val pending = commits.enqueue(operation, actor, endpoint, acknowledgement)
+        submittedInk.submitted(operation, actor)
+        return pending
+    }
+
     private suspend fun publishAccepted(
         operation: CanvasOperation,
         previous: CanvasDocument,
         next: CanvasDocument,
         previousLeases: Map<String, String>,
     ) {
-        documents.publishAccepted(operation, previous, next, previousLeases)
+        if (operation.command !is CanvasCommand.Add) transients.recordRemovals(previous, next)
         transients.synchronizeCanonical()
+        documents.publishAccepted(operation, previous, next, previousLeases)
     }
 
     private suspend fun acceptDelta(packet: CanvasDeltaResponse) {
+        val previous = mutable.value.document
         documents.acceptDelta(packet)
+        if (packet.deleted.isNotEmpty()) transients.recordRemovals(previous, mutable.value.document)
         transients.synchronizeCanonical()
     }
 
@@ -765,8 +806,14 @@ class CanvasRoomBridge(
         doc: CanvasDocument,
         metadata: CanvasSnapshotMetadataResponse,
     ) {
+        val previous = mutable.value.document
         documents.acceptSnapshot(doc, metadata)
+        transients.recordRemovals(previous, mutable.value.document)
         transients.synchronizeCanonical()
+        val stream = inkSession.clientSubmissionStream()
+        if (stream != null && stream == metadata.inkConnection) {
+            submittedInk.confirmSupport(requireNotNull(hostEndpoint), stream)
+        }
     }
 
     private fun validatePreviewActor(

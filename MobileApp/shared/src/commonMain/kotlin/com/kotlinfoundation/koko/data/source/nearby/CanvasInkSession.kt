@@ -7,27 +7,46 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Process-local public nonces scope ink to a private, current admission without exposing its credential. */
 internal class CanvasInkSession {
-    private data class Peer(val actor: String, val incarnation: Long, val token: String)
+    private data class Peer(val actor: String, val incarnation: Long, val token: String, val submittedInk: Boolean = false)
     private data class Binding(val authority: String = "", val self: String = "", val peers: Map<String, Peer> = emptyMap())
     private val binding = MutableStateFlow(Binding())
 
     fun clear() { binding.value = Binding() }
 
-    fun host(members: Map<String, Participant>, incarnations: Map<String, Long>) {
+    fun host(members: Map<String, Participant>, incarnations: Map<String, Long>): Set<String> {
         val previous = binding.value
         val peers = members.mapValues { (endpoint, person) ->
             val incarnation = incarnations[endpoint] ?: 0L
             previous.peers[endpoint]?.takeIf { it.actor == person.id && it.incarnation == incarnation }
                 ?: Peer(person.id, incarnation, token())
         }
-        binding.value = Binding(previous.authority.ifEmpty(::token), previous.self.ifEmpty(::token), peers)
+        binding.value = Binding(previous.authority.ifEmpty { token().replaceRange(12, 13, "8") }, previous.self.ifEmpty(::token), peers)
+        return previous.peers.filter { (endpoint, peer) -> peers[endpoint] != peer }.values.mapTo(mutableSetOf()) { it.actor }
     }
 
     fun metadata(endpoint: String): Pair<String, String> = binding.value.let { it.authority to it.peers.getValue(endpoint).token }
 
-    fun accept(metadata: CanvasSnapshotMetadataResponse) {
+    // Earlier HDL12 authorities always used UUIDv4. UUIDv8 advertises this optional ink encoding
+    // without adding a field to the strictly decoded legacy snapshot. Admission is checked separately.
+    fun clientSubmissionStream(): String? = binding.value.takeIf { it.authority.getOrNull(12) == '8' }?.self
+
+    fun confirmSupport(endpoint: String, stream: String) {
+        val current = binding.value
+        val peer = current.peers[endpoint] ?: return
+        if (!peer.submittedInk && peer.token == stream) {
+            binding.value = current.copy(peers = current.peers + (endpoint to peer.copy(submittedInk = true)))
+        }
+    }
+
+    fun submissionStream(endpoint: String): String? = binding.value.peers[endpoint]?.takeIf { it.submittedInk }?.token
+
+    fun acceptsSubmission(streamId: String): Boolean = streamId.isNotEmpty() && streamId == binding.value.self
+
+    fun accept(metadata: CanvasSnapshotMetadataResponse): Boolean {
         require(validToken(metadata.inkAuthority) && validToken(metadata.inkConnection)) { "Refresh this huddle's ink session." }
+        val previous = binding.value
         binding.value = Binding(metadata.inkAuthority, metadata.inkConnection)
+        return previous.authority != metadata.inkAuthority || previous.self != metadata.inkConnection
     }
 
     fun envelope(emission: CanvasInkEmission): CanvasInkEnvelope? {
@@ -35,7 +54,7 @@ internal class CanvasInkSession {
         if (session.authority.isEmpty() || session.self.isEmpty()) return null
         return CanvasInkEnvelope(
             CanvasInkScope(emission.documentId, emission.generation, session.authority, session.self, emission.turnIndex),
-            emission.gestureId, emission.gestureOrdinal, emission.sequence, emission.phase.name.lowercase(),
+            emission.gestureId, emission.gestureOrdinal, emission.sequence, emission.phase.name.lowercase(), emission.finishSequence,
         )
     }
 

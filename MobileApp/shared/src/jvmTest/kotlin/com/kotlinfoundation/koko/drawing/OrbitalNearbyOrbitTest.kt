@@ -150,6 +150,8 @@ class OrbitalNearbyOrbitTest {
         onNodeWithTag("canvas-board-menu").performClick()
         mainClock.advanceTimeBy(100)
         onNodeWithText("Leave huddle").performClick()
+        mainClock.advanceTimeBy(100)
+        onNodeWithTag("confirm-session-departure").performClick()
         mainClock.advanceTimeBy(200)
         onNodeWithTag("nearby-center-orb").assertIsDisplayed()
         onNodeWithTag("huddle_canvas").assertDoesNotExist()

@@ -1,5 +1,10 @@
 package com.kotlinfoundation.koko.presentation.screens.huddle
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,9 +33,10 @@ internal fun HuddleHistoryScene(
     notice: CanvasWorkspaceNotice? = null,
 ) {
     if (uiState.selectedHistory == null) {
+        val headerInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
         Column(scene) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().windowInsetsPadding(headerInsets).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(
@@ -51,6 +57,7 @@ internal fun HuddleHistoryScene(
                 uiState = uiState.workspace,
                 onUiEvent = { onUiEvent(HuddleUiEvent.Workspace(it)) },
                 modifier = Modifier.weight(1f),
+                safeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                 notice = notice,
             )
         }

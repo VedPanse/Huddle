@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -158,6 +159,7 @@ private fun canInvokeInvitationAction(
     action: HuddleUiEvent?,
 ): Boolean {
     if (state.isWorking || action == null) return false
+    if (state.nearby?.activity?.phase == NearbyActivityPhase.CANVAS) return !person.pending
     return if (action is HuddleUiEvent.RemoveWaitingInvitee) {
         person.status != NearbyInvitationStatus.SENDING
     } else {

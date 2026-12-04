@@ -9,6 +9,7 @@ import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddK
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTextEditor
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameScoreUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameUiState
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasRuler
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPersonUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasViewport
@@ -54,7 +55,7 @@ internal fun canvasWorkspacePreviewState(compact: Boolean = false): CanvasWorksp
                         y = 430.0,
                     ),
                 zoom = if (compact) 0.34 else 0.78,
-                width = if (compact) 390.0 else 1064.0,
+                width = if (compact) 390.0 else 1280.0,
                 height = if (compact) 844.0 else 860.0,
             ),
         tool = CanvasTool.DRAW,
@@ -110,6 +111,21 @@ private fun CanvasWorkspaceGamePreview() {
 private fun CanvasWorkspaceTabletPreview() {
     val state = canvasWorkspacePreviewState()
     CanvasWorkspaceScreen(state.copy(viewport = state.viewport.copy(width = 820.0, height = 600.0, zoom = 0.55)), {})
+}
+
+@Preview(device = "spec:width=820dp,height=600dp,dpi=160")
+@Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
+private fun CanvasRulerPreview() {
+    val state = canvasWorkspacePreviewState()
+    CanvasWorkspaceScreen(
+        state.copy(
+            viewport = state.viewport.copy(width = 820.0, height = 600.0),
+            ruler = CanvasRuler(center = CanvasPoint(410.0, 340.0), angleDegrees = 11.0),
+            drawModeEnabled = true,
+        ),
+        {},
+    )
 }
 
 @Preview(device = "spec:width=320dp,height=640dp,dpi=160", fontScale = 1.3f)

@@ -122,6 +122,46 @@ class HuddleCanvasBackNavigationTest {
         }
 
     @Test
+    fun `switch saves the old canvas and invites the chosen identity to a new waiting studio`() =
+        runTest {
+            withCanvasBackRoom(hostView = false) {
+                val third = network.node("ipad")
+                open()
+                third.discover()
+                runCurrent()
+                val old = activityId
+                val original = accepted
+                back()
+                viewModel.onUiEvent(HuddleUiEvent.LeaveAndInvite(old, third.id))
+                runCurrent()
+                assertEquals(original, savedDocument(old))
+                val waiting = assertNotNull(selected.repository.peopleState.value.activity)
+                assertTrue(waiting.id != old)
+                assertEquals(selected.id, waiting.hostProfileId)
+                assertEquals(selected.id, assertNotNull(third.repository.peopleState.value.invitation).from.profile.id)
+                assertEquals(HuddleStage.NEARBY, state.stage)
+            }
+        }
+
+    @Test
+    fun `failed save or stale switch confirmation keeps the current admission`() =
+        runTest {
+            withCanvasBackRoom {
+                open()
+                val old = activityId
+                viewModel.onUiEvent(HuddleUiEvent.LeaveAndInvite("past-room", guest.id))
+                runCurrent()
+                assertRoomRetained(old)
+                dao.failWrites = true
+                viewModel.onUiEvent(HuddleUiEvent.LeaveAndInvite(old, guest.id))
+                runCurrent()
+                assertRoomRetained(old)
+                assertFalse(state.isLeavingHuddle)
+                assertTrue(state.actionError?.contains("Storage unavailable") == true)
+            }
+        }
+
+    @Test
     fun `private draft back retries a failed save then restores the existing live huddle`() =
         runTest {
             withCanvasBackRoom {

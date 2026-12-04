@@ -15,6 +15,7 @@ import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOffl
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPngRenderer
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasRuler
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasViewport
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceEffect
@@ -111,17 +112,18 @@ class CanvasEditorController(
 
                 is CanvasWorkspaceUiEvent.CancelFileAction, is CanvasWorkspaceUiEvent.RetryFileAction,
                 is CanvasWorkspaceUiEvent.DismissFileAction, is CanvasWorkspaceUiEvent.RendererReady,
-                is CanvasWorkspaceUiEvent.SelectElement, is CanvasWorkspaceUiEvent.SidebarVisibilityChanged,
+                is CanvasWorkspaceUiEvent.SelectElement,
                 -> lifecycleAndSelection(event)
 
                 is CanvasWorkspaceUiEvent.ToolSelected, is CanvasWorkspaceUiEvent.PanelSelected,
-                is CanvasWorkspaceUiEvent.SizeChanged,
+                CanvasWorkspaceUiEvent.ToggleDrawMode, is CanvasWorkspaceUiEvent.SizeChanged,
                 -> toolMode(event)
 
+                is CanvasWorkspaceUiEvent.BeginRotation, is CanvasWorkspaceUiEvent.RotationChanged, is CanvasWorkspaceUiEvent.RulerPositionChanged,
                 is CanvasWorkspaceUiEvent.Navigate, is CanvasWorkspaceUiEvent.PointerDown,
                 is CanvasWorkspaceUiEvent.PointerMoved, is CanvasWorkspaceUiEvent.PointerSamples, CanvasWorkspaceUiEvent.PointerUp,
                 CanvasWorkspaceUiEvent.CancelGesture, is CanvasWorkspaceUiEvent.Hover,
-                is CanvasWorkspaceUiEvent.ColorSelected, is CanvasWorkspaceUiEvent.WidthSelected,
+                is CanvasWorkspaceUiEvent.ColorSelected, is CanvasWorkspaceUiEvent.WidthSelected, is CanvasWorkspaceUiEvent.EraserSizeSelected,
                 -> pointer(event)
 
                 is CanvasWorkspaceUiEvent.Add, is CanvasWorkspaceUiEvent.AddTemplate,
@@ -187,10 +189,6 @@ class CanvasEditorController(
                         }
                     }
 
-                    is CanvasWorkspaceUiEvent.SidebarVisibilityChanged -> {
-                        change { it.copy(sidebarVisible = event.visible) }
-                    }
-
                     else -> {
                         return@with false
                     }
@@ -201,17 +199,15 @@ class CanvasEditorController(
         private fun toolMode(event: CanvasWorkspaceUiEvent): Boolean =
             with(owner) {
                 when (event) {
+                    CanvasWorkspaceUiEvent.ToggleDrawMode -> {
+                        val state = mutableState.value
+                        val enable = !state.drawModeEnabled
+                        val tool = if (enable && state.canEdit && state.shared.isConnected) state.lastInstrument else CanvasTool.SELECT
+                        selectTool(tool, enable)
+                    }
+
                     is CanvasWorkspaceUiEvent.ToolSelected -> {
-                        gestures.cancelGesture()
-                        if (event.tool != CanvasTool.SELECT) objects.releaseSelection()
-                        change {
-                            it.copy(
-                                tool = event.tool,
-                                selection = if (event.tool == CanvasTool.SELECT) it.selection else emptySet(),
-                                panel = CanvasPanel.NONE,
-                                followPersonId = null,
-                            )
-                        }
+                        selectTool(event.tool, event.tool.isTrayInstrument || mutableState.value.drawModeEnabled)
                     }
 
                     is CanvasWorkspaceUiEvent.PanelSelected -> {
@@ -235,9 +231,18 @@ class CanvasEditorController(
                     }
 
                     is CanvasWorkspaceUiEvent.SizeChanged -> {
-                        if (event.width > 0 && event.height > 0) {
+                        val viewport = mutableState.value.viewport
+                        if (event.width > 0 && event.height > 0 && (event.width != viewport.width || event.height != viewport.height)) {
                             gestures.cancelGesture()
-                            change { it.copy(viewport = it.viewport.copy(width = event.width, height = event.height)) }
+                            change {
+                                val guide = it.ruler?.let { ruler ->
+                                    ruler.copy(center = CanvasPoint(
+                                        ruler.center.x * event.width / viewport.width,
+                                        ruler.center.y * event.height / viewport.height,
+                                    ))
+                                }
+                                it.copy(viewport = it.viewport.copy(width = event.width, height = event.height), ruler = guide)
+                            }
                         }
                     }
 
@@ -254,6 +259,14 @@ class CanvasEditorController(
                     is CanvasWorkspaceUiEvent.Navigate -> {
                         navigate(event)
                     }
+
+                    is CanvasWorkspaceUiEvent.RulerPositionChanged -> change {
+                        if (it.ruler != null && it.drawModeEnabled) it.copy(ruler = event.ruler) else it
+                    }
+
+                    is CanvasWorkspaceUiEvent.BeginRotation -> gestures.beginRotation(event.targetIds)
+
+                    is CanvasWorkspaceUiEvent.RotationChanged -> gestures.rotateTo(event.degrees)
 
                     is CanvasWorkspaceUiEvent.PointerDown -> {
                         gestures.pointerDown(event)
@@ -283,6 +296,8 @@ class CanvasEditorController(
                         change { it.copy(colorArgb = event.argb) }
                         objects.editColor(event.argb)
                     }
+
+                    is CanvasWorkspaceUiEvent.EraserSizeSelected -> change { it.copy(eraserSize = event.size) }
 
                     is CanvasWorkspaceUiEvent.WidthSelected -> {
                         change { it.copy(strokeWidth = event.width.coerceIn(1.0, MAX_TOOL_STROKE_WIDTH)) }
@@ -722,6 +737,29 @@ class CanvasEditorController(
 
     private fun presence(point: CanvasPoint?) {
         onEffect(CanvasWorkspaceEffect.PresenceChanged(point, mutableState.value.viewport.bounds))
+    }
+
+    private fun selectTool(tool: CanvasTool, drawModeEnabled: Boolean) {
+        gestures.cancelGesture()
+        if (tool == CanvasTool.RULER) {
+            change {
+                val guide = if (it.ruler == null) CanvasRuler(CanvasPoint(it.viewport.width / 2, it.viewport.height / 2)) else null
+                it.copy(ruler = guide, panel = CanvasPanel.NONE)
+            }
+            return
+        }
+        if (tool != CanvasTool.SELECT) objects.releaseSelection()
+        change {
+            it.copy(
+                tool = tool,
+                drawModeEnabled = drawModeEnabled,
+                eraserMode = if (tool == CanvasTool.ERASER || tool == CanvasTool.PIXEL_ERASER) tool else it.eraserMode,
+                lastInstrument = if (tool.isTrayInstrument) tool else it.lastInstrument,
+                selection = if (tool == CanvasTool.SELECT) it.selection else emptySet(),
+                panel = CanvasPanel.NONE,
+                followPersonId = null,
+            )
+        }
     }
 
     private inline fun change(block: (CanvasWorkspaceUiState) -> CanvasWorkspaceUiState) {

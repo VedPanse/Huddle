@@ -1,261 +1,245 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
-import kotlin.math.min
 
-/** The board's small, persistent tool capsule; brush settings are a separate popover. */
+private val trayTools = listOf(
+    CanvasTool.PEN, CanvasTool.DRAW, CanvasTool.FOUNTAIN_PEN, CanvasTool.HIGHLIGHTER,
+    CanvasTool.ERASER, CanvasTool.REGION_SELECT, CanvasTool.RULER, CanvasTool.BRUSH,
+)
+
+private val compactTrayTools = listOf(
+    CanvasTool.DRAW, CanvasTool.PEN, CanvasTool.HIGHLIGHTER, CanvasTool.ERASER,
+    CanvasTool.REGION_SELECT, CanvasTool.FOUNTAIN_PEN, CanvasTool.RULER, CanvasTool.BRUSH,
+)
+
+/** A single row of life-size instruments. The handle ends disappear behind the capsule lip. */
 @Composable
 internal fun CanvasDrawingToolbar(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val canDraw = state.canEdit && state.shared.isConnected
-    CanvasGlassSurface(modifier.canvasMenuAnchor(CanvasPanel.DRAW).testTag("canvas-dock"), cornerRadius = 27.dp) {
-        Row(
-            Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val editable = state.canEdit && state.shared.isConnected
+    val shell = RoundedCornerShape(52.dp)
+    BoxWithConstraints(modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        val narrow = maxWidth < 680.dp
+        val tools = if (narrow) compactTrayTools else trayTools
+        val inset = if (narrow) 18.dp else 12.dp
+        val instrumentSpace = maxWidth - inset * 2 - 6.dp - 88.dp
+        val slots = if (narrow && instrumentSpace < InstrumentSlotWidth * tools.size) {
+            ((instrumentSpace - InstrumentPeekWidth) / InstrumentSlotWidth).toInt().coerceIn(1, tools.size)
+        } else {
+            tools.size
+        }
+        val height = if (narrow) 94.dp else 102.dp
+        Box(
+            Modifier.canvasMenuAnchor(CanvasPanel.DRAW).testTag("canvas-dock")
+                .clip(shell).background(Color(0xFF202022)).border(0.8.dp, Color(0xFF38383A), shell),
         ) {
-            CanvasChromeIconButton(
-                CanvasChromeIcon.SELECT,
-                canvasText(CanvasCopy.Select),
-                { onEvent(CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.SELECT)) },
-                Modifier.testTag("canvas-tool-select"),
-                selected = state.tool == CanvasTool.SELECT && !state.spacePressed,
-            )
-            CanvasChromeIconButton(
-                CanvasChromeIcon.HAND,
-                canvasText(CanvasCopy.Hand),
-                { onEvent(CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.HAND)) },
-                Modifier.testTag("canvas-tool-hand"),
-                selected = state.tool == CanvasTool.HAND || state.spacePressed,
-            )
-            Box(Modifier.width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.10f)))
-            PaletteDrawTarget(state, onEvent, canDraw)
-            PaletteTapTarget(
-                label = "${canvasText(CanvasCopy.Color)} · ${canvasText(CanvasCopy.Width)}",
-                onClick = { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.DRAW)) },
-                modifier = Modifier.size(44.dp).testTag("canvas-tool-settings"),
-                enabled = canDraw,
-                selected = state.panel == CanvasPanel.DRAW,
+            Row(
+                Modifier.height(height).padding(horizontal = inset),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier
-                        .size(25.dp)
-                        .border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape)
-                        .padding(3.dp)
-                        .clip(CircleShape)
-                        .background(Color(state.colorArgb)),
-                )
+                if (!narrow) {
+                    TrayHistory(state, onEvent, editable)
+                    Spacer(Modifier.width(8.dp))
+                }
+                CanvasInstrumentStrip(tools, slots, state.tool) { tool ->
+                    TrayInstrument(tool, state, onEvent, editable, narrow)
+                }
+                Spacer(Modifier.width(6.dp))
+                if (narrow) {
+                    CanvasTrayColor(state.colorArgb, editable) { onEvent(CanvasWorkspaceUiEvent.ColorSelected(it)) }
+                } else {
+                    CanvasColors(state, onEvent, stacked = true)
+                }
+                if (!narrow || (editable && state.activeGame == null)) {
+                    TrayButton(CanvasChromeIcon.ADD, CanvasCopy.Add, "canvas-dock-add", editable && state.activeGame == null) {
+                        onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.ADD))
+                    }
+                }
+                if (!narrow || !editable || state.activeGame != null) {
+                    TrayButton(CanvasChromeIcon.MORE, CanvasCopy.More, "canvas-tool-settings") {
+                        onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.DRAW))
+                    }
+                }
             }
+            Spacer(
+                Modifier.align(Alignment.TopCenter).padding(top = 5.dp).size(23.dp, 3.dp)
+                    .background(Color(0xFF444446), CircleShape),
+            )
         }
     }
 }
 
 @Composable
-private fun PaletteDrawTarget(
-    state: CanvasWorkspaceUiState,
-    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
-    canDraw: Boolean,
+private fun TrayHistory(state: CanvasWorkspaceUiState, onEvent: (CanvasWorkspaceUiEvent) -> Unit, editable: Boolean) {
+    TrayButton(CanvasChromeIcon.UNDO, CanvasCopy.Undo, "canvas-dock-undo", editable && state.canUndo) {
+        onEvent(CanvasWorkspaceUiEvent.Undo)
+    }
+    TrayButton(CanvasChromeIcon.REDO, CanvasCopy.Redo, "canvas-dock-redo", editable && state.canRedo) {
+        onEvent(CanvasWorkspaceUiEvent.Redo)
+    }
+}
+
+@Composable
+private fun TrayButton(
+    icon: CanvasChromeIcon,
+    label: CanvasCopy,
+    tag: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
 ) {
-    val isDrawing = state.tool in drawingTools
-    val instrument = if (isDrawing) state.tool else CanvasTool.DRAW
-    PaletteTapTarget(
-        label = canvasText(instrument.copy()),
-        onClick = {
-            onEvent(
-                if (isDrawing) {
-                    CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.DRAW)
-                } else {
-                    CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.DRAW)
-                },
-            )
-        },
-        modifier = Modifier.width(76.dp).height(44.dp).testTag("canvas-tool-draw"),
-        enabled = canDraw,
-        selected = isDrawing && !state.spacePressed,
+    val description = canvasText(label)
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).huddlePointer(enabled)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            PaletteInstrument(instrument, Color(state.colorArgb), Modifier.width(48.dp).height(30.dp))
-            PaletteCaret(Modifier.size(10.dp))
+        Box(Modifier.size(31.dp).background(Color(0xFF3B3B3D), CircleShape), contentAlignment = Alignment.Center) {
+            CanvasChromeGlyph(icon, if (enabled) Color.White else Color(0xFF67676A), Modifier.size(18.dp))
         }
     }
 }
 
-/** The three implemented ink tools, presented only while their settings are open. */
+@Composable
+private fun TrayInstrument(
+    tool: CanvasTool,
+    state: CanvasWorkspaceUiState,
+    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    editable: Boolean,
+    narrow: Boolean,
+) {
+    val isEraser = tool == CanvasTool.ERASER
+    val actual = if (isEraser) state.eraserMode else tool
+    val active = if (tool == CanvasTool.RULER) state.ruler != null else state.tool == actual && !state.spacePressed
+    val interactions = remember { MutableInteractionSource() }
+    val hovered by interactions.collectIsHoveredAsState()
+    val drop by animateDpAsState(
+        if (active || (editable && hovered)) 0.dp else if (narrow) 11.dp else 16.dp,
+        animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
+        label = "Instrument height",
+    )
+    var chooseMode by remember { mutableStateOf(false) }
+    val options = canvasText(CanvasCopy.EraserOptions)
+    val label = canvasText(actual.instrumentName())
+    val pick: () -> Unit = {
+        onEvent(
+            if (active && !isEraser && tool != CanvasTool.RULER) CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.DRAW)
+            else CanvasWorkspaceUiEvent.ToolSelected(actual),
+        )
+    }
+    val tap = if (isEraser) {
+        Modifier.combinedClickable(
+            interactionSource = interactions, indication = null,
+            enabled = editable, role = Role.Button, onClick = pick, onDoubleClick = { onEvent(CanvasWorkspaceUiEvent.ToolSelected(actual)); chooseMode = true },
+            onLongClickLabel = options, onLongClick = { chooseMode = true },
+        )
+    } else {
+        Modifier.clickable(interactionSource = interactions, indication = null, enabled = editable, role = Role.Button, onClick = pick)
+    }
+    Box(
+        Modifier.width(InstrumentSlotWidth).height(if (narrow) 92.dp else 100.dp).then(tap).huddlePointer(editable)
+            .testTag("canvas-tool-${tool.name.lowercase()}").semantics {
+                contentDescription = label
+                selected = active
+                if (isEraser && editable) customActions = listOf(CustomAccessibilityAction(options) { chooseMode = true; true })
+            },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        CanvasInstrument(
+            actual, Color(state.colorArgb),
+            Modifier.offset(y = drop).size(28.dp, if (narrow) 82.dp else 91.dp)
+                .testTag("canvas-instrument-art-${tool.name.lowercase()}")
+                .graphicsLayer { alpha = if (editable) 1f else 0.35f },
+        )
+        if (isEraser && editable && chooseMode) {
+            CanvasEraserPicker(
+                mode = actual,
+                size = state.eraserSize,
+                onMode = { mode ->
+                    onEvent(CanvasWorkspaceUiEvent.ToolSelected(mode))
+                },
+                onSize = { size ->
+                    if (!active) onEvent(CanvasWorkspaceUiEvent.ToolSelected(actual))
+                    onEvent(CanvasWorkspaceUiEvent.EraserSizeSelected(size))
+                },
+                onDismiss = { chooseMode = false },
+            )
+        }
+    }
+}
+
 @Composable
 internal fun CanvasBrushPicker(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val canDraw = state.canEdit && state.shared.isConnected
-    Column(modifier.fillMaxWidth()) {
-        drawingTools.forEach { tool ->
-            val label = canvasText(if (tool == CanvasTool.DRAW) CanvasCopy.Pen else tool.copy())
-            PaletteTapTarget(
-                label = label,
-                onClick = { onEvent(CanvasWorkspaceUiEvent.ToolSelected(tool)) },
-                modifier = Modifier.fillMaxWidth().testTag("canvas-brush-${tool.name.lowercase()}"),
-                enabled = canDraw,
-                selected = state.tool == tool,
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PaletteInstrument(tool, Color(state.colorArgb), Modifier.width(38.dp).height(22.dp))
-                    Text(label, Modifier.weight(1f), color = Color(BRUSH_LABEL_ARGB), fontFamily = FontFamily.SansSerif, fontSize = 15.sp)
-                    if (state.tool == tool) Text("✓", color = HuddlePalette.orbital.accent)
-                }
-            }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        listOf(CanvasTool.SELECT to CanvasChromeIcon.SELECT, CanvasTool.HAND to CanvasChromeIcon.HAND).forEach { (tool, icon) ->
+            CanvasMenuRow(canvasText(tool.instrumentName()), icon, { onEvent(CanvasWorkspaceUiEvent.ToolSelected(tool)) },
+                Modifier.testTag("canvas-tool-${tool.name.lowercase()}").semantics { selected = state.tool == tool })
         }
+        CanvasMenuDivider()
     }
 }
 
-private val drawingTools = listOf(CanvasTool.DRAW, CanvasTool.HIGHLIGHTER, CanvasTool.ERASER)
-
-private fun CanvasTool.copy(): CanvasCopy =
-    when (this) {
-        CanvasTool.DRAW -> CanvasCopy.Draw
-        CanvasTool.HIGHLIGHTER -> CanvasCopy.Highlighter
-        CanvasTool.ERASER -> CanvasCopy.Eraser
-        CanvasTool.SELECT -> CanvasCopy.Select
-        CanvasTool.HAND -> CanvasCopy.Hand
-    }
-
-@Composable
-private fun PaletteTapTarget(
-    label: String,
-    onClick: () -> Unit,
-    enabled: Boolean,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val interactions = remember { MutableInteractionSource() }
-    val hovered by interactions.collectIsHoveredAsState()
-    val focused by interactions.collectIsFocusedAsState()
-    val pressed by interactions.collectIsPressedAsState()
-    val highlight =
-        when {
-            !enabled -> Color.Transparent
-            pressed -> Color.White.copy(alpha = 0.14f)
-            hovered || focused -> Color.White.copy(alpha = 0.08f)
-            selected -> HuddlePalette.orbital.accent.copy(alpha = 0.09f)
-            else -> Color.Transparent
-        }
-    Box(
-        modifier
-            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(highlight)
-            .clickable(interactionSource = interactions, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .huddlePointer(enabled)
-            .graphicsLayer { alpha = if (enabled) 1f else DISABLED_INSTRUMENT_ALPHA }
-            .semantics(mergeDescendants = true) {
-                contentDescription = label
-                this.selected = selected
-            },
-        contentAlignment = Alignment.Center,
-        content = content,
-    )
+private fun CanvasTool.instrumentName() = when (this) {
+    CanvasTool.DRAW -> CanvasCopy.Pencil
+    CanvasTool.PEN -> CanvasCopy.Pen
+    CanvasTool.HIGHLIGHTER -> CanvasCopy.Highlighter
+    CanvasTool.ERASER -> CanvasCopy.ObjectEraser
+    CanvasTool.PIXEL_ERASER -> CanvasCopy.PixelEraser
+    CanvasTool.REGION_SELECT -> CanvasCopy.RegionSelect
+    CanvasTool.RULER -> CanvasCopy.Ruler
+    CanvasTool.FOUNTAIN_PEN -> CanvasCopy.FountainPen
+    CanvasTool.BRUSH -> CanvasCopy.Brush
+    CanvasTool.SELECT -> CanvasCopy.Select
+    CanvasTool.HAND -> CanvasCopy.Hand
 }
-
-@Composable
-private fun PaletteInstrument(
-    tool: CanvasTool,
-    ink: Color,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier.clipToBounds()) {
-        val instrumentScale = min(size.width / INSTRUMENT_OPTICAL_WIDTH, size.height / INSTRUMENT_OPTICAL_HEIGHT)
-        withTransform(
-            {
-                translate(
-                    (size.width - INSTRUMENT_OPTICAL_WIDTH * instrumentScale) / 2f,
-                    (size.height - INSTRUMENT_OPTICAL_HEIGHT * instrumentScale) / 2f,
-                )
-                scale(instrumentScale, instrumentScale, pivot = Offset.Zero)
-            },
-        ) {
-            when (tool) {
-                CanvasTool.DRAW -> drawPalettePen(ink)
-                CanvasTool.HIGHLIGHTER -> drawPaletteHighlighter(ink)
-                CanvasTool.ERASER -> drawPaletteEraser()
-                CanvasTool.SELECT, CanvasTool.HAND -> Unit
-            }
-        }
-    }
-}
-
-@Composable
-private fun PaletteCaret(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val path =
-            Path().apply {
-                moveTo(size.width * 0.2f, size.height * 0.4f)
-                lineTo(size.width * 0.5f, size.height * 0.7f)
-                lineTo(size.width * 0.8f, size.height * 0.4f)
-            }
-        drawPath(path, Color(CARET_ARGB), style = Stroke(1.2.dp.toPx(), cap = StrokeCap.Round))
-    }
-}
-
-private const val BRUSH_LABEL_ARGB = 0xFFE9ECEF
-private const val DISABLED_INSTRUMENT_ALPHA = 0.28f
-private const val INSTRUMENT_OPTICAL_WIDTH = 100f
-private const val INSTRUMENT_OPTICAL_HEIGHT = 44f
-private const val CARET_ARGB = 0xFFBDC3C9

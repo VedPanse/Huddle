@@ -2,6 +2,7 @@ import CoreBluetooth
 import Foundation
 import NearbyConnections
 import Shared
+import UIKit
 
 /// The simulator has no physical Bluetooth transport. Creating a driver never starts its radios.
 final class IosNearbyDriverFactoryImpl: NSObject, IosNearbyDriverFactory {
@@ -47,11 +48,11 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
     private var advertiser: Advertiser?
     private var discoverer: Discoverer?
     private var completions: [UUID: Completion] = [:]
-    private var pendingStart: (commandID: UUID, info: Data)?
+    private var pendingStart: UUID?
     private var startCommand: UUID?
     private var requestedInfo: Data?
     private var requestedGeneration: Int64 = 0
-    private var discoveryRequested = false
+    private var discoveryRequested: Bool { requestedInfo != nil }
     private var startupTimeout: DispatchWorkItem?
     private var advertisingReady = false
     private var scanningReady = false
@@ -133,7 +134,6 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
         onMain {
             guard !self.closed else { return }
             self.closed = true
-            self.discoveryRequested = false
             self.requestedInfo = nil
             self.resetSession(notify: false)
             self.bluetooth?.delegate = nil
@@ -150,10 +150,10 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
             }
             if let previous = startCommand { finish(previous, "Nearby discovery was restarted.") }
             startCommand = id
-            discoveryRequested = true
             requestedInfo = info
+            traceRadio("start_requested")
             startupTimeout?.cancel()
-            pendingStart = (id, info)
+            pendingStart = id
             if bluetooth == nil {
                 bluetooth = CBCentralManager(delegate: self, queue: .main,
                                              options: [CBCentralManagerOptionShowPowerAlertKey: false])
@@ -242,29 +242,41 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
     }
 
     private func updateBluetoothState() {
-        guard !closed, discoveryRequested, let bluetooth = bluetooth else { return }
+        guard !closed, let bluetooth = bluetooth else { return }
+        let transition = IosNearbyRadioTransition.next(
+            state: bluetooth.state, authorization: CBManager.authorization, discoveryRequested: discoveryRequested,
+            hasSession: manager != nil, pendingStart: pendingStart != nil,
+            startingOrReady: startCommand != nil || (advertisingReady && scanningReady)
+        )
+        switch transition {
+        case .idle:
+            return
+        case .waitForPermission:
+            reportDiscovery(.waitingPermission)
+            return
+        case .startDiscovery:
+            guard let info = requestedInfo else { return }
+            let id = pendingStart ?? UUID()
+            if pendingStart == nil { completions[id] = { _ in } }
+            startCommand = id
+            pendingStart = nil
+            startDiscovery(info: info, id: id)
+            return
+        case .radioUnavailable:
+            break
+        }
+
         switch bluetooth.state {
         case .poweredOn:
-            guard CBManager.authorization == .allowedAlways else {
-                reportDiscovery(.waitingPermission)
-                return
-            }
-            if pendingStart == nil, let info = requestedInfo, !advertisingReady || !scanningReady {
-                let id = UUID()
-                completions[id] = { _ in }
-                startCommand = id
-                pendingStart = (id, info)
-            }
-            if let start = pendingStart {
-                pendingStart = nil
-                startDiscovery(info: start.info, id: start.commandID)
-            }
+            return
         case .unknown:
             if manager != nil {
                 resetSession(notify: true)
                 finishAll("Bluetooth is restarting.")
             }
-            reportDiscovery(CBManager.authorization == .notDetermined ? .waitingPermission : .waitingRadio)
+            if discoveryRequested {
+                reportDiscovery(CBManager.authorization == .notDetermined ? .waitingPermission : .waitingRadio)
+            }
         case .poweredOff, .unauthorized, .unsupported, .resetting:
             let phase: NearbyDiscoveryPhase = bluetooth.state == .unauthorized ? .waitingPermission : .waitingRadio
             let message: String
@@ -276,17 +288,35 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
             }
             resetSession(notify: true)
             finishAll(message)
-            reportDiscovery(bluetooth.state == .unsupported ? .failed : phase, message, retryable: false)
+            if discoveryRequested {
+                reportDiscovery(bluetooth.state == .unsupported ? .failed : phase, message, retryable: false)
+            }
         @unknown default:
             resetSession(notify: true)
             finishAll("Bluetooth is unavailable on this device.")
-            reportDiscovery(.failed, "Bluetooth is unavailable on this device.", retryable: false)
+            if discoveryRequested { reportDiscovery(.failed, "Bluetooth is unavailable on this device.", retryable: false) }
         }
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         guard central === bluetooth else { return }
+        traceRadio("system_state")
         updateBluetoothState()
+    }
+
+    private func traceRadio(_ action: String) {
+        #if DEBUG
+        let visibility: String
+        switch UIApplication.shared.applicationState {
+        case .active: visibility = "active"
+        case .inactive: visibility = "inactive"
+        case .background: visibility = "background"
+        @unknown default: visibility = "unknown"
+        }
+        NSLog("huddle_radio action=%@ app=%@ state=%ld discovery_requested=%d generation=%lld active_peers=%ld",
+              action, visibility, bluetooth?.state.rawValue ?? -1, discoveryRequested ? 1 : 0,
+              requestedGeneration, activeEndpoints.count)
+        #endif
     }
 
     private func reportDiscovery(_ phase: NearbyDiscoveryPhase, _ message: String? = nil, retryable: Bool = true) {
@@ -370,8 +400,8 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
     }
 
     private func stopDiscovery(id: UUID) {
-        discoveryRequested = false
         requestedInfo = nil
+        traceRadio("stop_requested")
         startupTimeout?.cancel()
         startupTimeout = nil
         advertisingReady = false
@@ -401,7 +431,7 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
 
     /// A fresh scan recovers suppressed/missed Found callbacks without replacing the connection manager.
     private func refreshDiscovery(id: UUID) {
-        guard let discoverer = discoverer, bluetooth?.state == .poweredOn else {
+        guard discoveryRequested, let discoverer = discoverer, bluetooth?.state == .poweredOn else {
             return finish(id, "Turn on Bluetooth and retry nearby discovery.")
         }
         discoveryGeneration += 1
@@ -471,13 +501,13 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
         let transfers = outgoing
         outgoing.removeAll()
         for (id, transfer) in transfers { retire(id); transfer.token.cancel() }
-        for endpoint in activeEndpoints {
+        let disconnected = activeEndpoints
+        let lost = discoveredEndpoints
+        for endpoint in disconnected {
             invitations.removeValue(forKey: endpoint)?(false)
             verifications.removeValue(forKey: endpoint)?(false)
             manager?.disconnect(from: endpoint)
-            if notify { listener?.disconnected(endpointId: endpoint) }
         }
-        if notify { for endpoint in discoveredEndpoints { listener?.lost(endpointId: endpoint) } }
         invitations.removeAll()
         verifications.removeAll()
         connectionAttempts.removeAll()
@@ -488,6 +518,10 @@ private final class IosNearbyDriver: NSObject, NativeNearbyDriver, CBCentralMana
         advertiser = nil
         discoverer = nil
         manager = nil
+        if notify {
+            for endpoint in disconnected { listener?.disconnected(endpointId: endpoint) }
+            for endpoint in lost { listener?.lost(endpointId: endpoint) }
+        }
     }
 
     private func clear(_ endpoint: EndpointID) {

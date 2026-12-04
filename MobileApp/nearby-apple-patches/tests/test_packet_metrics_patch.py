@@ -55,13 +55,16 @@ class WeavePacketMetricsPatchTest(unittest.TestCase):
             actual = digest(source)
             if actual == entry["upstream_sha256"]:
                 states.append("upstream")
-            elif actual == entry["patched_sha256"]:
+            elif actual in (entry["patched_sha256"], entry.get("successor_sha256")):
                 states.append("patched")
             else:
                 raise AssertionError("Unknown pinned metrics source: " + entry["path"])
             target = cls.copy / entry["path"]
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
+            if actual == entry.get("successor_sha256"):
+                close = json.loads((PATCH_ROOT / "socket-close-manifest.json").read_text())
+                apply(cls.copy, PATCH_ROOT / close["patch"], "--reverse", "--include=" + entry["path"])
         if len(set(states)) != 1:
             raise AssertionError("Mixed metrics source states are not silently repaired.")
         if states[0] == "patched":

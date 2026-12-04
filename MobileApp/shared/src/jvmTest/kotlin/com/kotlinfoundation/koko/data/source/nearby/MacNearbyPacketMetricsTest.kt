@@ -6,6 +6,16 @@ import kotlin.test.assertNull
 
 class MacNearbyPacketMetricsTest {
     @Test
+    fun `channel trial accepts only the exact fixed records`() {
+        for (record in listOf("trial=baseline", "trial=candidate", "encrypted=gatt", "encrypted=l2cap")) {
+            val line = "huddle_channel $record"
+            assertEquals(line, macNearbyPacketMetric(line))
+            assertNull(macNearbyPacketMetric("$line endpoint=personal"))
+        }
+        assertNull(macNearbyPacketMetric("huddle_channel encrypted=unknown"))
+    }
+
+    @Test
     fun `only the fixed size only overlay record is forwarded`() {
         val line = "huddle_weave role=peripheral phase=negotiated offered_bytes=0 negotiated_bytes=185 current_bytes=185"
         assertEquals(line, macNearbyPacketMetric(line))

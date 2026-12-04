@@ -10,6 +10,7 @@ import com.kotlinfoundation.koko.data.repository.NearbyRoomRepository
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasReplayCodec
 import com.kotlinfoundation.koko.data.source.nearby.CanvasLatestCadence
+import com.kotlinfoundation.koko.data.source.nearby.monotonicCanvasMillis
 import com.kotlinfoundation.koko.domain.canvas.CanvasHost
 import com.kotlinfoundation.koko.domain.model.CanvasAssetKind
 import com.kotlinfoundation.koko.domain.model.CanvasSavedWork
@@ -59,6 +60,7 @@ internal class HuddleCanvasRuntime(
     private val onHistory: () -> Unit,
     private val onLeave: () -> Unit,
     private val nowEpochMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    inkClock: () -> Long = monotonicCanvasMillis(),
 ) {
     private val actions = RuntimeEffects(this)
     private val projection = RuntimeProjection(this)
@@ -529,7 +531,7 @@ internal class HuddleCanvasRuntime(
         ) {
             actions.safely { nearby?.previewCanvas(emission)?.getOrThrow() }
         }
-    })
+    }, inkClock)
     private val presence = CanvasLatestCadence<CanvasWorkspaceEffect.PresenceChanged>(scope, 500L, { effect ->
         if (!privateMode) actions.safely { nearby?.presenceCanvas(effect.cursor, effect.viewport)?.getOrThrow() }
     })
@@ -711,6 +713,15 @@ internal class HuddleCanvasRuntime(
                 }
             }
         }
+    }
+
+    /** Browsing keeps live edits in the same runtime and admission, even while radio delivery catches up. */
+    suspend fun prepareToBrowse(): Result<Unit> {
+        onUiEvent(CanvasWorkspaceUiEvent.PointerUp)
+        projection.invalidateFileActions()
+        if (privateMode || nearby == null) return flush()
+        val checkpoint = actions.checkpointLive()
+        return if (checkpoint.isFailure) checkpoint else checkpoints.flush()
     }
 
     /** Switching views never replaces the native host's live document. */

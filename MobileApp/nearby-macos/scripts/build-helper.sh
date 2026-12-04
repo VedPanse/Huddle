@@ -16,6 +16,10 @@ swift package --package-path "$package_dir" --scratch-path "$scratch_dir" resolv
 python3 "$package_dir/../scripts/prepare_nearby_apple_sdk.py" --checkout "$scratch_dir/checkouts/nearby"
 python3 "$package_dir/../scripts/prepare_nearby_apple_sdk.py" --checkout "$scratch_dir/checkouts/nearby" \
   --manifest "$package_dir/../nearby-apple-patches/metrics-manifest.json"
+python3 "$package_dir/../scripts/prepare_nearby_apple_sdk.py" --checkout "$scratch_dir/checkouts/nearby" \
+  --manifest "$package_dir/../nearby-apple-patches/channel-trial-manifest.json"
+python3 "$package_dir/../scripts/prepare_nearby_apple_sdk.py" --checkout "$scratch_dir/checkouts/nearby" \
+  --manifest "$package_dir/../nearby-apple-patches/socket-close-manifest.json"
 swift build --package-path "$package_dir" --scratch-path "$scratch_dir" --configuration "$configuration" -j 4
 mkdir -p "$bundle_dir/Contents/MacOS"
 mkdir -p "$bundle_dir/Contents/Resources"

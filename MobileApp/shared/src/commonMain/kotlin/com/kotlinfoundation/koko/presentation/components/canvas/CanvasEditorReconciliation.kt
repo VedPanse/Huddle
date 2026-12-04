@@ -46,6 +46,7 @@ internal fun reconcileCanvasShared(
         current.copy(
             shared = shared,
             optimistic = remaining,
+            ruler = if (changedDocument) null else current.ruler,
             selection = if (changedDocument) emptySet() else beforeCancellation.selection,
             replayIndex = if (changedDocument) null else beforeCancellation.replayIndex,
             galleryRoundIndex = if (changedDocument) null else beforeCancellation.galleryRoundIndex,

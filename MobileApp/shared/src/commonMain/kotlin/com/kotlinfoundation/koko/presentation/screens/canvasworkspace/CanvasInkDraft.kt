@@ -1,6 +1,7 @@
 package com.kotlinfoundation.koko.presentation.screens.canvasworkspace
 
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkNib
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 
@@ -13,6 +14,7 @@ class CanvasInkDraft internal constructor(
     val width: Double,
     val zIndex: Int,
     internal val samples: CanvasInkSamples,
+    val nib: CanvasInkNib = CanvasInkNib.PEN,
 ) {
     val points: List<CanvasPoint> get() = samples
 }

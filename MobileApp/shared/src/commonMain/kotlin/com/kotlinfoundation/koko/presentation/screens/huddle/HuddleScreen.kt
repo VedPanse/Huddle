@@ -1,5 +1,7 @@
 package com.kotlinfoundation.koko.presentation.screens.huddle
 
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -106,6 +108,22 @@ fun HuddleScreen(
     var showCreate by remember { mutableStateOf(false) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val nearby = uiState.nearby
+    val activity = nearby?.activity
+    var departure by remember(activity?.id, uiState.stage) { mutableStateOf<SessionDeparture?>(null) }
+    val route: (HuddleUiEvent) -> Unit = { event ->
+        val target = if (event is HuddleUiEvent.PeerSelected) nearby?.people?.singleOrNull { it.endpointId == event.endpointId } else null
+        val live = activity?.phase == NearbyActivityPhase.CANVAS && !uiState.isPrivateCanvas
+        when {
+            live && (event == HuddleUiEvent.Leave || event == HuddleUiEvent.Workspace(
+                CanvasWorkspaceUiEvent.Leave,
+            )) -> departure = SessionDeparture()
+            live && target != null -> {
+                val canAdd = uiState.isStudioHost && uiState.room.participants.none { it.id == target.profile.id }
+                departure = SessionDeparture(target.profile, canAdd)
+            }
+            else -> onUiEvent(event)
+        }
+    }
     val showProfile =
         uiState.showsProfile()
     val invite: () -> Unit = {
@@ -130,7 +148,7 @@ fun HuddleScreen(
         }
         HuddleScene(
             uiState,
-            onUiEvent,
+            route,
             modifier,
             needsNetworkPermission,
             onRequestNetworkPermission,
@@ -141,7 +159,26 @@ fun HuddleScreen(
             onClear = { confirmClear = true },
             onInvite = invite,
         )
-        if (nearby?.invitation != null) {
+        if (uiState.isLeavingHuddle || uiState.isBrowsingCanvas) {
+            HuddleDepartureProgress(uiState.isLeavingHuddle)
+        } else if (activity != null) {
+            departure?.let { choice ->
+                HuddleDepartureDialog(
+                    choice,
+                    onDismiss = { departure = null },
+                    onAdd = {
+                        departure = null
+                        val current = nearby.people.singleOrNull { it.profile.id == choice.person?.id }
+                        if (current != null) onUiEvent(HuddleUiEvent.PeerSelected(current.endpointId))
+                    },
+                    onConfirm = {
+                        departure = null
+                        onUiEvent(choice.person?.let { HuddleUiEvent.LeaveAndInvite(activity.id, it.id) } ?: HuddleUiEvent.Leave)
+                    },
+                )
+            }
+        }
+        if (nearby?.invitation != null && departure == null && !uiState.isLeavingHuddle) {
             OrbitalPeerInvitation(uiState, onUiEvent)
         }
         if (showInvite && nearby == null) {

@@ -20,10 +20,14 @@ import com.kotlinfoundation.koko.domain.model.PeerProfile
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryStage
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryState
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import com.kotlinfoundation.koko.presentation.components.alerts.HuddleAlertResult
 import com.kotlinfoundation.koko.presentation.components.alerts.HuddleSystemAlertPresenter
 import com.kotlinfoundation.koko.presentation.components.alerts.LocalHuddleSystemAlertPresenter
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiState
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceSharedState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
@@ -91,6 +95,35 @@ class HuddleCanvasNoticeUiTest {
         onNodeWithText(RECOVERY_MESSAGE).assertIsDisplayed()
         onNodeWithText("Dismiss message").performClick()
         assertEquals(1, events.count { it == HuddleUiEvent.Workspace(CanvasWorkspaceUiEvent.DismissError) })
+    }
+
+    @Test
+    fun `only a confirmed missing majority offers an explicit editable private copy`() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        val events = mutableListOf<HuddleUiEvent>()
+        val base = canvasState()
+        var state by mutableStateOf(base.copy(
+            actionError = "Send failed: delivery timeout",
+            workspace = base.workspace.copy(error = null, offline = CanvasOfflineUiState(available = true, canCreate = true)),
+            recovery = NearbyCrashRecoveryState(stage = NearbyCrashRecoveryStage.CAMPAIGNING, availableVoters = 2, requiredVoters = 2),
+        ))
+        setContent { AppTheme { HuddleScreen(state, events::add, Modifier.size(390.dp, 700.dp)) } }
+        mainClock.advanceTimeByFrame()
+        onAllNodesWithTag("huddle-recovery-notice").assertCountEquals(1)
+        onNodeWithText("Shared drawing paused").assertIsDisplayed()
+        onNodeWithText(RECOVERY_MESSAGE).assertIsDisplayed()
+        onNodeWithText("Please try again in a moment.").assertDoesNotExist()
+        val copy = "Continue in a private copy"
+        onNodeWithText(copy).assertDoesNotExist()
+        runOnIdle { state = state.copy(recovery = state.recovery.copy(stage = NearbyCrashRecoveryStage.WAITING_FOR_QUORUM)) }
+        mainClock.advanceTimeByFrame()
+        onNodeWithText(copy).assertDoesNotExist()
+        runOnIdle { state = state.copy(recovery = state.recovery.copy(availableVoters = 1)) }
+        mainClock.advanceTimeByFrame()
+        onNodeWithText(copy).assertIsDisplayed()
+        assertTrue(events.none { (it as? HuddleUiEvent.Workspace)?.event is CanvasOfflineUiEvent.CreateCopy })
+        onNodeWithText(copy).performClick()
+        assertEquals(1, events.count { it == HuddleUiEvent.Workspace(CanvasOfflineUiEvent.CreateCopy("Offline copy")) })
     }
 
     @Test

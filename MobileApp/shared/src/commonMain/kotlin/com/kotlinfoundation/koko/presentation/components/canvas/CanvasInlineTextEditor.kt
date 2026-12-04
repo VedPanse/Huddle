@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,7 +31,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -79,9 +80,12 @@ internal fun CanvasInlineTextEditor(
     )
     val canSave = state.canEdit && state.shared.isConnected && editableTarget && editor.text.isNotBlank()
     val label = canvasText(CanvasCopy.Text)
-    val textSize = ((content?.fontSize ?: DEFAULT_TEXT_FONT_SIZE) * camera.zoom).coerceIn(12.0, 120.0)
+    val textSize = ((content?.fontSize ?: DEFAULT_TEXT_FONT_SIZE) * camera.zoom).coerceIn(16.0, 36.0)
+    val ink = Color(content?.colorArgb ?: state.colorArgb).copy(alpha = 1f)
+    // The document color can match the board, an imported photo, or ink under the insertion point.
+    val paper = if (ink.luminance() < BLACK_WHITE_CONTRAST_CROSSOVER) Color.White else Color.Black
     val textStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = Color(content?.colorArgb ?: state.colorArgb),
+        color = ink,
         fontSize = textSize.sp,
         lineHeight = (textSize * 1.35).sp,
     )
@@ -95,9 +99,10 @@ internal fun CanvasInlineTextEditor(
         // Consume board taps beneath the editor so they cannot draw or move the selected object.
         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
         val edge = 8.dp
-        val width = (bounds.width * camera.zoom).dp.coerceIn(160.dp, (maxWidth - edge * 2).coerceAtLeast(160.dp))
+        val availableWidth = (maxWidth - edge * 2).coerceAtLeast(1.dp)
+        val width = (bounds.width * camera.zoom).dp.coerceIn(minOf(200.dp, availableWidth), availableWidth)
         val availableHeight = (maxHeight - 64.dp).coerceAtLeast(32.dp)
-        val height = (bounds.height * camera.zoom).dp.coerceIn(32.dp, availableHeight)
+        val height = (bounds.height * camera.zoom).dp.coerceIn(minOf(64.dp, availableHeight), availableHeight)
         val maxX = (maxWidth - width - edge).coerceAtLeast(0.dp)
         val maxY = (maxHeight - height - 56.dp).coerceAtLeast(0.dp)
         val x = origin.x.dp.coerceIn(minOf(edge, maxX), maxX)
@@ -111,10 +116,10 @@ internal fun CanvasInlineTextEditor(
                 value = editor.text,
                 onValueChange = { onEvent(CanvasWorkspaceUiEvent.EditorTextChanged(it)) },
                 textStyle = textStyle,
-                cursorBrush = SolidColor(accent),
+                cursorBrush = SolidColor(ink),
                 modifier = Modifier.fillMaxWidth().heightIn(min = minOf(44.dp, height), max = height)
-                    .graphicsLayer { rotationZ = element?.rotationDegrees?.toFloat() ?: 0f }
-                    .border(1.dp, accent)
+                    .background(paper, RoundedCornerShape(6.dp))
+                    .border(1.dp, accent, RoundedCornerShape(6.dp))
                     .focusRequester(focus)
                     .semantics { contentDescription = label }
                     .testTag("canvas-text-input")
@@ -131,7 +136,7 @@ internal fun CanvasInlineTextEditor(
                             }
                             else -> false
                         }
-                    },
+                    }.padding(horizontal = 8.dp, vertical = 4.dp),
             )
             CanvasGlassSurface(cornerRadius = 24.dp) {
                 Row(Modifier.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -161,3 +166,6 @@ private fun InlineTextAction(label: String, onClick: () -> Unit, enabled: Boolea
         )
     }
 }
+
+// At this relative luminance black and white have equal contrast against the ink.
+private const val BLACK_WHITE_CONTRAST_CROSSOVER = 0.179f

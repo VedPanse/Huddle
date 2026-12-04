@@ -81,7 +81,6 @@ internal fun CanvasSelectionTools(
 
 private enum class SelectionSection(val title: CanvasCopy, val icon: CanvasChromeIcon) {
     SIZE(CanvasCopy.Size, CanvasChromeIcon.RESIZE),
-    ROTATE(CanvasCopy.Rotate, CanvasChromeIcon.ROTATE),
     ARRANGE(CanvasCopy.Arrange, CanvasChromeIcon.LAYERS),
 }
 
@@ -179,7 +178,6 @@ private fun SelectionSubmenu(
                 add(CanvasCopy.CropReset to CanvasEditAction.CROP_RESET)
             }
         }
-        SelectionSection.ROTATE -> listOf(CanvasCopy.RotateLeft to CanvasEditAction.ROTATE_LEFT, CanvasCopy.RotateRight to CanvasEditAction.ROTATE_RIGHT)
         SelectionSection.ARRANGE -> buildList {
             add(CanvasCopy.Front to CanvasEditAction.FRONT)
             add(CanvasCopy.Back to CanvasEditAction.BACK)

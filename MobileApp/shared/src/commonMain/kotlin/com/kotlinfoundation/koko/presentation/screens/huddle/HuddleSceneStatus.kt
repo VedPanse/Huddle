@@ -7,6 +7,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
 import com.kotlinfoundation.koko.generated.resources.Res
+import com.kotlinfoundation.koko.generated.resources.canvas_recovery_title
+import com.kotlinfoundation.koko.generated.resources.canvas_recovery_copy
+import com.kotlinfoundation.koko.generated.resources.canvas_offline_default_name
 import com.kotlinfoundation.koko.generated.resources.huddle_allow
 import com.kotlinfoundation.koko.generated.resources.huddle_permission
 import com.kotlinfoundation.koko.generated.resources.huddle_reconnect
@@ -34,6 +37,7 @@ import com.kotlinfoundation.koko.presentation.components.alerts.HuddleNoticeActi
 import com.kotlinfoundation.koko.presentation.components.alerts.HuddleSystemAlert
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasCopy
 import com.kotlinfoundation.koko.presentation.components.canvas.canvasText
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import org.jetbrains.compose.resources.stringResource
 
@@ -92,6 +96,7 @@ internal fun HuddleSceneStatus(
         val restartingSearch = nearby?.isRestartingDiscovery == true && error == nearby.error
         val reopenRequired = nearby?.canRestartDiscovery == false && error == nearby.error
         val (title, body) = when {
+            canvasNotice?.recovering == true -> Res.string.canvas_recovery_title to Res.string.problem_generic_body
             reopenRequired -> Res.string.nearby_stopped_title to Res.string.nearby_reopen_body
             restartingSearch -> Res.string.nearby_resuming_title to Res.string.nearby_resuming_body
             else -> when (problem) {
@@ -110,11 +115,17 @@ internal fun HuddleSceneStatus(
             } else if (retry) {
                 add(HuddleNoticeAction(stringResource(if (restartingSearch) Res.string.nearby_retry_now else Res.string.nearby_retry), { onUiEvent(HuddleUiEvent.StartDiscovery) }, !uiState.isWorking))
             }
-            if (canvasNotice?.fromWorkspace == true) {
+            val offline = uiState.workspace.offline
+            if (canvasNotice?.recovering == true && uiState.needsRecoveryPeers && offline.available && offline.canCreate) {
+                val copyTitle = uiState.workspace.shared.document.title.ifEmpty { stringResource(Res.string.canvas_offline_default_name) }
+                add(HuddleNoticeAction(stringResource(Res.string.canvas_recovery_copy), {
+                    onUiEvent(HuddleUiEvent.Workspace(CanvasOfflineUiEvent.CreateCopy(copyTitle)))
+                }, !offline.isWorking))
+            } else if (canvasNotice?.fromWorkspace == true) {
                 add(HuddleNoticeAction(canvasText(CanvasCopy.ErrorClose), { onUiEvent(HuddleUiEvent.Workspace(CanvasWorkspaceUiEvent.DismissError)) }))
             }
         }
-        val message = if (canvasNotice?.fromWorkspace == true ||
+        val message = if (canvasNotice?.recovering == true || canvasNotice?.fromWorkspace == true ||
             (!restartingSearch && !reopenRequired && problem == HuddleProblem.EXPLAINED)) error else stringResource(body)
         HuddleInlineNotice(
             stringResource(title),

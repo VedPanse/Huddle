@@ -16,7 +16,7 @@ internal fun CanvasInkDraft.element(preview: Boolean = false): CanvasElement {
         } else {
             points.map(bounds::local)
         }
-    return CanvasElement(id, authorId, bounds, CanvasContent.Ink(normalized, colorArgb, width), zIndex = zIndex)
+    return CanvasElement(id, authorId, bounds, CanvasContent.Ink(normalized, colorArgb, width, nib), zIndex = zIndex)
 }
 
 private const val MAX_DRAFT_PREVIEW_POINTS = 16

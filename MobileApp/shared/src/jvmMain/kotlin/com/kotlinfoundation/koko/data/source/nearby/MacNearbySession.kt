@@ -50,7 +50,7 @@ internal class MacNearbySession(
 
     fun drainDiagnostics() {
         // Drain SDK stderr continuously so verbose native logging cannot fill the process pipe.
-        // The SDK may log peer metadata. Forward only the optional overlay's fixed numeric grammar.
+        // The SDK may log peer metadata. Forward only the overlays' allowlisted diagnostic records.
         try {
             val buffer = ByteArray(2_048)
             val line = StringBuilder(160)
@@ -84,7 +84,15 @@ internal fun macNearbyFailureDiagnostic(failure: NearbyTransportEvent.Failure): 
     "native_failure domain=${safeMacNearbyErrorDomain(failure.nativeDomain) ?: "unclassified"} code=${failure.nativeCode ?: "unknown"}"
 
 /** Exact allowlist: no surrounding SDK text, arbitrary labels, identifiers or payload data is retained. */
-internal fun macNearbyPacketMetric(line: String): String? = line.takeIf { WEAVE_PACKET_METRIC.matches(it) }
+internal fun macNearbyPacketMetric(line: String): String? =
+    line.takeIf { it in CHANNEL_TRIAL_RECORDS || WEAVE_PACKET_METRIC.matches(it) }
+
+private val CHANNEL_TRIAL_RECORDS = setOf(
+    "huddle_channel trial=baseline",
+    "huddle_channel trial=candidate",
+    "huddle_channel encrypted=gatt",
+    "huddle_channel encrypted=l2cap",
+)
 
 private val WEAVE_PACKET_METRIC = Regex(
     "huddle_weave role=(central|peripheral) phase=(negotiated|first_data|current_limit_changed) " +

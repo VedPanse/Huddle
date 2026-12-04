@@ -67,7 +67,7 @@ internal class NearbyClientActivity(
         val participants = validateMembers(snapshot.participants.map { it.asDomain() }, selfId)
         val snapshotPhase = requireNotNull(update.phase) { "The activity snapshot has no phase." }.asActivityPhase()
         val board = snapshot.board.asDomain()
-        require(snapshotPhase == NearbyActivityPhase.CANVAS || board.strokes.isEmpty()) { "A waiting studio cannot contain a canvas." }
+        require(snapshotPhase == NearbyActivityPhase.CANVAS || board.strokes.isEmpty()) { "A waiting room cannot contain a canvas." }
         if (snapshotPhase == NearbyActivityPhase.CANVAS) phase = snapshotPhase
         credential = update.resumeCredential
         awaitingSnapshot = false

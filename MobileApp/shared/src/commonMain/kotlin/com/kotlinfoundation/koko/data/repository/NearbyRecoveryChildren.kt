@@ -96,7 +96,7 @@ internal class NearbyRecoveryChildren(
                     leaderProfileId = child.leaderProfileId,
                     requiredVoters = child.configuration.quorum,
                 )
-            binding.ready(false, "The prepared successor is choosing its majority host…")
+            binding.ready(false, RECOVERING_HOST_MESSAGE)
         }
     }
 

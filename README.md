@@ -239,14 +239,14 @@ Create a profile on first use and choose **Start a private canvas**. Add a note,
 
 1. Install matching builds on supported physical devices. Turn Bluetooth on, allow permissions and keep the apps in the foreground.
 2. Choose distinct names and Orbital colors. Public profiles appear in the nearby rail; optional profile photos can arrive separately.
-3. Tap a person to invite them. Declining gives them no canvas access. Accepting opens **Shared studio**, where they wait while you choose the group and board.
+3. Tap a person to invite them. Declining gives them no canvas access. Accepting opens **Waiting room**, where they wait while you choose the group and board.
 4. As inviter, choose **Create huddle** to open **Huddles together**. Select **New huddle** or a compatible past board. Accepted guests enter the canvas automatically. Pending invitees enter after accepting.
 
 A compatible past board includes you and the selected people. It can come from a larger former group without inviting everyone from that group. The old archive stays saved; the new session requires fresh admission.
 
 ### Draw and organize
 
-The bottom toolbar has Select, Hand and drawing tools. Tap the active drawing tool to change its instrument, width or color. Top controls add notes, shapes, text and photos. **Canvas → Add** contains templates, widgets and games. Narrow phones put additional actions in the Canvas menu.
+The bottom tray holds the pencil, pen, fountain pen, highlighter, brush, ruler, region selector and eraser. Double-tap the eraser to choose its mode. The tray’s More menu includes Hand, Select and stroke settings. Top controls add notes, shapes, text and photos. **Canvas → Add** contains templates, widgets and games. Narrow phones put additional actions in the Canvas menu.
 
 To check collaboration, draw on both devices and move a note. Pan one device; the other view should stay where it was. Undo your own accepted change. If someone else's later edit makes that undo unsafe, Huddle leaves their work in place. Open **People** to Jump to another person's view or Follow their camera. Navigating or drawing yourself ends Follow.
 

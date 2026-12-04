@@ -5,6 +5,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCrop
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkNib
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPhotoAdjustments
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasShapeKind
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasWidget
@@ -22,7 +23,10 @@ internal fun CanvasElementDto.asDomain() =
 internal fun CanvasContent.asDto(): CanvasContentDto =
     when (this) {
         is CanvasContent.Ink -> {
-            CanvasContentDto("ink", points = points.map { it.asDto() }, colorArgb = colorArgb, width = width)
+            CanvasContentDto(
+                "ink", points = points.map { it.asDto() }, colorArgb = colorArgb, width = width,
+                nib = nib.takeUnless { it == CanvasInkNib.PEN }?.name, breaks = breaks,
+            )
         }
 
         is CanvasContent.Text -> {
@@ -72,7 +76,10 @@ internal fun CanvasContent.asDto(): CanvasContentDto =
 internal fun CanvasContentDto.asDomain(): CanvasContent =
     when (kind) {
         "ink" -> {
-            CanvasContent.Ink(points.map { it.asDomain() }, requiredCanvasField(colorArgb), requiredCanvasField(width))
+            CanvasContent.Ink(
+                points.map { it.asDomain() }, requiredCanvasField(colorArgb), requiredCanvasField(width),
+                nib = nib?.let(CanvasInkNib::valueOf) ?: CanvasInkNib.PEN, breaks = breaks,
+            )
         }
 
         "text" -> {

@@ -5,6 +5,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -66,13 +69,33 @@ class StudioWaitingScreenTest {
             setContent { AppTheme { HuddleScreen(waitingState(host = false), events::add) } }
             mainClock.advanceTimeBy(100)
 
-            onNodeWithTag("shared-studio-room").assertIsDisplayed()
+            onNode(hasText("Waiting room") and hasAnyAncestor(hasTestTag("shared-studio-room"))).assertIsDisplayed()
             onNodeWithText("Waiting for Ved to choose a huddle.").assertIsDisplayed()
             onNodeWithText("Open canvas").assertDoesNotExist()
             onNodeWithTag("nearby-create-huddle").assertDoesNotExist()
             onNodeWithText("Pending person").assertDoesNotExist()
             onNodeWithText("Leave room").performClick()
             assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.Leave), events)
+        }
+
+    @Test
+    fun `browsing guest can return or confirm a fresh invitation without silently leaving`() =
+        runComposeUiTest(effectContext = NoStudioMotion) {
+            val events = mutableListOf<HuddleUiEvent>()
+            val waiting = waitingState(host = false)
+            val directory = requireNotNull(waiting.nearby)
+            val live = requireNotNull(directory.activity).copy(phase = NearbyActivityPhase.CANVAS)
+            val browsing = waiting.copy(stage = HuddleStage.NEARBY, nearby = directory.copy(activity = live))
+            setContent { AppTheme { HuddleScreen(browsing, events::add) } }
+
+            onNodeWithTag("nearby-return-huddle").performScrollTo().performClick()
+            onNodeWithContentDescription("Huddle with Ved").performScrollTo().assertIsEnabled().performClick()
+            onNodeWithText("Cancel").performClick()
+            assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.OpenCanvas), events)
+
+            onNodeWithContentDescription("Huddle with Ved").performClick()
+            onNodeWithTag("confirm-session-departure").performClick()
+            assertEquals(HuddleUiEvent.LeaveAndInvite("test-studio", "owner"), events.last())
         }
 
     @Test

@@ -33,10 +33,17 @@ internal class NearbyEventPump(
     suspend fun consume(source: Flow<NearbyTransportEvent>) {
         source.collect { event ->
             if (closing.value) return@collect
+            val arrival = kotlin.time.TimeSource.Monotonic.markNow()
             var decodedPacket = false
             backgroundExecutor
                 .execute {
-                    operations.withLock { receive(event) { decodedPacket = true } }
+                    operations.withLock {
+                        val wait = arrival.elapsedNow().inWholeMilliseconds
+                        if (wait >= 100 && NearbySessionTrace.sample("receive_wait")) {
+                            NearbySessionTrace.log("stage=receive_wait event=${event::class.simpleName} wait_ms=$wait")
+                        }
+                        receive(event) { decodedPacket = true }
+                    }
                     Result.success(Unit)
                 }.onFailure { error ->
                     if (event is NearbyTransportEvent.BytesReceived) {
@@ -102,11 +109,15 @@ internal class NearbyEventPump(
             is NearbyTransportEvent.BytesReceived -> {
                 directory.decodeFrame(event.endpointId, event.bytes)?.let { message ->
                     packetDecoded()
+                    val started = kotlin.time.TimeSource.Monotonic.markNow()
+                    val trace = NearbySessionTrace.describe(message)
+                    NearbySessionTrace.packet(trace, "decoded") { "" }
                     val effects = directory.receivePublicProfile(event.endpointId, message, ownProfile())
                     if (effects != null) publicEffects(effects) else {
                         receiveMessage(event.endpointId, message)
                         directory.publicProgress(event.endpointId)
                     }
+                    NearbySessionTrace.packet(trace, "handled") { "handle_ms=${started.elapsedNow().inWholeMilliseconds}" }
                 }
             }
 

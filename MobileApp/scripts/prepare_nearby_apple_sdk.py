@@ -34,7 +34,7 @@ def prepare(checkout: Path, manifest_path: Path, check_only: bool = False) -> st
         if not source.is_relative_to(checkout):
             raise PreparationError("A Nearby overlay path escapes its checkout.")
         actual = digest(source)
-        if actual == item["patched_sha256"]:
+        if actual in (item["patched_sha256"], item.get("successor_sha256")):
             states.append("patched")
         elif actual == item["upstream_sha256"]:
             states.append("upstream")
@@ -65,7 +65,7 @@ def main() -> None:
         result = prepare(args.checkout, args.manifest, args.check)
     except (PreparationError, OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Huddle Nearby preparation failed: {error}\n")
-    print(f"Huddle Apple Nearby SDK: {result} (pinned GATT connection cleanup; BLE transport unchanged).")
+    print(f"Huddle Apple Nearby SDK: {args.manifest.name} {result}.")
 
 
 if __name__ == "__main__":

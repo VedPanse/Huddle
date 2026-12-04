@@ -2,9 +2,6 @@ package com.kotlinfoundation.koko.presentation.components.canvas
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -81,27 +78,40 @@ internal fun Modifier.canvasGestureInput(
                         y = position.y / density.toDouble(),
                     ),
                 )
-            onEvent(CanvasWorkspaceUiEvent.PointerDown(world(down.position)))
+            val stateAtDown = currentState()
+            val worldDown = world(down.position)
+            val rulerInput = stateAtDown.ruler?.takeIf { stateAtDown.drawModeEnabled && !stateAtDown.spacePressed }?.let {
+                CanvasRulerInput(it, density, down.position, down.type)
+            }
+            if (rulerInput?.captured != true) onEvent(CanvasWorkspaceUiEvent.PointerDown(worldDown))
             down.consume()
-            var navigation = false
+            var pair: CanvasTouchPair? = null
             try {
                 do {
                     val event = awaitPointerEvent()
                     val pressed = event.changes.count { it.pressed }
-                    if (pressed > 1) {
-                        if (!navigation) onEvent(CanvasWorkspaceUiEvent.CancelGesture)
-                        navigation = true
-                        val centroid = event.calculateCentroid(useCurrent = true)
-                        val pan = event.calculatePan()
-                        onEvent(
-                            CanvasWorkspaceUiEvent.Navigate(
-                                pan.x / density.toDouble(),
-                                pan.y / density.toDouble(),
-                                event.calculateZoom().toDouble(),
-                                CanvasPoint(x = centroid.x / density.toDouble(), y = centroid.y / density.toDouble()),
-                            ),
-                        )
-                    } else if (!navigation) {
+                    val previouslyCaptured = rulerInput?.captured == true
+                    val movingRuler = pair == null && rulerInput?.move(event) {
+                        onEvent(CanvasWorkspaceUiEvent.RulerPositionChanged(it))
+                    } == true
+                    if (movingRuler) {
+                        if (!previouslyCaptured) onEvent(CanvasWorkspaceUiEvent.CancelGesture)
+                    } else if (pressed > 1) {
+                        val twoFingers = pair ?: run {
+                            val contacts = event.changes.filter { it.pressed }
+                            val targets = if (contacts.size == 2 && contacts.all { it.type == PointerType.Touch }) {
+                                val midpoint = (contacts[0].position + contacts[1].position) / 2f
+                                stateAtDown.rotationTargets(worldDown, world(midpoint))
+                            } else {
+                                emptySet()
+                            }
+                            if (targets.isEmpty()) onEvent(CanvasWorkspaceUiEvent.CancelGesture)
+                            CanvasTouchPair(targets, viewConfiguration.touchSlop).also { pair = it }
+                        }
+                        twoFingers.move(event, density, onEvent)
+                    } else if (pair != null) {
+                        pair?.finish(event.changes.any { it.isConsumed }, onEvent)
+                    } else {
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change != null) {
                             // A fast native drag can coalesce all movement into its release event.
@@ -118,7 +128,7 @@ internal fun Modifier.canvasGestureInput(
                     }
                     event.changes.forEach { it.consume() }
                 } while (event.changes.any { it.pressed })
-                if (!navigation) onEvent(CanvasWorkspaceUiEvent.PointerUp)
+                if (pair == null && rulerInput?.captured != true) onEvent(CanvasWorkspaceUiEvent.PointerUp)
             } finally {
                 onEvent(CanvasWorkspaceUiEvent.CancelGesture)
             }

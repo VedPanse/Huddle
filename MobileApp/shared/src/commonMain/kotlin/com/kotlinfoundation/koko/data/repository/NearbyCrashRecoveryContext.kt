@@ -44,6 +44,7 @@ internal class NearbyCrashRecoveryContext(
         get() = proposalProgress.value
         set(value) { proposalProgress.value = value }
     var highestObservedBallot: CanvasRecoveryBallot? = null
+    val remoteCampaign = NearbyRecoveryCampaignProgress()
     var election: Job? = null
     var round: NearbyCrashRecoveryRound? = null
     var fetch: NearbyCrashRecoveryFetch? = null
@@ -164,3 +165,8 @@ internal data class NearbyCrashRecoveryRebind(
 ) {
     override fun toString(): String = "NearbyCrashRecoveryRebind(activityId=$activityId, credential=<redacted>)"
 }
+
+internal const val RECOVERING_HOST_MESSAGE =
+    "The devices are choosing a host to resume sharing. Keep this huddle open on the participating devices."
+internal const val RECOVERING_EDITS_MESSAGE =
+    "The devices are checking which canvas edits they last confirmed. Editing will resume when they agree."

@@ -34,6 +34,7 @@ internal class NearbyHostedActivity(
 
     /** Disconnected admitted voters remain in the configuration until an explicit, quorum-fenced removal. */
     val admittedProfiles: List<PeerProfile> get() = listOf(owner) + logicalMembers.values
+    internal fun resumeCredential(profileId: String): String? = credentials[profileId]
     val hasDisconnectedMembers: Boolean
         get() = pendingHandoffResume.isNotEmpty() || credentials.keys != admitted.values.map { it.id }.toSet()
 

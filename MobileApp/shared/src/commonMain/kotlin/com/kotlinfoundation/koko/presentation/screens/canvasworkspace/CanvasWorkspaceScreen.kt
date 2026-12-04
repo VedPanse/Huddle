@@ -3,6 +3,12 @@ package com.kotlinfoundation.koko.presentation.screens.canvasworkspace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -10,7 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +43,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -64,7 +70,6 @@ import com.kotlinfoundation.koko.presentation.components.canvas.CanvasSelectionT
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasViewportControls
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspaceBackground
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspacePanels
-import com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspaceSidebar
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspaceSurface
 import com.kotlinfoundation.koko.presentation.components.canvas.canvasGlassSource
 import com.kotlinfoundation.koko.presentation.components.canvas.canvasText
@@ -82,6 +87,7 @@ fun CanvasWorkspaceScreen(
     onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
     modifier: Modifier = Modifier,
     notice: CanvasWorkspaceNotice? = null,
+    safeInsets: WindowInsets = WindowInsets.safeDrawing,
 ) {
     HuddleTheme {
         val focus = remember { FocusRequester() }
@@ -100,18 +106,8 @@ fun CanvasWorkspaceScreen(
                     canvasWorkspaceKeyEvent(event, uiState, onUiEvent)
                 },
             ) {
-                val sidebarAvailable = maxWidth >= 1100.dp
-                val sidebarShown = sidebarAvailable && uiState.sidebarVisible
-                if (sidebarShown) {
-                    CanvasWorkspaceSidebar(
-                        uiState,
-                        onUiEvent,
-                        Modifier.align(Alignment.CenterStart).width(216.dp).fillMaxHeight(),
-                    )
-                }
-                BoxWithConstraints(Modifier.fillMaxSize().padding(start = if (sidebarShown) 216.dp else 0.dp)) {
-                    CanvasWorkspaceContent(uiState, onUiEvent, sidebarAvailable, sidebarShown, notice)
-                }
+                CanvasWorkspaceSurface(uiState, onUiEvent, Modifier.canvasGlassSource())
+                CanvasWorkspaceContent(uiState, onUiEvent, notice, safeInsets)
             }
         }
     }
@@ -121,27 +117,33 @@ fun CanvasWorkspaceScreen(
 private fun BoxWithConstraintsScope.CanvasWorkspaceContent(
     uiState: CanvasWorkspaceUiState,
     onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
-    sidebarAvailable: Boolean,
-    sidebarShown: Boolean,
     notice: CanvasWorkspaceNotice?,
+    safeInsets: WindowInsets,
 ) {
-    val compact = maxWidth < 600.dp
-    val singleRow = maxWidth >= 900.dp
-    val narrow = maxWidth < 360.dp
-    val edge = if (compact) 12.dp else 20.dp
-    val headerBottom = if (singleRow) 78.dp else 130.dp
+    val insets = safeInsets.asPaddingValues()
+    val direction = LocalLayoutDirection.current
+    val safeWidth = maxWidth - insets.calculateLeftPadding(direction) - insets.calculateRightPadding(direction)
+    val compact = safeWidth < 600.dp
+    val singleRow = safeWidth >= 750.dp
+    val edge = if (safeWidth < 900.dp) 10.dp else 16.dp
+    val headerBottom = insets.calculateTopPadding() + if (singleRow) 64.dp else 130.dp
     var gameHeaderHeight by remember(uiState.activeGameId) { mutableStateOf(0.dp) }
     val hasInspector =
         uiState.tool == CanvasTool.SELECT && uiState.selection.isNotEmpty() && uiState.panel == CanvasPanel.NONE &&
             uiState.editor == null
-    CanvasWorkspaceSurface(uiState, onUiEvent, Modifier.canvasGlassSource())
-    CanvasWorkspaceHeader(uiState, onUiEvent, compact, singleRow, narrow, edge, sidebarAvailable, sidebarShown)
+    CanvasWorkspaceHeader(
+        uiState, onUiEvent, compact, singleRow, safeWidth < 360.dp, edge,
+        Modifier.windowInsetsPadding(safeInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+    )
+    CanvasWorkspaceFloatingTools(
+        uiState, onUiEvent, safeWidth < 1050.dp, edge,
+        Modifier.windowInsetsPadding(safeInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
+    )
     if (uiState.activeGame != null) {
         CanvasWorkspaceGame(uiState, onUiEvent, compact, headerBottom, edge, maxHeight) { gameHeaderHeight = it }
     }
-    CanvasWorkspaceFloatingTools(uiState, onUiEvent, compact, edge)
     if (hasInspector && !uiState.shared.isOpening) {
-        CanvasWorkspaceInspector(uiState, onUiEvent, compact, edge, headerBottom, maxWidth, maxHeight)
+        CanvasWorkspaceInspector(uiState, onUiEvent, compact, edge, headerBottom, maxWidth, maxHeight - insets.calculateBottomPadding())
     }
     if (!uiState.shared.isOpening) CanvasWorkspacePanels(uiState, onUiEvent, compact, headerBottom)
     if (uiState.shared.isOpening) {
@@ -180,12 +182,15 @@ private fun BoxScope.CanvasWorkspaceFloatingTools(
     onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
     compact: Boolean,
     edge: Dp,
+    insetModifier: Modifier,
 ) {
-    CanvasDrawingToolbar(uiState, onUiEvent, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+    if (uiState.drawModeEnabled) {
+        CanvasDrawingToolbar(uiState, onUiEvent, Modifier.align(Alignment.BottomCenter).then(insetModifier).padding(bottom = 16.dp))
+    }
     CanvasViewportControls(
         uiState,
         onUiEvent,
-        Modifier.align(Alignment.BottomStart).padding(start = edge, bottom = if (compact) 84.dp else 16.dp),
+        Modifier.align(Alignment.BottomStart).then(insetModifier).padding(start = edge, bottom = if (compact && uiState.drawModeEnabled) 116.dp else 16.dp),
         compact,
     )
     uiState.followPersonId?.let { id ->
@@ -194,7 +199,8 @@ private fun BoxScope.CanvasWorkspaceFloatingTools(
                 .firstOrNull { it.id == id }
                 ?.name
                 .orEmpty()
-        CanvasGlassSurface(Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp), cornerRadius = 22.dp) {
+        val bottom = if (uiState.drawModeEnabled) 120.dp else 16.dp
+        CanvasGlassSurface(Modifier.align(Alignment.BottomCenter).then(insetModifier).padding(bottom = bottom), cornerRadius = 22.dp) {
             Row(Modifier.padding(start = 14.dp, end = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     canvasText(CanvasCopy.Following, name),

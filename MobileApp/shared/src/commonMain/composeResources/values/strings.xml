@@ -74,7 +74,7 @@
     <string name="orbital_join_invite">Join with an invite</string>
     <string name="orbital_join_title">Your people are close.</string>
     <string name="orbital_join_caption">Paste an invitation from your desktop.</string>
-    <string name="orbital_studio">Shared studio</string>
+    <string name="orbital_studio">Waiting room</string>
     <string name="orbital_room_caption">Everyone’s here. Make something.</string>
     <string name="orbital_open_canvas">Open the canvas</string>
     <string name="orbital_back_canvas">Back to canvas</string>
@@ -103,7 +103,7 @@
     <string name="nearby_connect_person">Huddle with %1$s</string>
     <string name="nearby_invited">Invitation sent</string>
     <string name="nearby_invitation_title">%1$s wants to huddle.</string>
-    <string name="nearby_invitation_caption">Join their studio and make something together?</string>
+    <string name="nearby_invitation_caption">Join their waiting room?</string>
     <string name="nearby_join_activity">Start together</string>
     <string name="nearby_not_now">Not now</string>
     <string name="nearby_permission">Allow nearby devices to find your people.</string>
@@ -129,11 +129,7 @@
     <string name="orbital_history_more">Earlier huddles</string>
     <string name="nearby_people_caption">Choose someone above. Make something together.</string>
     <string name="nearby_create_huddle">Create huddle</string>
-    <string name="canvas_huddles">Huddles</string>
-    <string name="canvas_current_huddle">Current huddle</string>
-    <string name="canvas_show_sidebar">Show sidebar</string>
-    <string name="canvas_hide_sidebar">Hide sidebar</string>
-    <string name="canvas_canvas">Canvas</string>
+    <string name="canvas_canvas">Untitled</string>
     <string name="canvas_draw">Draw</string>
     <string name="canvas_select">Select</string>
     <string name="canvas_hand">Hand</string>
@@ -397,7 +393,8 @@
     <string name="canvas_handoff_reject">Decline</string>
     <string name="canvas_handoff_cancel">Cancel transfer</string>
     <string name="canvas_handoff_retry">Retry transfer</string>
-    <string name="canvas_recovery_title">Recovering huddle</string>
+    <string name="canvas_recovery_title">Shared drawing paused</string>
+    <string name="canvas_recovery_copy">Continue in a private copy</string>
     <string name="nearby_searching">Searching nearby…</string>
     <string name="nearby_discovery_paused">Discovery paused</string>
     <string name="nearby_start_searching">Start searching</string>
@@ -421,4 +418,19 @@
     <string name="canvas_menu_done">Done</string>
     <string name="canvas_menu_rename">Rename huddle</string>
     <string name="canvas_menu_huddle_name">Huddle name</string>
+    <string name="canvas_custom_color">Custom color</string>
+    <string name="canvas_red_channel">Red</string>
+    <string name="canvas_green_channel">Green</string>
+    <string name="canvas_blue_channel">Blue</string>
+    <string name="canvas_pencil">Pencil</string>
+    <string name="canvas_fountain_pen">Fountain pen</string>
+    <string name="canvas_brush">Brush</string>
+    <string name="canvas_pixel_eraser">Pixel eraser</string>
+    <string name="canvas_object_eraser">Object eraser</string>
+    <string name="canvas_region_select">Region selector</string>
+    <string name="canvas_ruler">Ruler</string>
+    <string name="canvas_eraser_options">Eraser options</string>
+    <string name="canvas_next_instruments">Next instruments</string>
+    <string name="canvas_previous_instruments">Previous instruments</string>
+    <string name="canvas_eraser_diameter">Eraser diameter %1$d</string>
 </resources>

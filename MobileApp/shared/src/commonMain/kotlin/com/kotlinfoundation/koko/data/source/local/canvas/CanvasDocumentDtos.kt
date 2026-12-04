@@ -68,6 +68,8 @@ internal data class CanvasElementDto(
 internal data class CanvasContentDto(
     @SerialName("kind") val kind: String,
     @SerialName("points") val points: List<CanvasPointDto> = emptyList(),
+    @SerialName("nib") val nib: String? = null,
+    @SerialName("breaks") val breaks: List<Int> = emptyList(),
     @SerialName("color_argb") val colorArgb: Long? = null,
     @SerialName("width") val width: Double? = null,
     @SerialName("text") val text: String? = null,

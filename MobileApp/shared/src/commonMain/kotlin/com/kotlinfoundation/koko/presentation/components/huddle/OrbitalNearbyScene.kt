@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,8 @@ import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.canvas_saved_more
 import com.kotlinfoundation.koko.generated.resources.canvas_start_private
+import com.kotlinfoundation.koko.generated.resources.session_return
+import com.kotlinfoundation.koko.generated.resources.canvas_leave
 import com.kotlinfoundation.koko.generated.resources.nearby_cancel_huddle
 import com.kotlinfoundation.koko.generated.resources.nearby_create_huddle
 import com.kotlinfoundation.koko.generated.resources.nearby_empty_caption
@@ -150,6 +153,20 @@ private fun NearbyStartActions(
     hasPeople: Boolean,
 ) {
     val nearby = state.nearby ?: return
+    if (state.nearby.activity?.phase == NearbyActivityPhase.CANVAS) {
+        HuddleAction(
+            text = stringResource(Res.string.session_return),
+            onClick = { onEvent(HuddleUiEvent.OpenCanvas) },
+            modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth().testTag("nearby-return-huddle"),
+            enabled = !state.isWorking,
+        )
+        TextButton(
+            onClick = { onEvent(HuddleUiEvent.Leave) },
+            enabled = !state.isWorking,
+            modifier = Modifier.huddlePointer(!state.isWorking).testTag("nearby-leave-huddle"),
+        ) { Text(stringResource(Res.string.canvas_leave), color = HuddleStyle.colors.muted) }
+        return
+    }
     if (state.canCreateHuddle) {
         HuddleAction(
             text = stringResource(Res.string.nearby_create_huddle),
@@ -371,6 +388,9 @@ internal fun OrbitalPeerInvitation(
     onEvent: (HuddleUiEvent) -> Unit,
 ) {
     val invitation = state.nearby?.invitation ?: return
+    androidx.compose.runtime.LaunchedEffect(invitation.id) {
+        com.kotlinfoundation.koko.data.repository.NearbySessionTrace.invitation("dialog_composed", invitation.id)
+    }
     AlertDialog(
         onDismissRequest = { onEvent(HuddleUiEvent.PeerInvitationDeclined(invitation.id)) },
         title = {

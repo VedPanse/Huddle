@@ -5,9 +5,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -83,19 +81,7 @@ internal fun DrawScope.drawCanvasInk(
     extent: Size,
     scale: Float,
 ) {
-    val color = Color(ink.colorArgb)
-    val first = ink.points.first()
-    val width = ink.width.toFloat() * scale
-    if (ink.points.size == 1) {
-        drawCircle(color, width / 2, Offset(x = first.x.toFloat() * extent.width, y = first.y.toFloat() * extent.height))
-    } else {
-        val path =
-            Path().apply {
-                moveTo(first.x.toFloat() * extent.width, first.y.toFloat() * extent.height)
-                ink.points.drop(1).forEach { lineTo(it.x.toFloat() * extent.width, it.y.toFloat() * extent.height) }
-            }
-        drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
+    paintCanvasNib(ink.shapeAt(extent), ink.nib, Color(ink.colorArgb), ink.width.toFloat() * scale)
 }
 
 internal fun DrawScope.drawCanvasShape(
