@@ -37,22 +37,8 @@ class MacSystemAlertTest {
     @Test
     fun `desktop dispatches the separate alert mode without enabling a radio`() =
         runBlocking {
-            val folder = Files.createTempDirectory("huddle-alert-helper")
-            try {
-                val helper =
-                    helper(
-                        folder,
-                        """
-                        if [ "${'$'}#" -ne 1 ] || [ "${'$'}1" != "--show-system-alert" ]; then exit 2; fi
-                        cat > /dev/null
-                        printf '%s' '{"action":"primary"}'
-                        """.trimIndent(),
-                    )
-                val result = withTimeout(5_000) { DesktopSystemAlertPresenter(helper, isMac = true).present(alert) }
-                assertEquals(HuddleAlertResult.PRIMARY, result)
-            } finally {
-                folder.toFile().deleteRecursively()
-            }
+            val presenter = DesktopSystemAlertPresenter(helperCommand(), isMac = true)
+            assertEquals(HuddleAlertResult.PRIMARY, withTimeout(5_000) { presenter.present(alert) })
         }
 
     @Test
@@ -60,17 +46,8 @@ class MacSystemAlertTest {
         runBlocking {
             val folder = Files.createTempDirectory("huddle-alert-cancel")
             val marker = folder.resolve("running")
-            val markerQuoted = "'" + marker.toString().replace("'", "'\"'\"'") + "'"
             try {
-                val helper =
-                    helper(
-                        folder,
-                        """
-                        cat > /dev/null
-                        printf '%s' "${'$'}${'$'}" > $markerQuoted
-                        exec /bin/sleep 60
-                        """.trimIndent(),
-                    )
+                val helper = helperCommand() + marker.toString()
                 withTimeout(5_000) {
                     val waiting = async { DesktopSystemAlertPresenter(helper, isMac = true).present(alert) }
                     while (!withContext(Dispatchers.IO) { Files.exists(marker) }) delay(10)
@@ -84,12 +61,11 @@ class MacSystemAlertTest {
             }
         }
 
-    private fun helper(
-        folder: Path,
-        body: String,
-    ): Path =
-        folder.resolve("helper.sh").also { path ->
-            Files.writeString(path, "#!/bin/sh\nset -eu\n$body\n")
-            check(path.toFile().setExecutable(true))
-        }
+    private fun helperCommand(): List<String> {
+        val binary = if (System.getProperty("os.name").startsWith("Windows")) "java.exe" else "java"
+        val java = Path.of(System.getProperty("java.home"), "bin", binary)
+        val fixture = AlertProcessFixture::class.java
+        val location = fixture.protectionDomain.codeSource.location
+        return listOf(java.toString(), "-cp", Path.of(location.toURI()).toString(), fixture.name)
+    }
 }

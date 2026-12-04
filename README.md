@@ -49,7 +49,7 @@ Follow a real session from nearby discovery and invitations through drawing, cha
 
 | What you have | What to try |
 | --- | --- |
-| **Two physical devices (recommended)** | Follow the [setup instructions](#build-and-run), then [start a huddle together](#try-a-huddle). Try a Mac with an iPhone or iPad, or a Mac with an Android phone. |
+| **Two physical devices (recommended)** | Follow the [setup instructions](#build-and-run), then [start a huddle together](#try-a-huddle). For a laptop and phone, use the setup steps for your laptop OS and check the [nearby hardware requirements and test status](#platform-support). |
 | **One device** | Follow the [setup instructions](#build-and-run), choose **Start a private canvas**, add a note and a photo, then export a PNG. Leave and reopen the draft from **Past huddles**. |
 | **Reviewing the code** | Start with the [shared-code map](#how-it-is-built), then the [validation records](#validation). |
 
@@ -232,7 +232,7 @@ Linux:
 ./gradlew :desktopApp:run
 ```
 
-Choose **Start a private canvas** for local editing. For nearby sharing, enable Bluetooth and use an adapter with BLE central and peripheral support. The build packages the nearby helper and its runtimes on the destination OS. Physical Windows/Linux sessions are still under test.
+To share a canvas, open the same version of Huddle on a second device and follow [Try a huddle](#try-a-huddle). The Windows and Linux apps bundle the Bluetooth helper and need a Bluetooth adapter with BLE central and peripheral support. Physical laptop-to-phone sharing on these two systems is awaiting verification. With one device, choose **Start a private canvas**.
 
 Run `:desktopApp:createDistributable` with the appropriate wrapper to create an app image on the destination OS. On Debian or Ubuntu, `./gradlew :desktopApp:packageDeb` builds an installer under `desktopApp/build/compose/binaries/main/deb/`. The executable paths are:
 

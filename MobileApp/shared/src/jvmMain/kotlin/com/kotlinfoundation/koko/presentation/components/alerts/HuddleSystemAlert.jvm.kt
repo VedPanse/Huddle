@@ -25,7 +25,7 @@ actual fun rememberHuddleSystemAlertPresenter(): HuddleSystemAlertPresenter = re
 
 /** UI-only helper invocation: this mode exits before native radio initialization. */
 internal class DesktopSystemAlertPresenter(
-    private val helper: Path = findMacNearbyHelperPath(),
+    private val helperCommand: List<String> = listOf(findMacNearbyHelperPath().toAbsolutePath().toString()),
     private val isMac: Boolean = System.getProperty("os.name").startsWith("Mac", ignoreCase = true),
 ) : HuddleSystemAlertPresenter {
     override suspend fun present(alert: HuddleSystemAlert): HuddleAlertResult =
@@ -34,7 +34,7 @@ internal class DesktopSystemAlertPresenter(
         }
 
     private suspend fun presentMac(alert: HuddleSystemAlert): HuddleAlertResult {
-        require(Files.isExecutable(helper)) { "Huddle's native alert helper is unavailable." }
+        require(Files.isExecutable(Path.of(helperCommand.first()))) { "Huddle's native alert helper is unavailable." }
         val request = MacSystemAlertProtocol.encode(alert)
         val windows =
             withContext(NonCancellable) {
@@ -44,7 +44,7 @@ internal class DesktopSystemAlertPresenter(
             return withContext(Dispatchers.IO) {
                 coroutineScope {
                     val process =
-                        ProcessBuilder(helper.toAbsolutePath().toString(), "--show-system-alert")
+                        ProcessBuilder(helperCommand + "--show-system-alert")
                             .redirectError(ProcessBuilder.Redirect.DISCARD)
                             .start()
                     try {
