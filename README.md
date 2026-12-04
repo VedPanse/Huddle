@@ -1,7 +1,7 @@
 <div align="center">
   <img src="MobileApp/branding/icons/huddle-macos.png" width="112" alt="Huddle app icon: a cream cursive h with coral and mint strokes">
   <h1>Huddle</h1>
-  <p><strong>An offline collaborative whiteboard. Draw together over Bluetooth.</strong></p>
+  <p><strong>One shared canvas. Bluetooth only. No Wi-Fi needed.</strong></p>
 
   <a href="https://github.com/VedPanse/Huddle/actions/workflows/pr_checks.yml"><img src="https://github.com/VedPanse/Huddle/actions/workflows/pr_checks.yml/badge.svg" alt="Huddle checks on GitHub"></a>
   <a href="MobileApp/gradle/libs.versions.toml"><img src="https://img.shields.io/badge/Kotlin-2.4.10-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.4.10"></a>
@@ -11,7 +11,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-A9F4C5" alt="MIT license"></a>
 </div>
 
-Huddle lets people in the same room draw on one canvas using only Bluetooth. Open the app, tap a nearby profile and accept the invitation. Sketch together, annotate a photo or play a round of Draw & Guess, then reopen the board at your next meetup. No account, internet connection or shared Wi-Fi network is required.
+Huddle is a cross-platform collaborative whiteboard that works with Wi-Fi and mobile data turned off. Think of choosing someone nearby in AirDrop. In Huddle, tap their profile to invite them to a canvas you can both edit. Sketch on a tablet and a friend can add a note from their phone.
+
+Bluetooth, the wireless technology you know from AirPods, carries the whole session, including discovery, invitations, pen strokes, photos, files and game moves. You can play Draw & Guess with the person in the next seat on a flight. All you need is Huddle installed on both devices and Bluetooth turned on.
 
 Built with **Kotlin Multiplatform** and **Compose Multiplatform** for Android, iPhone, iPad, macOS, Windows and Linux. See [platform support](#platform-support) for Bluetooth hardware requirements and device testing.
 
