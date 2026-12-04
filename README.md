@@ -37,8 +37,8 @@ Follow a real session from nearby discovery and invitations through drawing, cha
 
 | What you have | What to try |
 | --- | --- |
+| **Two physical devices (recommended)** | Follow the [setup instructions](#build-and-run), then [start a huddle together](#try-a-huddle). Try a Mac with an iPhone or iPad, or a Mac with an Android phone. |
 | **One device** | Follow the [setup instructions](#build-and-run), choose **Start a private canvas**, add a note and a photo, then export a PNG. Leave and reopen the draft from **Past huddles**. |
-| **Two supported physical devices** | Install matching builds, turn Bluetooth on and follow the [shared-session walkthrough](#invite-people-and-choose-a-board). Check invitation consent, independent views and edits in both directions. |
 | **Reviewing the code** | Start with the [shared-code map](#how-it-is-built), then the [validation records](#validation). |
 
 ## Screenshots
@@ -245,13 +245,11 @@ On Ubuntu 24.04 ARM64, two production app instances exchanged drawings with IP n
 
 ## Try a huddle
 
-### Start privately
-
-Create a profile on first use and choose **Start a private canvas**. Add a note, draw a stroke, move an object and export a PNG. Leave normally so changes finish saving. Open **Past huddles** and reopen the draft; it should still be editable.
+Install the same version of Huddle on two physical devices and put them next to each other. The [demo](#watch-huddle) shows a Mac, iPad and iPhone together. Two devices are enough to draw on the same board without internet or shared Wi-Fi.
 
 ### Invite people and choose a board
 
-1. Install matching builds on supported physical devices. Turn Bluetooth on, allow permissions and keep the apps in the foreground.
+1. Turn Bluetooth on and open Huddle on both devices. Allow nearby permissions when prompted and keep both apps in the foreground. Wi-Fi can stay on. Huddle uses Bluetooth for nearby sharing even when both devices are on the same Wi-Fi network.
 2. Choose distinct names and Orbital colors. Public profiles appear in the nearby rail; optional profile photos can arrive separately.
 3. Tap a person to invite them. Declining gives them no canvas access. Accepting opens **Waiting room**, where they wait while you choose the group and board.
 4. As inviter, choose **Create huddle** to open **Huddles together**. Select **New huddle** or a compatible past board. Accepted guests enter the canvas automatically. Pending invitees enter after accepting.
@@ -285,7 +283,7 @@ Crash recovery needs a majority of the fixed admitted voting group. Two of three
 
 ### Check the offline requirement
 
-Build and install first, and make media available locally. Disconnect external internet and shared Wi-Fi/hotspot paths, leaving Bluetooth on. On iPhone/iPad, use Settings rather than only Control Center. Record the actual radio settings, then check discovery, invitation acceptance, drawing in both directions and reopening saved work. Record the result in [the acceptance worksheet](CONTEST_ACCEPTANCE.md). Local editor tests do not complete this device check.
+This check is optional. To demonstrate Bluetooth-only sharing, install Huddle on both devices first and save any photos you want to try locally. Disconnect external internet and shared Wi-Fi/hotspot paths, leaving Bluetooth on. On iPhone/iPad, use Settings rather than only Control Center. Record the actual radio settings, then check discovery, invitation acceptance, drawing in both directions and reopening saved work. Record the result in [the acceptance worksheet](CONTEST_ACCEPTANCE.md). Local editor tests do not complete this device check.
 
 ## How it is built
 
