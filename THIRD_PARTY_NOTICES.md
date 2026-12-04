@@ -4,14 +4,14 @@ Reviewed November 28, 2026. Current Huddle distributions target Android, iOS and
 
 ## Fonts and icons
 
-| Component | Bundled source | Notice |
+| Component | Use in Huddle | Notice |
 | --- | --- | --- |
-| Poppins 4.004, Regular/Medium/SemiBold/Bold | `MobileApp/designsystem/src/commonMain/composeResources/font/poppins_*.ttf` | Copyright 2020 The Poppins Project Authors; [SIL OFL 1.1 text](MobileApp/designsystem/src/commonMain/composeResources/files/licenses/Poppins-OFL.txt) |
+| Poppins 4.004, Regular/Medium/SemiBold/Bold | Former starter typography | Copyright 2020 The Poppins Project Authors; [SIL OFL 1.1 text](MobileApp/designsystem/src/commonMain/composeResources/files/licenses/Poppins-OFL.txt) |
 | Inter 4.001 | `MobileApp/designsystem/src/androidMain/res/font/inter_*.ttf` | Copyright 2016 The Inter Project Authors; [preserved SIL OFL 1.1](MobileApp/shared/src/commonMain/composeResources/files/licenses/Inter-OFL.txt) |
-| IBM Plex Mono 2.3 | `MobileApp/shared/src/commonMain/composeResources/font/ibm_plex_mono_regular.ttf` | Copyright 2017 IBM Corp.; [preserved SIL OFL 1.1, including Reserved Font Name](MobileApp/shared/src/commonMain/composeResources/files/licenses/IBM-Plex-Mono-OFL.txt) |
+| IBM Plex Mono 2.3 | Former canvas typography | Copyright 2017 IBM Corp.; [preserved SIL OFL 1.1, including Reserved Font Name](MobileApp/shared/src/commonMain/composeResources/files/licenses/IBM-Plex-Mono-OFL.txt) |
 | Lucide vector resources | `MobileApp/shared/src/commonMain/composeResources/drawable/orbital_*.xml` | [ISC and applicable Feather-derived MIT notices](MobileApp/shared/src/commonMain/composeResources/files/licenses/Lucide-ISC.txt) |
 
-Font family/version/copyright/license fields were read from the bundled font name tables. The added Poppins notice matches their 2020 copyright and was copied unchanged from [Google Fonts' upstream OFL file](https://github.com/google/fonts/blob/main/ofl/poppins/OFL.txt). The font binaries and existing Inter/Plex/Lucide notices were not modified. Retained starter vector files remain in the original MIT-licensed project history; no new third-party authorship claim is inferred from unlabeled XML.
+Android bundles Inter. The Poppins and IBM Plex Mono notices preserve attribution for earlier distributions.
 
 ## Directly reviewed runtime libraries
 

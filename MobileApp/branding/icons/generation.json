@@ -12,7 +12,7 @@
       "prompt": "Use case: logo-brand. Generate ONE original app icon concept for Huddle, an offline nearby collaborative creative canvas. Concept: Shared doodle. A single thick expressive ivory hand-drawn looping line, with one coral stroke and one mint stroke joining the continuous loose knot. Playful, artistic, very simple and bold, near-black square tile. Like friends drawing one shared mark. No pencil or brush depiction. Composition: one large centered rounded-square app tile, front view, occupying 82 percent of a square neutral light gray presentation canvas. Balanced generous internal padding, carefully drawn professional brand design, legible at small home-screen sizes. No text, no labels, no letters except the explicitly requested H/h monogram, no watermark, no device mockup. This is concept exploration, not imitation of an existing brand.",
       "referencedImages": [],
       "generatedFile": "exec-d5681159-7426-4e7e-884a-a72528f873b5.png",
-      "retainedAs": "concepts/huddle-shared-doodle.png"
+      "sha256": "c117f4d5dfa0400fb1371e1fedc8af0667c8079b57743f3f94cbbdea7f5e847b"
     },
     {
       "id": "approved-cursive-h",

@@ -382,5 +382,5 @@ The starter kit's [MIT license](LICENSE) and original notices are retained. Thir
 - **Kotlin Foundation KMP contest starter kit:** the starting point for this project.
 - **Google Nearby Connections:** Android SDK and the pinned Apple BLE SDK at `a2ba4a485152f4ea648e56ab09d4a1a27311487b`. The repository includes Apple SDK preparation patches. Nearby supplies device transport; it does not add an application cloud service.
 - **Liquid 1.1.1**, copyright 2025 Colin McKee, [Apache 2.0](MobileApp/shared/src/commonMain/composeResources/files/licenses/Liquid-Apache-2.0.txt): frosted controls. Its sample photographs are not bundled.
-- **Fonts and icons:** bundled Inter, IBM Plex Mono, retained Poppins and Lucide resources keep their notices. The [launcher generation/export record](MobileApp/branding/icons/README.md) and earlier Orbital artwork review are recorded separately.
+- **Fonts and icons:** Android bundles Inter. Font and Lucide icon attributions are recorded in the third-party notices. The [launcher generation/export record](MobileApp/branding/icons/README.md) and earlier Orbital artwork review are recorded separately.
 - **Layout references:** Freeform and Procreate informed the workspace layout. Their screenshots and artwork are not bundled.
