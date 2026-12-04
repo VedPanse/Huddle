@@ -26,10 +26,16 @@ internal class CanvasInkEffects(
 
     fun close() = cadence.close()
 
-    private fun sameGesture(a: CanvasInkEmission, b: CanvasInkEmission): Boolean =
+    private fun sameGesture(
+        a: CanvasInkEmission,
+        b: CanvasInkEmission,
+    ): Boolean =
         a.documentId == b.documentId && a.generation == b.generation && a.gameId == b.gameId && a.turnIndex == b.turnIndex &&
             a.gestureOrdinal == b.gestureOrdinal && a.gestureId == b.gestureId
 
-    private fun seal(sample: CanvasInkEmission, finish: CanvasInkEmission): CanvasInkEmission? =
+    private fun seal(
+        sample: CanvasInkEmission,
+        finish: CanvasInkEmission,
+    ): CanvasInkEmission? =
         if (sample.element != null && sample.sequence in 1..finish.sequence) sample.copy(finishSequence = finish.sequence) else null
 }

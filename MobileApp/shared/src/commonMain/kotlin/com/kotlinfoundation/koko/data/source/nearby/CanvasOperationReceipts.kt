@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperationReceipt
 import com.kotlinfoundation.koko.domain.model.drawing.requireValidDrawingId
 import kotlinx.coroutines.CancellationException
@@ -30,6 +31,23 @@ internal class CanvasOperationReceipts {
         val receipt = CompletableDeferred<CanvasOperationReceipt>()
         pending[operationId] = Pending(activityId, generation, receipt)
         return receipt
+    }
+
+    /** Every failed/cancelled native send releases its bounded receipt before propagating the failure. */
+    @Suppress("TooGenericExceptionCaught")
+    suspend fun send(
+        activityId: String,
+        operation: CanvasOperation,
+        deliver: suspend () -> Unit,
+    ): CanvasPendingOperation {
+        val receipt = begin(activityId, operation.id, operation.generation)
+        return try {
+            deliver()
+            CanvasPendingOperation(operation.id, receipt)
+        } catch (error: Exception) {
+            forget(operation.id)
+            throw error
+        }
     }
 
     fun complete(packet: CanvasOperationAckResponse): Boolean {

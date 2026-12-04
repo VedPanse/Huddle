@@ -34,21 +34,36 @@ interface NativeNearbyDriver {
         completion: (String?) -> Unit,
     )
 
-    fun startDiscovery(endpointInfo: ByteArray, generation: Long, completion: (String?) -> Unit) =
-        execute(NativeNearbyCommand.START, null, endpointInfo, completion)
+    fun startDiscovery(
+        endpointInfo: ByteArray,
+        generation: Long,
+        completion: (String?) -> Unit,
+    ) = execute(NativeNearbyCommand.START, null, endpointInfo, completion)
 
-    fun send(endpointId: String, bytes: ByteArray, deliveryId: String, completion: (String?) -> Unit) =
-        execute(NativeNearbyCommand.SEND, endpointId, bytes, completion)
+    fun send(
+        endpointId: String,
+        bytes: ByteArray,
+        deliveryId: String,
+        completion: (String?) -> Unit,
+    ) = execute(NativeNearbyCommand.SEND, endpointId, bytes, completion)
 
-    fun cancelSend(endpointId: String, deliveryId: String) =
-        execute(NativeNearbyCommand.DISCONNECT, endpointId, null) { }
+    fun cancelSend(
+        endpointId: String,
+        deliveryId: String,
+    ) = execute(NativeNearbyCommand.DISCONNECT, endpointId, null) { }
 
     fun close()
 }
 
 /** Bounded byte callbacks; native streams and native resource/file payloads are deliberately absent. */
 interface NativeNearbyListener {
-    fun discoveryState(generation: Long, phase: NearbyDiscoveryPhase, message: String?, retryable: Boolean) = Unit
+    fun discoveryState(
+        generation: Long,
+        phase: NearbyDiscoveryPhase,
+        message: String?,
+        retryable: Boolean,
+    ) = Unit
+
     fun found(
         endpointId: String,
         endpointInfo: ByteArray,
@@ -72,10 +87,16 @@ interface NativeNearbyListener {
 
     fun failure(message: String)
 
-    fun peerFailure(endpointId: String, message: String)
+    fun peerFailure(
+        endpointId: String,
+        message: String,
+    )
 
     /** A radio/authorization transition stopped native discovery; this is distinct from a peer failure. */
-    fun discoveryFailure(message: String, retryable: Boolean) = failure(message)
+    fun discoveryFailure(
+        message: String,
+        retryable: Boolean,
+    ) = failure(message)
 }
 
 /**
@@ -109,20 +130,21 @@ internal class NativeNearbyTransport(
             val discovered = linkedSetOf<String>()
             val connected = linkedSetOf<String>()
             for (event in callbacks) {
-                if (event is NearbyTransportEvent.DiscoveryStateChanged && event.generation != discoveryGeneration.value) continue
-                when (event) {
-                    is NearbyTransportEvent.Found -> discovered.add(event.endpointId)
-                    is NearbyTransportEvent.Lost -> discovered.remove(event.endpointId)
-                    is NearbyTransportEvent.ConnectionRequested -> connected.add(event.endpointId)
-                    is NearbyTransportEvent.Connected -> connected.add(event.endpointId)
-                    is NearbyTransportEvent.Disconnected -> connected.remove(event.endpointId)
-                    else -> Unit
+                if (event !is NearbyTransportEvent.DiscoveryStateChanged || event.generation == discoveryGeneration.value) {
+                    when (event) {
+                        is NearbyTransportEvent.Found -> discovered.add(event.endpointId)
+                        is NearbyTransportEvent.Lost -> discovered.remove(event.endpointId)
+                        is NearbyTransportEvent.ConnectionRequested -> connected.add(event.endpointId)
+                        is NearbyTransportEvent.Connected -> connected.add(event.endpointId)
+                        is NearbyTransportEvent.Disconnected -> connected.remove(event.endpointId)
+                        else -> Unit
+                    }
+                    if (discovered.size > MAX_ENDPOINTS || connected.size > MAX_ENDPOINTS) {
+                        finish("Too many native nearby endpoints. Reopen Huddle to retry.")
+                        break
+                    }
+                    emit(event)
                 }
-                if (discovered.size > MAX_ENDPOINTS || connected.size > MAX_ENDPOINTS) {
-                    finish("Too many native nearby endpoints. Reopen Huddle to retry.")
-                    break
-                }
-                emit(event)
             }
             terminalFailure.value?.let { message ->
                 emit(NearbyTransportEvent.Failure(message, discoveryStopped = true, discoveryRetryable = false))
@@ -135,9 +157,21 @@ internal class NativeNearbyTransport(
         require(commandTimeoutMillis > 0)
         driver.setListener(
             object : NativeNearbyListener {
-                override fun discoveryState(generation: Long, phase: NearbyDiscoveryPhase, message: String?, retryable: Boolean) {
+                override fun discoveryState(
+                    generation: Long,
+                    phase: NearbyDiscoveryPhase,
+                    message: String?,
+                    retryable: Boolean,
+                ) {
                     if (discoveryGeneration.value == generation) {
-                        emitCallback(NearbyTransportEvent.DiscoveryStateChanged(generation, phase, message?.take(MAX_NATIVE_ERROR_LENGTH), retryable))
+                        emitCallback(
+                            NearbyTransportEvent.DiscoveryStateChanged(
+                                generation,
+                                phase,
+                                message?.take(MAX_NATIVE_ERROR_LENGTH),
+                                retryable,
+                            ),
+                        )
                     }
                 }
 
@@ -171,11 +205,23 @@ internal class NativeNearbyTransport(
                     emitCallback(NearbyTransportEvent.BytesReceived(endpointId, bytes.copyOf()))
                 }
 
-                override fun discoveryFailure(message: String, retryable: Boolean) {
-                    emitCallback(NearbyTransportEvent.Failure(message.take(MAX_NATIVE_ERROR_LENGTH), discoveryStopped = true, discoveryRetryable = retryable))
+                override fun discoveryFailure(
+                    message: String,
+                    retryable: Boolean,
+                ) {
+                    emitCallback(
+                        NearbyTransportEvent.Failure(
+                            message.take(MAX_NATIVE_ERROR_LENGTH),
+                            discoveryStopped = true,
+                            discoveryRetryable = retryable,
+                        ),
+                    )
                 }
 
-                override fun peerFailure(endpointId: String, message: String) {
+                override fun peerFailure(
+                    endpointId: String,
+                    message: String,
+                ) {
                     endpoint(endpointId, NearbyTransportEvent.Failure(message.take(MAX_NATIVE_ERROR_LENGTH), endpointId = endpointId))
                 }
 
@@ -223,7 +269,10 @@ internal class NativeNearbyTransport(
         command(NativeNearbyCommand.START, bytes = endpointInfo)
     }
 
-    override suspend fun startDiscovery(endpointInfo: ByteArray, generation: Long) {
+    override suspend fun startDiscovery(
+        endpointInfo: ByteArray,
+        generation: Long,
+    ) {
         requireProfile(endpointInfo)
         withContext(dispatcher) {
             commands.withLock {
@@ -231,7 +280,13 @@ internal class NativeNearbyTransport(
                 discoveryGeneration.value = generation
                 driver.startDiscovery(endpointInfo.copyOf(), generation) { error ->
                     if (error != null && discoveryGeneration.value == generation) {
-                        emitCallback(NearbyTransportEvent.DiscoveryStateChanged(generation, NearbyDiscoveryPhase.FAILED, error.take(MAX_NATIVE_ERROR_LENGTH)))
+                        emitCallback(
+                            NearbyTransportEvent.DiscoveryStateChanged(
+                                generation,
+                                NearbyDiscoveryPhase.FAILED,
+                                error.take(MAX_NATIVE_ERROR_LENGTH),
+                            ),
+                        )
                     }
                 }
             }
@@ -258,14 +313,21 @@ internal class NativeNearbyTransport(
         command(NativeNearbyCommand.SEND, endpointId, bytes)
     }
 
-    override suspend fun send(endpointId: String, bytes: ByteArray, deliveryId: String) {
+    override suspend fun send(
+        endpointId: String,
+        bytes: ByteArray,
+        deliveryId: String,
+    ) {
         require(bytes.size <= NearbyConfiguration.MAX_PAYLOAD_BYTES)
         require(validEndpoint(endpointId))
-        require(deliveryId.isNotBlank() && deliveryId.length <= 128)
+        require(deliveryId.isNotBlank() && deliveryId.length <= MAX_DELIVERY_ID_LENGTH)
         withContext(dispatcher) { sendCommand(endpointId, bytes.copyOf(), deliveryId) }
     }
 
-    override suspend fun cancelSend(endpointId: String, deliveryId: String) {
+    override suspend fun cancelSend(
+        endpointId: String,
+        deliveryId: String,
+    ) {
         withContext(dispatcher) {
             val pending = pendingSends.value[deliveryId]
             if (pending?.endpointId != endpointId) return@withContext
@@ -304,7 +366,13 @@ internal class NativeNearbyTransport(
                 pendingCommands.update { it + (id to completed) }
                 driver.execute(type, endpointId, bytes?.copyOf()) { error ->
                     val pending = pendingCommands.getAndUpdate { it - id }[id] ?: return@execute
-                    if (error == null) pending.complete(Unit) else pending.completeExceptionally(IllegalStateException(error.take(MAX_NATIVE_ERROR_LENGTH)))
+                    if (error ==
+                        null
+                    ) {
+                        pending.complete(Unit)
+                    } else {
+                        pending.completeExceptionally(IllegalStateException(error.take(MAX_NATIVE_ERROR_LENGTH)))
+                    }
                 }
             }
             withTimeout(commandTimeoutMillis.milliseconds) { completed.await() }
@@ -314,7 +382,11 @@ internal class NativeNearbyTransport(
     }
 
     /** Awaiting actual delivery supplies backpressure without blocking unrelated peers or callbacks. */
-    private suspend fun sendCommand(endpointId: String, bytes: ByteArray, id: String) {
+    private suspend fun sendCommand(
+        endpointId: String,
+        bytes: ByteArray,
+        id: String,
+    ) {
         val pending = PendingSend(endpointId, CompletableDeferred())
         var dispatched = false
         try {
@@ -340,20 +412,32 @@ internal class NativeNearbyTransport(
         }
     }
 
-    private fun completeSend(id: String, error: String?) {
+    private fun completeSend(
+        id: String,
+        error: String?,
+    ) {
         val pending = pendingSends.getAndUpdate { it - id }[id] ?: return
-        if (error == null) pending.delivered.complete(Unit)
-        else pending.delivered.completeExceptionally(IllegalStateException(error.take(MAX_NATIVE_ERROR_LENGTH)))
+        if (error == null) {
+            pending.delivered.complete(Unit)
+        } else {
+            pending.delivered.completeExceptionally(IllegalStateException(error.take(MAX_NATIVE_ERROR_LENGTH)))
+        }
     }
 
-    private fun failPeerSends(endpointId: String, message: String) {
+    private fun failPeerSends(
+        endpointId: String,
+        message: String,
+    ) {
         val failed = pendingSends.getAndUpdate { sends -> sends.filterValues { it.endpointId != endpointId } }
         failed.values.filter { it.endpointId == endpointId }.forEach {
             it.delivered.completeExceptionally(IllegalStateException(message))
         }
     }
 
-    private class PendingSend(val endpointId: String, val delivered: CompletableDeferred<Unit>)
+    private class PendingSend(
+        val endpointId: String,
+        val delivered: CompletableDeferred<Unit>,
+    )
 
     private fun emitCallback(event: NearbyTransportEvent) {
         if (!closed.value && callbacks.trySend(event).isFailure) {
@@ -383,6 +467,7 @@ internal class NativeNearbyTransport(
     }
 
     private companion object {
+        const val MAX_DELIVERY_ID_LENGTH = 128
         const val MAX_ENDPOINTS = 128
         const val MAX_PENDING_SENDS = 16
         const val MAX_PENDING_COMMANDS = 64

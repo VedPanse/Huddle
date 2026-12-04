@@ -51,8 +51,9 @@ data class HuddleUiState(
     val recovery: NearbyCrashRecoveryState = NearbyCrashRecoveryState(),
 ) {
     val needsRecoveryPeers: Boolean
-        get() = recovery.stage == NearbyCrashRecoveryStage.WAITING_FOR_QUORUM &&
-            recovery.requiredVoters > 0 && recovery.availableVoters < recovery.requiredVoters
+        get() =
+            recovery.stage == NearbyCrashRecoveryStage.WAITING_FOR_QUORUM &&
+                recovery.requiredVoters > 0 && recovery.availableVoters < recovery.requiredVoters
     val isConnected: Boolean get() = room.status == RoomConnectionStatus.CONNECTED
     val hasRoom: Boolean get() = isConnected || room.participants.any { it.id == room.participantId }
     val isWaitingStudio: Boolean get() = nearby?.activity?.phase == NearbyActivityPhase.WAITING
@@ -232,7 +233,10 @@ sealed interface HuddleUiEvent {
 
     data object Reconnect : HuddleUiEvent
 
-    data class LeaveAndInvite(val activityId: String, val profileId: String) : HuddleUiEvent
+    data class LeaveAndInvite(
+        val activityId: String,
+        val profileId: String,
+    ) : HuddleUiEvent
 
     data object Leave : HuddleUiEvent
 

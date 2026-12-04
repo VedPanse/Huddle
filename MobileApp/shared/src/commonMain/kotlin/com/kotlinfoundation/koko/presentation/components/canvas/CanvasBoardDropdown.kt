@@ -60,7 +60,10 @@ internal fun CanvasBoardDropdown(
     ) {
         LaunchedEffect(Unit) { focus.requestFocus() }
         CanvasInspector(
-            Modifier.width(width).heightIn(max = height).testTag("canvas-board-dropdown")
+            Modifier
+                .width(width)
+                .heightIn(max = height)
+                .testTag("canvas-board-dropdown")
                 .focusRequester(focus)
                 .onPreviewKeyEvent { event ->
                     if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
@@ -82,7 +85,11 @@ internal class CanvasBoardMenuPlacement(
     private val edge: Int,
     private val maximumSize: IntSize,
 ) : PopupPositionProvider {
-    fun availableSize(anchor: IntRect, window: IntSize, direction: LayoutDirection): IntSize {
+    fun availableSize(
+        anchor: IntRect,
+        window: IntSize,
+        direction: LayoutDirection,
+    ): IntSize {
         val windowWidth = window.width.takeIf { it > 0 } ?: (anchor.right + maximumSize.width + edge)
         val windowHeight = window.height.takeIf { it > 0 } ?: (anchor.bottom + maximumSize.height + gap + edge)
         val besideAnchor = if (direction == LayoutDirection.Ltr) windowWidth - anchor.left - edge else anchor.right - edge

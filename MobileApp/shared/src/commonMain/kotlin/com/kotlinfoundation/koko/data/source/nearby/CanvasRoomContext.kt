@@ -18,6 +18,10 @@ internal data class CanvasRoomContext(
 
     fun isAllowed(endpoint: String): Boolean = if (isHost) endpoint in members else endpoint == hostEndpoint
 
+    fun requireHost(endpoint: String) {
+        require(!isHost && endpoint == hostEndpoint) { "Only the admitted host can update this canvas." }
+    }
+
     fun peerId(endpoint: String): String? = if (isHost) members[endpoint]?.id else hostProfileId?.takeIf { endpoint == hostEndpoint }
 }
 

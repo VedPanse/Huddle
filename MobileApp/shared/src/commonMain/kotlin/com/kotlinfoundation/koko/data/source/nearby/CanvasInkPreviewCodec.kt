@@ -26,9 +26,12 @@ internal object CanvasInkPreviewCodec {
     /** Share one display geometry budget between live input and the subsequent submitted-stroke outline. */
     fun sample(element: CanvasElement): CanvasElement? {
         val ink = element.content as? CanvasContent.Ink ?: return null
-        if (ink.breaks.isNotEmpty()) return null
-        val sample = sampleInkOutline(ink.points, MAX_POINTS, element.bounds.width, element.bounds.height)
-        val points = sample.map { point -> CanvasPoint(round(point.x * 1_000) / 1_000, round(point.y * 1_000) / 1_000) }
-        return element.copy(content = ink.copy(points = points))
+        return if (ink.breaks.isNotEmpty()) {
+            null
+        } else {
+            val sample = sampleInkOutline(ink.points, MAX_POINTS, element.bounds.width, element.bounds.height)
+            val points = sample.map { point -> CanvasPoint(round(point.x * 1_000) / 1_000, round(point.y * 1_000) / 1_000) }
+            element.copy(content = ink.copy(points = points))
+        }
     }
 }

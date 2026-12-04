@@ -7,13 +7,24 @@ import kotlinx.serialization.json.Json
 /** Bounded local UI copy and exact button results, separate from Nearby's data protocol. */
 internal object MacSystemAlertProtocol {
     const val MAX_RESPONSE_BYTES = 512
+    private const val MAX_TITLE_BYTES = 512
+    private const val MAX_MESSAGE_BYTES = 4096
+    private const val MAX_BUTTON_LABEL_BYTES = 128
+    private const val MAX_REQUEST_BYTES = 8192
 
     fun encode(alert: HuddleSystemAlert): ByteArray {
-        require(alert.title.isNotBlank() && alert.title.encodeToByteArray().size <= 512)
-        require(alert.message.encodeToByteArray().size <= 4096)
-        require(listOf(alert.primaryLabel, alert.secondaryLabel).all { it.isNotBlank() && it.encodeToByteArray().size <= 128 })
-        return Json.encodeToString(Request(alert.title, alert.message, alert.primaryLabel, alert.secondaryLabel))
-            .encodeToByteArray().also { require(it.size <= 8192) }
+        require(alert.title.isNotBlank() && alert.title.encodeToByteArray().size <= MAX_TITLE_BYTES)
+        require(alert.message.encodeToByteArray().size <= MAX_MESSAGE_BYTES)
+        require(
+            listOf(alert.primaryLabel, alert.secondaryLabel).all {
+                it.isNotBlank() &&
+                    it.encodeToByteArray().size <= MAX_BUTTON_LABEL_BYTES
+            },
+        )
+        return Json
+            .encodeToString(Request(alert.title, alert.message, alert.primaryLabel, alert.secondaryLabel))
+            .encodeToByteArray()
+            .also { require(it.size <= MAX_REQUEST_BYTES) }
     }
 
     fun decode(bytes: ByteArray): HuddleAlertResult {
@@ -34,5 +45,7 @@ internal object MacSystemAlertProtocol {
     )
 
     @Serializable
-    private data class Response(@SerialName("action") val action: String)
+    private data class Response(
+        @SerialName("action") val action: String,
+    )
 }

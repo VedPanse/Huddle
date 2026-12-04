@@ -386,11 +386,16 @@ internal class NearbyHostHandoff(
     }
 
     /** Page delivery retains backpressure without holding admission ownership across the native receipt. */
-    internal suspend fun sendDelivered(endpoint: String, message: HostHandoffMessage, current: () -> Boolean) {
-        val ticket = operations.withLock {
-            check(current()) { "This hosting transfer changed before its next page." }
-            directory.enqueue(endpoint, message, NearbyOutboundGuard(current))
-        }
+    internal suspend fun sendDelivered(
+        endpoint: String,
+        message: HostHandoffMessage,
+        current: () -> Boolean,
+    ) {
+        val ticket =
+            operations.withLock {
+                check(current()) { "This hosting transfer changed before its next page." }
+                directory.enqueue(endpoint, message, NearbyOutboundGuard(current))
+            }
         ticket.await()
     }
 

@@ -11,18 +11,21 @@ internal suspend fun <T> Deferred<T>.awaitNearbyProgress(
     maximumMillis: Long,
     nowMillis: () -> Long,
     lastProgress: () -> Long,
-): T = withTimeout(maximumMillis.milliseconds) {
-    val started = nowMillis()
-    var result: NearbyAwaitedValue<T>?
-    do {
-        val remaining = (idleMillis - (nowMillis() - maxOf(started, lastProgress()))).coerceAtLeast(1)
-        result = withTimeoutOrNull(remaining.milliseconds) { NearbyAwaitedValue(await()) }
-        if (result == null && nowMillis() - maxOf(started, lastProgress()) >= idleMillis) {
-            // Preserve the same timeout/cancellation contract as a fixed acknowledgement deadline.
-            result = NearbyAwaitedValue(withTimeout(1.milliseconds) { await() })
-        }
-    } while (result == null)
-    result.value
-}
+): T =
+    withTimeout(maximumMillis.milliseconds) {
+        val started = nowMillis()
+        var result: NearbyAwaitedValue<T>?
+        do {
+            val remaining = (idleMillis - (nowMillis() - maxOf(started, lastProgress()))).coerceAtLeast(1)
+            result = withTimeoutOrNull(remaining.milliseconds) { NearbyAwaitedValue(await()) }
+            if (result == null && nowMillis() - maxOf(started, lastProgress()) >= idleMillis) {
+                // Preserve the same timeout/cancellation contract as a fixed acknowledgement deadline.
+                result = NearbyAwaitedValue(withTimeout(1.milliseconds) { await() })
+            }
+        } while (result == null)
+        result.value
+    }
 
-private class NearbyAwaitedValue<T>(val value: T)
+private class NearbyAwaitedValue<T>(
+    val value: T,
+)

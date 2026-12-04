@@ -1,6 +1,5 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
-import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.canvas_saved_draft
 import com.kotlinfoundation.koko.generated.resources.canvas_saved_private_short
@@ -56,18 +56,19 @@ internal fun HistoryCanvasTile(
         border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f)),
         modifier = modifier.fillMaxWidth().huddlePointer(enabled).semantics { contentDescription = description },
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio((if (wallet) 1.06f else 0.86f) / textScale)) {
+        Box(Modifier.fillMaxWidth().aspectRatio((if (wallet) WALLET_TILE_ASPECT_RATIO else HISTORY_TILE_ASPECT_RATIO) / textScale)) {
             preview(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 72.dp * textScale, bottom = 42.dp))
             Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     Text(
                         title,
                         modifier = Modifier.weight(1f).testTag("history-card-title-$id"),
-                        style = HistoryTileText.copy(
-                            fontSize = if (wallet) 20.sp else 15.sp,
-                            lineHeight = if (wallet) 24.sp else 19.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        style =
+                            HistoryTileText.copy(
+                                fontSize = if (wallet) 20.sp else 15.sp,
+                                lineHeight = if (wallet) 24.sp else 19.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -100,11 +101,15 @@ private fun HistoryDraftMarker(modifier: Modifier) {
 
 private val HistoryTileText = TextStyle(fontFamily = HuddleFontFamily, color = Color.White)
 
-private val HistoryTileColors = listOf(
-    Color(0xFF1F5B4E),
-    Color(0xFF8E234E),
-    Color(0xFF234F94),
-    Color(0xFF596C20),
-    Color(0xFF624371),
-    Color(0xFF996047),
-)
+private val HistoryTileColors =
+    listOf(
+        Color(0xFF1F5B4E),
+        Color(0xFF8E234E),
+        Color(0xFF234F94),
+        Color(0xFF596C20),
+        Color(0xFF624371),
+        Color(0xFF996047),
+    )
+
+private const val WALLET_TILE_ASPECT_RATIO = 1.06f
+private const val HISTORY_TILE_ASPECT_RATIO = 0.86f

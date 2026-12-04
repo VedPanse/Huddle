@@ -70,7 +70,10 @@ class NearbyCanvasTransientReadinessTest {
                 runCurrent()
                 assertTrue(network.packets.any { it.from == guest.endpoint && it.message is CanvasPresenceRequest })
                 assertTrue(network.packets.any { it.from == guest.endpoint && it.message is CanvasPreviewRequest })
-                assertTrue(host.repository.canvasState.value.document.elements.any { it.id == "after-opening" })
+                assertTrue(
+                    host.repository.canvasState.value.document.elements
+                        .any { it.id == "after-opening" },
+                )
             } finally {
                 network.close()
             }

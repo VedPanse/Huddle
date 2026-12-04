@@ -34,8 +34,14 @@ class NearbyDiscoveryRetryTest {
                 runCurrent()
                 assertEquals(1, network.connectionRequests)
                 assertFalse(network.isConnected("a", "b"))
-                assertTrue(first.peopleState.value.people.isEmpty())
-                assertTrue(second.peopleState.value.people.isEmpty())
+                assertTrue(
+                    first.peopleState.value.people
+                        .isEmpty(),
+                )
+                assertTrue(
+                    second.peopleState.value.people
+                        .isEmpty(),
+                )
                 network.reportFoundOnStart = false
                 val initiator = listOf(first, second).minBy { assertNotNull(it.peopleState.value.profile).id }
                 initiator.startDiscovery().getOrThrow()
@@ -63,7 +69,10 @@ class NearbyDiscoveryRetryTest {
             try {
                 repository.saveProfile("Alex", emptyList()).getOrThrow()
                 repository.startDiscovery().getOrThrow()
-                network.emit("a", NearbyTransportEvent.Failure("Bluetooth discovery failed.", discoveryStopped = true, discoveryRetryable = false))
+                network.emit(
+                    "a",
+                    NearbyTransportEvent.Failure("Bluetooth discovery failed.", discoveryStopped = true, discoveryRetryable = false),
+                )
                 runCurrent()
                 assertFalse(repository.peopleState.value.isDiscovering)
                 repository.initialize().getOrThrow()
@@ -84,7 +93,10 @@ class NearbyDiscoveryRetryTest {
             try {
                 repository.saveProfile("Alex", emptyList()).getOrThrow()
                 repository.startDiscovery().getOrThrow()
-                network.emit("a", NearbyTransportEvent.Failure("Bluetooth was unavailable.", discoveryStopped = true, discoveryRetryable = false))
+                network.emit(
+                    "a",
+                    NearbyTransportEvent.Failure("Bluetooth was unavailable.", discoveryStopped = true, discoveryRetryable = false),
+                )
                 runCurrent()
                 val failure = CompletableDeferred<Unit>()
                 network.beforeStart = { failure.await() }
@@ -142,7 +154,12 @@ class NearbyDiscoveryRetryTest {
                 assertEquals(RoomConnectionStatus.CONNECTED, guest.state.value.status)
                 assertEquals(document, host.canvasState.value.document)
                 assertEquals(document, guest.canvasState.value.document)
-                assertEquals("Alex updated", guest.peopleState.value.people.single().profile.displayName)
+                assertEquals(
+                    "Alex updated",
+                    guest.peopleState.value.people
+                        .single()
+                        .profile.displayName,
+                )
             } finally {
                 host.close()
                 guest.close()

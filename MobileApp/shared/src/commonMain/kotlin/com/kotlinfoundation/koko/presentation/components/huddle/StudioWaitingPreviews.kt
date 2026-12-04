@@ -100,6 +100,8 @@ private fun InvitationDesktopPreview() = InvitationPreview()
 private fun InvitationPreview() {
     val state = studioPreviewState(false)
     val host = NearbyPerson("host", PeerProfile("host-profile", "Ved"))
-    val invitation = com.kotlinfoundation.koko.domain.model.nearby.NearbyInvitation("preview", host)
+    val invitation =
+        com.kotlinfoundation.koko.domain.model.nearby
+            .NearbyInvitation("preview", host)
     AppTheme { HuddleScreen(state.copy(nearby = state.nearby!!.copy(invitation = invitation)), {}) }
 }

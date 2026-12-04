@@ -31,7 +31,11 @@ class CanvasEraserSizeTest {
         assertIs<CanvasCommand.Delete>(eraseAt(note, CanvasTool.ERASER, CanvasEraserSize.EXTRA_LARGE).single())
     }
 
-    private fun eraseAt(content: CanvasContent, tool: CanvasTool, size: CanvasEraserSize): List<CanvasCommand> {
+    private fun eraseAt(
+        content: CanvasContent,
+        tool: CanvasTool,
+        size: CanvasEraserSize,
+    ): List<CanvasCommand> {
         val element = CanvasElement("target", "artist", CanvasBounds(0.0, 0.0, 200.0, 20.0), content)
         val commands = mutableListOf<CanvasCommand>()
         val editor = CanvasEditorController { if (it is CanvasWorkspaceEffect.Commit) commands.add(it.command) }

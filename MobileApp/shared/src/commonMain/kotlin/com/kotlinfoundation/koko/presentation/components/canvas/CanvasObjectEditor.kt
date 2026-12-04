@@ -195,20 +195,41 @@ internal class CanvasObjectEditor(
         val editor = state.editor ?: return
         val existing = state.elements.firstOrNull { it.id == editor.elementId }
         if (editor.elementId != null && (existing == null || operations.locked(editor.elementId))) return
-        val content = canvasTextContent(editor, existing, state.colorArgb) ?: return
-        if (existing != null) {
-            update(existing.copy(content = content))
-        } else {
-            when (editor.kind) {
-                CanvasAddKind.FRAME -> operations.addElement(content, width = 720.0, height = 480.0)
-                CanvasAddKind.STICKER -> operations.addElement(content, width = 120.0, height = 120.0)
-                CanvasAddKind.VOTE -> operations.addElement(content, width = 320.0, height = 280.0)
-                CanvasAddKind.NOTE -> operations.addElement(content, width = 240.0, height = 220.0)
-                else -> operations.addElement(content, width = TEXT_BOX_WIDTH, height = TEXT_BOX_HEIGHT, center = editor.insertionCenter)
+        val content = canvasTextContent(editor, existing, state.colorArgb)
+        if (content != null) {
+            if (existing != null) {
+                update(existing.copy(content = content))
+            } else {
+                when (editor.kind) {
+                    CanvasAddKind.FRAME -> {
+                        operations.addElement(content, width = 720.0, height = 480.0)
+                    }
+
+                    CanvasAddKind.STICKER -> {
+                        operations.addElement(content, width = 120.0, height = 120.0)
+                    }
+
+                    CanvasAddKind.VOTE -> {
+                        operations.addElement(content, width = 320.0, height = 280.0)
+                    }
+
+                    CanvasAddKind.NOTE -> {
+                        operations.addElement(content, width = 240.0, height = 220.0)
+                    }
+
+                    else -> {
+                        operations.addElement(
+                            content,
+                            width = TEXT_BOX_WIDTH,
+                            height = TEXT_BOX_HEIGHT,
+                            center = editor.insertionCenter,
+                        )
+                    }
+                }
             }
+            releaseSelection()
+            operations.change { it.copy(editor = null) }
         }
-        releaseSelection()
-        operations.change { it.copy(editor = null) }
     }
 
     fun editText() {

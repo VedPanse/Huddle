@@ -30,7 +30,12 @@ internal fun KeyEvent.isHuddleBackKey(
 internal fun HuddleUiEvent.needsConnectionPermission(): Boolean =
     when (this) {
         HuddleUiEvent.Join, HuddleUiEvent.Host, HuddleUiEvent.Reconnect -> true
-        is HuddleUiEvent.LeaveAndInvite, is HuddleUiEvent.PeerSelected, is HuddleUiEvent.PeerInvitationAccepted, is HuddleUiEvent.RetryPeerInvitation -> true
+
+        is HuddleUiEvent.LeaveAndInvite, is HuddleUiEvent.PeerSelected, is HuddleUiEvent.PeerInvitationAccepted,
+        is HuddleUiEvent.RetryPeerInvitation,
+        -> true
+
         is HuddleUiEvent.Group -> event.isStartAction()
+
         else -> false
     }

@@ -15,20 +15,21 @@ import kotlin.test.assertFalse
 
 class CanvasRenameTest {
     @Test
-    fun `an admitted rename reaches everyone and persists in a reconnect snapshot`() = runTest {
-        val network = BridgeNetwork(this)
-        network.start()
-        network.alice.submit(CanvasCommand.Rename("", "Mural study"))
-        network.deliver()
-        val accepted = network.host.state.value.document
-        assertEquals("Mural study", accepted.title)
-        assertEquals(accepted, network.bob.state.value.document)
-        network.host.submit(CanvasCommand.Clear)
-        network.deliver()
-        assertEquals(accepted.title, network.bob.state.value.document.title)
-        network.replaceAlice()
-        assertEquals(network.host.state.value.document, network.alice.state.value.document)
-    }
+    fun `an admitted rename reaches everyone and persists in a reconnect snapshot`() =
+        runTest {
+            val network = BridgeNetwork(this)
+            network.start()
+            network.alice.submit(CanvasCommand.Rename("", "Mural study"))
+            network.deliver()
+            val accepted = network.host.state.value.document
+            assertEquals("Mural study", accepted.title)
+            assertEquals(accepted, network.bob.state.value.document)
+            network.host.submit(CanvasCommand.Clear)
+            network.deliver()
+            assertEquals(accepted.title, network.bob.state.value.document.title)
+            network.replaceAlice()
+            assertEquals(network.host.state.value.document, network.alice.state.value.document)
+        }
 
     @Test
     fun `old documents remain byte stable and renamed checkpoints survive replay`() {

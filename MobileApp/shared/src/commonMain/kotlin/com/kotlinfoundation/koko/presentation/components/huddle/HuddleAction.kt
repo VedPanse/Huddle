@@ -1,6 +1,5 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
-import com.kotlinfoundation.koko.presentation.components.alerts.HuddleNoticeBlue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -15,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kotlinfoundation.koko.presentation.components.alerts.HuddleNoticeBlue
 
 /** Primary actions use the shared blue accent. */
 @Composable

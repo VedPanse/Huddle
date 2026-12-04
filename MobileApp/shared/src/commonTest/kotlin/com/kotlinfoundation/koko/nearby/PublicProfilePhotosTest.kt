@@ -22,7 +22,14 @@ class PublicProfilePhotosTest {
         var request = assertIs<ProfilePhotoRequest>(receiver.maintain(listOf("peer" to 1L)).single().message)
         repeat(16) { index ->
             assertEquals(index, request.index)
-            val response = assertIs<ProfilePhotoChunk>(sender.request("peer", 1, request).outgoing.single().message)
+            val response =
+                assertIs<ProfilePhotoChunk>(
+                    sender
+                        .request("peer", 1, request)
+                        .outgoing
+                        .single()
+                        .message,
+                )
             assertTrue(NearbyProtocol.encode(response).size <= PublicProfileLimits.CHUNK_ENVELOPE_BYTES)
             val effects = receiver.chunk("peer", 1, response)
             if (index == 15) {
@@ -62,8 +69,22 @@ class PublicProfilePhotosTest {
         val sender = PublicProfilePhotos { now }.apply { setOwn(description, photo.toByteArray()) }
         val receiver = PublicProfilePhotos { now }.apply { metadata("peer", 4, description) }
         val first = assertIs<ProfilePhotoRequest>(receiver.maintain(listOf("peer" to 4L)).single().message)
-        val chunk = assertIs<ProfilePhotoChunk>(sender.request("peer", 4, first).outgoing.single().message)
-        val finalRequest = assertIs<ProfilePhotoRequest>(receiver.chunk("peer", 4, chunk).outgoing.single().message)
+        val chunk =
+            assertIs<ProfilePhotoChunk>(
+                sender
+                    .request("peer", 4, first)
+                    .outgoing
+                    .single()
+                    .message,
+            )
+        val finalRequest =
+            assertIs<ProfilePhotoRequest>(
+                receiver
+                    .chunk("peer", 4, chunk)
+                    .outgoing
+                    .single()
+                    .message,
+            )
         assertEquals(1, finalRequest.index)
         now = 15_000
         assertTrue(receiver.maintain(listOf("peer" to 4L)).isEmpty())
@@ -73,7 +94,14 @@ class PublicProfilePhotosTest {
         val retry = assertIs<ProfilePhotoRequest>(receiver.maintain(listOf("peer" to 4L)).single().message)
         assertEquals(0, retry.index)
         assertTrue(retry.requestId != first.requestId)
-        val staleFinal = assertIs<ProfilePhotoChunk>(sender.request("peer", 4, finalRequest).outgoing.single().message)
+        val staleFinal =
+            assertIs<ProfilePhotoChunk>(
+                sender
+                    .request("peer", 4, finalRequest)
+                    .outgoing
+                    .single()
+                    .message,
+            )
         assertEquals(null, receiver.chunk("peer", 4, staleFinal).photo)
     }
 
@@ -84,7 +112,14 @@ class PublicProfilePhotosTest {
         val sender = PublicProfilePhotos { 0 }.apply { setOwn(old, oldPhoto.toByteArray()) }
         val receiver = PublicProfilePhotos { 0 }.apply { metadata("peer", 1, old) }
         val request = assertIs<ProfilePhotoRequest>(receiver.maintain(listOf("peer" to 1L)).single().message)
-        val late = assertIs<ProfilePhotoChunk>(sender.request("peer", 1, request).outgoing.single().message)
+        val late =
+            assertIs<ProfilePhotoChunk>(
+                sender
+                    .request("peer", 1, request)
+                    .outgoing
+                    .single()
+                    .message,
+            )
         receiver.metadata("peer", 1, metadata("person", revision = 2))
         assertEquals(null, receiver.chunk("peer", 1, late).photo)
         assertEquals(0, receiver.incompleteBytes)
@@ -99,7 +134,14 @@ class PublicProfilePhotosTest {
             val sender = PublicProfilePhotos { 0 }.apply { setOwn(description, photo.toByteArray()) }
             val receiver = PublicProfilePhotos { 0 }.apply { metadata("peer", 1, description) }
             val request = assertIs<ProfilePhotoRequest>(receiver.maintain(listOf("peer" to 1L)).single().message)
-            val correct = assertIs<ProfilePhotoChunk>(sender.request("peer", 1, request).outgoing.single().message)
+            val correct =
+                assertIs<ProfilePhotoChunk>(
+                    sender
+                        .request("peer", 1, request)
+                        .outgoing
+                        .single()
+                        .message,
+                )
             val packet = if (unsafeDimensions) correct else correct.copy(data = correct.data.replaceFirst('A', 'B'))
             val effects = receiver.chunk("peer", 1, packet)
             assertEquals(null, effects.photo)
@@ -115,7 +157,14 @@ class PublicProfilePhotosTest {
         val sender = PublicProfilePhotos { 0 }.apply { setOwn(description, photo.toByteArray()) }
         val receiver = PublicProfilePhotos { 0 }.apply { metadata("peer", 1, description) }
         val request = assertIs<ProfilePhotoRequest>(receiver.maintain(listOf("peer" to 1L)).single().message)
-        val first = assertIs<ProfilePhotoChunk>(sender.request("peer", 1, request).outgoing.single().message)
+        val first =
+            assertIs<ProfilePhotoChunk>(
+                sender
+                    .request("peer", 1, request)
+                    .outgoing
+                    .single()
+                    .message,
+            )
         assertNotNull(receiver.chunk("peer", 1, first).outgoing.singleOrNull())
         assertTrue(receiver.chunk("peer", 1, first).outgoing.isEmpty())
         receiver.chunk("peer", 1, first.copy(data = first.data.replaceFirst('A', 'B')))
@@ -130,10 +179,31 @@ class PublicProfilePhotosTest {
         val sender = PublicProfilePhotos { 0 }.apply { setOwn(description, photo.toByteArray()) }
         val receiver = PublicProfilePhotos { 0 }.apply { metadata("peer", 1, description) }
         val request = assertIs<ProfilePhotoRequest>(receiver.maintain(listOf("peer" to 1L)).single().message)
-        val later = assertIs<ProfilePhotoChunk>(sender.request("peer", 1, request.copy(index = 1)).outgoing.single().message)
-        val missing = assertIs<ProfilePhotoRequest>(receiver.chunk("peer", 1, later).outgoing.single().message)
+        val later =
+            assertIs<ProfilePhotoChunk>(
+                sender
+                    .request("peer", 1, request.copy(index = 1))
+                    .outgoing
+                    .single()
+                    .message,
+            )
+        val missing =
+            assertIs<ProfilePhotoRequest>(
+                receiver
+                    .chunk("peer", 1, later)
+                    .outgoing
+                    .single()
+                    .message,
+            )
         assertEquals(0, missing.index)
-        val earlier = assertIs<ProfilePhotoChunk>(sender.request("peer", 1, missing).outgoing.single().message)
+        val earlier =
+            assertIs<ProfilePhotoChunk>(
+                sender
+                    .request("peer", 1, missing)
+                    .outgoing
+                    .single()
+                    .message,
+            )
         assertEquals(photo, receiver.chunk("peer", 1, earlier).photo)
         assertEquals(null, receiver.chunk("peer", 1, later).photo)
         assertEquals(0, receiver.incompleteBytes)
@@ -150,7 +220,14 @@ class PublicProfilePhotosTest {
             receiver.metadata(endpoint, 1, description)
             var request = assertIs<ProfilePhotoRequest>(receiver.maintain(listOf(endpoint to 1L)).single().message)
             repeat(16) { part ->
-                val chunk = assertIs<ProfilePhotoChunk>(sender.request(endpoint, 1, request).outgoing.single().message)
+                val chunk =
+                    assertIs<ProfilePhotoChunk>(
+                        sender
+                            .request(endpoint, 1, request)
+                            .outgoing
+                            .single()
+                            .message,
+                    )
                 val result = receiver.chunk(endpoint, 1, chunk)
                 if (part < 15) request = assertIs<ProfilePhotoRequest>(result.outgoing.single().message)
             }

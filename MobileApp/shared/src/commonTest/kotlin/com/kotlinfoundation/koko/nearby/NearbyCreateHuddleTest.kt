@@ -2,6 +2,7 @@ package com.kotlinfoundation.koko.nearby
 
 import com.kotlinfoundation.koko.data.BackgroundExecutor
 import com.kotlinfoundation.koko.data.repository.HuddleHistoryRepository
+import com.kotlinfoundation.koko.data.repository.NearbyRoomRepository
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingPoint
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingStroke
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
@@ -53,25 +54,16 @@ class NearbyCreateHuddleTest {
                 host.sendStroke(drawing, 0).getOrThrow()
                 runCurrent()
                 assertEquals(listOf(drawing), host.state.value.board.strokes)
-                assertTrue(
-                    guest.state.value.board.strokes
-                        .isEmpty(),
-                )
-                assertTrue(
-                    guest
-                        .sendStroke(
-                            drawing.copy(
-                                authorId =
-                                    guest.peopleState.value.profile!!
-                                        .id,
-                            ),
-                            0,
-                        ).isFailure,
-                )
+                assertGuestCannotDrawBeforeAcceptance(guest, drawing)
 
                 guest.acceptInvitation(invitation.id).getOrThrow()
                 runCurrent()
-                assertEquals(host.state.value.board, guest.state.value.board, "Host: ${host.state.value.error}, guest: ${guest.state.value.error}; activity: ${guest.peopleState.value.activity}; canvas: ${guest.canvasState.value.error}")
+                assertEquals(
+                    host.state.value.board,
+                    guest.state.value.board,
+                    "Host: ${host.state.value.error}, guest: ${guest.state.value.error}; " +
+                        "activity: ${guest.peopleState.value.activity}; canvas: ${guest.canvasState.value.error}",
+                )
                 assertEquals(2, host.state.value.participants.size)
                 assertTrue(
                     host.peopleState.value.outgoingInvitations
@@ -153,4 +145,25 @@ class NearbyCreateHuddleTest {
                 repository.close()
             }
         }
+
+    private suspend fun assertGuestCannotDrawBeforeAcceptance(
+        guest: NearbyRoomRepository,
+        drawing: DrawingStroke,
+    ) {
+        assertTrue(
+            guest.state.value.board.strokes
+                .isEmpty(),
+        )
+        assertTrue(
+            guest
+                .sendStroke(
+                    drawing.copy(
+                        authorId =
+                            guest.peopleState.value.profile!!
+                                .id,
+                    ),
+                    0,
+                ).isFailure,
+        )
+    }
 }

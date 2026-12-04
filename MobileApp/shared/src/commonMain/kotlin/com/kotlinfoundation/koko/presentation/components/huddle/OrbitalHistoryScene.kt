@@ -18,8 +18,8 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.orbital_history_open
 import com.kotlinfoundation.koko.generated.resources.orbital_history_read_only
-import com.kotlinfoundation.koko.presentation.components.drawing.SharedDrawingCanvas
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasDocumentThumbnail
+import com.kotlinfoundation.koko.presentation.components.drawing.SharedDrawingCanvas
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiState
 import com.kotlinfoundation.koko.util.extensions.asFormattedDate
 import org.jetbrains.compose.resources.stringResource
@@ -76,4 +76,3 @@ internal fun OrbitalHistoryScene(
         )
     }
 }
-

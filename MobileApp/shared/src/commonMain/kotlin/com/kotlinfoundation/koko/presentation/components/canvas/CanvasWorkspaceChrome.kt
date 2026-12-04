@@ -1,6 +1,5 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
-import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalProfilePhoto
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
@@ -178,6 +178,14 @@ internal fun CanvasInsertToolbar(
                 Modifier.canvasMenuAnchor(CanvasPanel.MEDIA).testTag("canvas-panel-media"),
                 enabled = canInsert,
                 selected = state.panel == CanvasPanel.MEDIA,
+            )
+            CanvasChromeIconButton(
+                CanvasChromeIcon.GAMEPAD,
+                canvasText(CanvasCopy.Games),
+                { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.GAMES)) },
+                Modifier.canvasMenuAnchor(CanvasPanel.GAMES).testTag("canvas-panel-games"),
+                enabled = canInsert,
+                selected = state.panel == CanvasPanel.GAMES,
             )
         }
     }

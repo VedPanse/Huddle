@@ -20,7 +20,17 @@ import kotlin.test.assertTrue
 class CanvasInkPreviewCodecTest {
     @Test
     fun tightTurnsBetweenUniformSamplePositionsSurviveTheRadioPreview() {
-        val points = List(151) { i -> CanvasPoint(i / 150.0, when (i) { 53 -> 1.0; 56 -> 0.0; else -> 0.5 }) }
+        val points =
+            List(151) { i ->
+                CanvasPoint(
+                    i / 150.0,
+                    when (i) {
+                        53 -> 1.0
+                        56 -> 0.0
+                        else -> 0.5
+                    },
+                )
+            }
         val outline = assertNotNull(CanvasInkPreviewCodec.sample(stroke(points)))
         val sampled = assertIs<CanvasContent.Ink>(outline.content).points
         assertTrue(sampled.any { it.y == 1.0 } && sampled.any { it.y == 0.0 })

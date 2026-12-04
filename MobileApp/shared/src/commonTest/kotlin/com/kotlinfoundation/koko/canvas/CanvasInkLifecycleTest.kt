@@ -45,7 +45,11 @@ class CanvasInkLifecycleTest {
         assertTrue(lifecycle.visible("artist", "game", "ink", 2_001))
     }
 
-    private fun packet(sequence: Long, phase: String = "update", turn: Int? = null) = CanvasInkEnvelope(
+    private fun packet(
+        sequence: Long,
+        phase: String = "update",
+        turn: Int? = null,
+    ) = CanvasInkEnvelope(
         CanvasInkScope("board", 0, "authority", "private-binding", turn),
         "ink",
         1,

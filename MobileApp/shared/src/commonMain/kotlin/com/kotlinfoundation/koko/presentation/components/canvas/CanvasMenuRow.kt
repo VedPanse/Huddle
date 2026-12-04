@@ -1,6 +1,5 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
-import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -18,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 
 @Composable
@@ -30,20 +30,31 @@ internal fun CanvasMenuRow(
     destructive: Boolean = false,
     trailing: Boolean = false,
 ) {
-    val ink = when {
-        !enabled -> Color(0xFF808084)
-        destructive -> Color(0xFFFF7974)
-        else -> Color(0xFFF1F1F4)
-    }
+    val ink =
+        when {
+            !enabled -> Color(0xFF808084)
+            destructive -> Color(0xFFFF7974)
+            else -> Color(0xFFF1F1F4)
+        }
     Row(
-        modifier.fillMaxWidth().huddlePointer(enabled).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 44.dp).padding(horizontal = 10.dp),
+        modifier
+            .fillMaxWidth()
+            .huddlePointer(enabled)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CanvasChromeGlyph(icon, ink, Modifier.size(19.dp))
         Text(label, Modifier.weight(1f), color = ink, fontFamily = HuddleFontFamily, fontSize = 15.sp)
-        if (trailing) CanvasChromeGlyph(CanvasChromeIcon.BACK, ink.copy(alpha = 0.55f), Modifier.size(13.dp).rotate(180f))
+        if (trailing) {
+            CanvasChromeGlyph(
+                CanvasChromeIcon.BACK,
+                ink.copy(alpha = 0.55f),
+                Modifier.size(13.dp).rotate(TRAILING_MENU_ARROW_ROTATION),
+            )
+        }
     }
 }
 
@@ -51,3 +62,5 @@ internal fun CanvasMenuRow(
 internal fun CanvasMenuDivider() {
     HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = Color.White.copy(alpha = 0.14f))
 }
+
+private const val TRAILING_MENU_ARROW_ROTATION = 180f

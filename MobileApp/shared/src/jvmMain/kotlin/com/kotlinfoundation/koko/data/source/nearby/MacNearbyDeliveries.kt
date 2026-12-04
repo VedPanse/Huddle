@@ -9,7 +9,10 @@ internal class MacNearbyDeliveries {
     private var failure: IOException? = null
 
     @Synchronized
-    fun expect(requestId: String, endpointId: String = ""): CompletableDeferred<Unit> {
+    fun expect(
+        requestId: String,
+        endpointId: String = "",
+    ): CompletableDeferred<Unit> {
         failure?.let { throw it }
         check(requestId !in waiting) { "This nearby delivery is already pending." }
         if (waiting.size >= MAX_PENDING_DELIVERIES) throw IOException("Too many Bluetooth deliveries are pending.")
@@ -17,13 +20,19 @@ internal class MacNearbyDeliveries {
     }
 
     @Synchronized
-    fun complete(requestId: String, message: String?) {
+    fun complete(
+        requestId: String,
+        message: String?,
+    ) {
         val pending = waiting.remove(requestId)?.completed ?: return
         if (message == null) pending.complete(Unit) else pending.completeExceptionally(MacNearbyDeliveryException(message))
     }
 
     @Synchronized
-    fun cancel(requestId: String, endpointId: String): Boolean {
+    fun cancel(
+        requestId: String,
+        endpointId: String,
+    ): Boolean {
         val delivery = waiting[requestId]?.takeIf { it.endpointId == endpointId } ?: return false
         waiting.remove(requestId)
         delivery.completed.completeExceptionally(MacNearbyDeliveryException("Nearby delivery was cancelled."))
@@ -39,7 +48,10 @@ internal class MacNearbyDeliveries {
         }
     }
 
-    private class Delivery(val endpointId: String, val completed: CompletableDeferred<Unit>)
+    private class Delivery(
+        val endpointId: String,
+        val completed: CompletableDeferred<Unit>,
+    )
 
     @Synchronized
     fun fail(message: String) {
@@ -52,4 +64,6 @@ internal class MacNearbyDeliveries {
 private const val MAX_PENDING_DELIVERIES = 64
 
 /** A correlated peer delivery failure does not imply that the shared helper pipe has failed. */
-internal class MacNearbyDeliveryException(message: String) : IOException(message)
+internal class MacNearbyDeliveryException(
+    message: String,
+) : IOException(message)

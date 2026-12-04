@@ -1,6 +1,5 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
-import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,6 +52,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
@@ -71,24 +72,14 @@ internal fun CanvasInlineTextEditor(
     val content = element?.content as? CanvasContent.Text
     val camera = state.viewport
     val center = editor.insertionCenter ?: camera.center
-    val bounds = element?.bounds ?: safeBounds(center.x - TEXT_BOX_WIDTH / 2, center.y - TEXT_BOX_HEIGHT / 2, TEXT_BOX_WIDTH, TEXT_BOX_HEIGHT)
+    val bounds =
+        element?.bounds ?: safeBounds(center.x - TEXT_BOX_WIDTH / 2, center.y - TEXT_BOX_HEIGHT / 2, TEXT_BOX_WIDTH, TEXT_BOX_HEIGHT)
     val origin = camera.screenAt(CanvasPoint(bounds.x, bounds.y))
     val accent = HuddlePalette.orbital.accent
     val focus = remember(editor.elementId) { FocusRequester() }
-    val editableTarget = editor.elementId == null || (
-        content != null && state.shared.leases[editor.elementId].let { owner -> owner == null || owner == state.shared.userId }
-    )
+    val editableTarget = canEditInlineText(state, editor.elementId, content)
     val canSave = state.canEdit && state.shared.isConnected && editableTarget && editor.text.isNotBlank()
-    val label = canvasText(CanvasCopy.Text)
-    val textSize = ((content?.fontSize ?: DEFAULT_TEXT_FONT_SIZE) * camera.zoom).coerceIn(16.0, 36.0)
-    val ink = Color(content?.colorArgb ?: state.colorArgb).copy(alpha = 1f)
-    // The document color can match the board, an imported photo, or ink under the insertion point.
-    val paper = if (ink.luminance() < BLACK_WHITE_CONTRAST_CROSSOVER) Color.White else Color.Black
-    val textStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = ink,
-        fontSize = textSize.sp,
-        lineHeight = (textSize * 1.35).sp,
-    )
+    val appearance = inlineTextAppearance(content, camera.zoom, state.colorArgb, accent)
     if (LocalNavigationEventDispatcherOwner.current != null) {
         NavigationBackHandler(
             state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -112,31 +103,13 @@ internal fun CanvasInlineTextEditor(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            BasicTextField(
-                value = editor.text,
-                onValueChange = { onEvent(CanvasWorkspaceUiEvent.EditorTextChanged(it)) },
-                textStyle = textStyle,
-                cursorBrush = SolidColor(ink),
-                modifier = Modifier.fillMaxWidth().heightIn(min = minOf(44.dp, height), max = height)
-                    .background(paper, RoundedCornerShape(6.dp))
-                    .border(1.dp, accent, RoundedCornerShape(6.dp))
-                    .focusRequester(focus)
-                    .semantics { contentDescription = label }
-                    .testTag("canvas-text-input")
-                    .onPreviewKeyEvent { event ->
-                        when {
-                            event.type != KeyEventType.KeyDown -> false
-                            event.key == Key.Escape -> {
-                                onEvent(CanvasWorkspaceUiEvent.DismissEditor)
-                                true
-                            }
-                            event.key == Key.Enter && (event.isMetaPressed || event.isCtrlPressed) -> {
-                                if (canSave) onEvent(CanvasWorkspaceUiEvent.SaveEditor)
-                                true
-                            }
-                            else -> false
-                        }
-                    }.padding(horizontal = 8.dp, vertical = 4.dp),
+            CanvasInlineTextField(
+                editor.text,
+                onEvent,
+                appearance,
+                height,
+                focus,
+                canSave,
             )
             CanvasGlassSurface(cornerRadius = 24.dp) {
                 Row(Modifier.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -150,12 +123,110 @@ internal fun CanvasInlineTextEditor(
 }
 
 @Composable
-private fun InlineTextAction(label: String, onClick: () -> Unit, enabled: Boolean = true, fill: Color = Color.Transparent) {
+private fun inlineTextAppearance(
+    content: CanvasContent.Text?,
+    zoom: Double,
+    colorArgb: Long,
+    accent: Color,
+): InlineTextFieldAppearance {
+    val label = canvasText(CanvasCopy.Text)
+    val textSize = ((content?.fontSize ?: DEFAULT_TEXT_FONT_SIZE) * zoom).coerceIn(16.0, 36.0)
+    val ink = Color(content?.colorArgb ?: colorArgb).copy(alpha = 1f)
+    // The document color can match the board, an imported photo, or ink under the insertion point.
+    val paper = if (ink.luminance() < BLACK_WHITE_CONTRAST_CROSSOVER) Color.White else Color.Black
+    val textStyle =
+        MaterialTheme.typography.bodyLarge.copy(
+            color = ink,
+            fontSize = textSize.sp,
+            lineHeight = (textSize * 1.35).sp,
+        )
+    return InlineTextFieldAppearance(ink, paper, textStyle, label, accent)
+}
+
+private fun canEditInlineText(
+    state: CanvasWorkspaceUiState,
+    elementId: String?,
+    content: CanvasContent.Text?,
+): Boolean =
+    elementId == null || (
+        content != null && state.shared.leases[elementId].let { owner -> owner == null || owner == state.shared.userId }
+    )
+
+private class InlineTextFieldAppearance(
+    val ink: Color,
+    val paper: Color,
+    val textStyle: TextStyle,
+    val label: String,
+    val accent: Color,
+)
+
+@Composable
+private fun CanvasInlineTextField(
+    text: String,
+    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    appearance: InlineTextFieldAppearance,
+    height: Dp,
+    focus: FocusRequester,
+    canSave: Boolean,
+) {
+    val ink = appearance.ink
+    val paper = appearance.paper
+    val textStyle = appearance.textStyle
+    val label = appearance.label
+    val accent = appearance.accent
+    BasicTextField(
+        value = text,
+        onValueChange = { onEvent(CanvasWorkspaceUiEvent.EditorTextChanged(it)) },
+        textStyle = textStyle,
+        cursorBrush = SolidColor(ink),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = minOf(44.dp, height), max = height)
+                .background(paper, RoundedCornerShape(6.dp))
+                .border(1.dp, accent, RoundedCornerShape(6.dp))
+                .focusRequester(focus)
+                .semantics { contentDescription = label }
+                .testTag("canvas-text-input")
+                .onPreviewKeyEvent { event ->
+                    when {
+                        event.type != KeyEventType.KeyDown -> {
+                            false
+                        }
+
+                        event.key == Key.Escape -> {
+                            onEvent(CanvasWorkspaceUiEvent.DismissEditor)
+                            true
+                        }
+
+                        event.key == Key.Enter && (event.isMetaPressed || event.isCtrlPressed) -> {
+                            if (canSave) onEvent(CanvasWorkspaceUiEvent.SaveEditor)
+                            true
+                        }
+
+                        else -> {
+                            false
+                        }
+                    }
+                }.padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun InlineTextAction(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    fill: Color = Color.Transparent,
+) {
     Box(
-        Modifier.heightIn(min = 44.dp).clip(CircleShape)
+        Modifier
+            .heightIn(min = 44.dp)
+            .clip(CircleShape)
             .background(if (enabled) fill else fill.copy(alpha = 0.32f))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .huddlePointer(enabled).padding(horizontal = 14.dp),
+            .huddlePointer(enabled)
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

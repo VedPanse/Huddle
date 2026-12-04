@@ -24,22 +24,25 @@ internal fun CanvasDotGrid(viewport: CanvasViewport) {
             val firstX = ((origin.x * density % step + step) % step).toFloat()
             val firstY = ((origin.y * density % step + step) % step).toFloat()
             val extent = size
-            val dots = buildList {
-                var y = firstY
-                while (y < extent.height) {
-                    var x = firstX
-                    while (x < extent.width) {
-                        add(Offset(x, y))
-                        x += step
+            val dots =
+                buildList {
+                    var y = firstY
+                    while (y < extent.height) {
+                        var x = firstX
+                        while (x < extent.width) {
+                            add(Offset(x, y))
+                            x += step
+                        }
+                        y += step
                     }
-                    y += step
                 }
-            }
             val diameter = 1.4.dp.toPx()
             onDrawBehind {
                 drawRect(CanvasWorkspaceBackground)
-                drawPoints(dots, PointMode.Points, Color(0xFF38383B), diameter, StrokeCap.Round)
+                drawPoints(dots, PointMode.Points, Color(DOT_GRID_ARGB), diameter, StrokeCap.Round)
             }
         },
     )
 }
+
+private const val DOT_GRID_ARGB = 0xFF38383B

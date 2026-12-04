@@ -81,7 +81,10 @@ class CanvasInkGestureWorkTest {
             assertEquals(original.y, actual.y, 0.000000001)
         }
         assertNull(editor.uiState.value.inkDraft)
-        assertTrue(editor.uiState.value.optimistic.values.any { it?.id == element.id })
+        assertTrue(
+            editor.uiState.value.optimistic.values
+                .any { it?.id == element.id },
+        )
         return previewWork
     }
 }

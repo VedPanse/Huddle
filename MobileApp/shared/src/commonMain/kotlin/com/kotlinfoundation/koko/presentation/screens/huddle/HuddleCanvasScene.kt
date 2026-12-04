@@ -3,8 +3,8 @@ package com.kotlinfoundation.koko.presentation.screens.huddle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalCanvasScene
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceScreen
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceNotice
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceScreen
 
 @Composable
 internal fun HuddleCanvasScene(
@@ -19,8 +19,9 @@ internal fun HuddleCanvasScene(
 ) {
     if (workspace) {
         val workspaceError = uiState.workspace.error
-        val permissionHandledAbove = workspaceError?.let(::huddleProblem) in
-            setOf(HuddleProblem.BLUETOOTH_PERMISSION, HuddleProblem.BLUETOOTH_OFF)
+        val permissionHandledAbove =
+            workspaceError?.let(::huddleProblem) in
+                setOf(HuddleProblem.BLUETOOTH_PERMISSION, HuddleProblem.BLUETOOTH_OFF)
         CanvasWorkspaceScreen(
             uiState = if (permissionHandledAbove) uiState.workspace.copy(error = null) else uiState.workspace,
             onUiEvent = { onUiEvent(HuddleUiEvent.Workspace(it)) },

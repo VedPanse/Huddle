@@ -33,49 +33,66 @@ internal class NearbyEventPump(
     suspend fun consume(source: Flow<NearbyTransportEvent>) {
         source.collect { event ->
             if (closing.value) return@collect
-            val arrival = kotlin.time.TimeSource.Monotonic.markNow()
+            val arrival =
+                kotlin.time.TimeSource.Monotonic
+                    .markNow()
             var decodedPacket = false
             backgroundExecutor
                 .execute {
                     operations.withLock {
                         val wait = arrival.elapsedNow().inWholeMilliseconds
-                        if (wait >= 100 && NearbySessionTrace.sample("receive_wait")) {
+                        if (wait >= RECEIVE_WAIT_LOG_THRESHOLD_MILLIS && NearbySessionTrace.sample("receive_wait")) {
                             NearbySessionTrace.log("stage=receive_wait event=${event::class.simpleName} wait_ms=$wait")
                         }
                         receive(event) { decodedPacket = true }
                     }
                     Result.success(Unit)
-                }.onFailure { error ->
-                    if (event is NearbyTransportEvent.BytesReceived) {
-                        diagnostic(if (decodedPacket) NearbyDiagnosticEvent.PACKET_REJECTED else NearbyDiagnosticEvent.FRAME_REJECTED)
-                    }
-                    val endpoint =
-                        when (event) {
-                            is NearbyTransportEvent.Found -> event.endpointId
-                            is NearbyTransportEvent.BytesReceived -> event.endpointId
-                            is NearbyTransportEvent.Connected -> event.endpointId
-                            is NearbyTransportEvent.ConnectionRequested -> event.endpointId
-                            else -> null
-                        }
-                    operations.withLock {
-                        if (endpoint == null || isActivityEndpoint(endpoint)) reportError(error)
-                        if (endpoint != null) {
-                            if (directory.hasPublicCommandDispatcher) {
-                                directory.disconnectPublic(endpoint)
-                                disconnected(endpoint)
-                            } else {
-                                disconnectInvalid(endpoint)
-                            }
-                        }
-                    }
-                }
+                }.onFailure { error -> handleFailure(event, decodedPacket, error) }
         }
     }
 
-    private suspend fun receive(event: NearbyTransportEvent, packetDecoded: () -> Unit) {
+    private suspend fun handleFailure(
+        event: NearbyTransportEvent,
+        decodedPacket: Boolean,
+        error: Throwable,
+    ) {
+        if (event is NearbyTransportEvent.BytesReceived) {
+            diagnostic(if (decodedPacket) NearbyDiagnosticEvent.PACKET_REJECTED else NearbyDiagnosticEvent.FRAME_REJECTED)
+        }
+        val endpoint =
+            when (event) {
+                is NearbyTransportEvent.Found -> event.endpointId
+                is NearbyTransportEvent.BytesReceived -> event.endpointId
+                is NearbyTransportEvent.Connected -> event.endpointId
+                is NearbyTransportEvent.ConnectionRequested -> event.endpointId
+                else -> null
+            }
+        operations.withLock {
+            if (endpoint == null || isActivityEndpoint(endpoint)) reportError(error)
+            if (endpoint != null) {
+                if (directory.hasPublicCommandDispatcher) {
+                    directory.disconnectPublic(endpoint)
+                    disconnected(endpoint)
+                } else {
+                    disconnectInvalid(endpoint)
+                }
+            }
+        }
+    }
+
+    private suspend fun receive(
+        event: NearbyTransportEvent,
+        packetDecoded: () -> Unit,
+    ) {
         when (event) {
-            NearbyTransportEvent.DiscoveryReady -> discoveryReady()
-            is NearbyTransportEvent.DiscoveryStateChanged -> discoveryStateChanged(event)
+            NearbyTransportEvent.DiscoveryReady -> {
+                discoveryReady()
+            }
+
+            is NearbyTransportEvent.DiscoveryStateChanged -> {
+                discoveryStateChanged(event)
+            }
+
             is NearbyTransportEvent.Found -> {
                 if (isDiscoveryRequested()) {
                     diagnostic(NearbyDiagnosticEvent.NATIVE_FOUND)
@@ -107,18 +124,7 @@ internal class NearbyEventPump(
             }
 
             is NearbyTransportEvent.BytesReceived -> {
-                directory.decodeFrame(event.endpointId, event.bytes)?.let { message ->
-                    packetDecoded()
-                    val started = kotlin.time.TimeSource.Monotonic.markNow()
-                    val trace = NearbySessionTrace.describe(message)
-                    NearbySessionTrace.packet(trace, "decoded") { "" }
-                    val effects = directory.receivePublicProfile(event.endpointId, message, ownProfile())
-                    if (effects != null) publicEffects(effects) else {
-                        receiveMessage(event.endpointId, message)
-                        directory.publicProgress(event.endpointId)
-                    }
-                    NearbySessionTrace.packet(trace, "handled") { "handle_ms=${started.elapsedNow().inWholeMilliseconds}" }
-                }
+                receiveBytes(event, packetDecoded)
             }
 
             // Native connection rejection does not mean the advertiser/discoverer stopped.
@@ -127,4 +133,28 @@ internal class NearbyEventPump(
             }
         }
     }
+
+    private suspend fun receiveBytes(
+        event: NearbyTransportEvent.BytesReceived,
+        packetDecoded: () -> Unit,
+    ) {
+        directory.decodeFrame(event.endpointId, event.bytes)?.let { message ->
+            packetDecoded()
+            val started =
+                kotlin.time.TimeSource.Monotonic
+                    .markNow()
+            val trace = NearbySessionTrace.describe(message)
+            NearbySessionTrace.packet(trace, "decoded") { "" }
+            val effects = directory.receivePublicProfile(event.endpointId, message, ownProfile())
+            if (effects != null) {
+                publicEffects(effects)
+            } else {
+                receiveMessage(event.endpointId, message)
+                directory.publicProgress(event.endpointId)
+            }
+            NearbySessionTrace.packet(trace, "handled") { "handle_ms=${started.elapsedNow().inWholeMilliseconds}" }
+        }
+    }
 }
+
+private const val RECEIVE_WAIT_LOG_THRESHOLD_MILLIS = 100

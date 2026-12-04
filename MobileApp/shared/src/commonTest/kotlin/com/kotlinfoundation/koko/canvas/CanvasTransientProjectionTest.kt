@@ -41,7 +41,10 @@ class CanvasTransientProjectionTest {
         val room = DrawingRoomState(participants = listOf(Participant("artist", "Artist")))
         val people = NearbyPeopleState()
         val first = projection.project(live, room, people)
-        val moved = live.copy(presence = listOf(CanvasRemotePresence("artist", CanvasPoint(5.0, 6.0), CanvasBounds(0.0, 0.0, 100.0, 100.0), 10)))
+        val moved =
+            live.copy(
+                presence = listOf(CanvasRemotePresence("artist", CanvasPoint(5.0, 6.0), CanvasBounds(0.0, 0.0, 100.0, 100.0), 10)),
+            )
         val next = projection.project(moved, room, people)
         assertSame(first.document, next.document)
         assertSame(first.people, next.people)
@@ -51,8 +54,13 @@ class CanvasTransientProjectionTest {
 
     @Test
     fun `cursor reconciliation preserves the optimistic map instead of rebuilding the canonical index`() {
-        val pending = CanvasElement("ink", "artist", CanvasBounds(0.0, 0.0, 1.0, 1.0),
-            CanvasContent.Ink(listOf(CanvasPoint(0.0, 0.0)), 0xFFFFFFFF, 3.0))
+        val pending =
+            CanvasElement(
+                "ink",
+                "artist",
+                CanvasBounds(0.0, 0.0, 1.0, 1.0),
+                CanvasContent.Ink(listOf(CanvasPoint(0.0, 0.0)), 0xFFFFFFFF, 3.0),
+            )
         val shared = CanvasWorkspaceSharedState(document = CanvasDocument("board"))
         val state = CanvasWorkspaceUiState(shared = shared, optimistic = mapOf(pending.id to pending))
         val moved = shared.copy(presence = listOf(CanvasPresenceUiState("artist", CanvasPoint(20.0, 30.0))))

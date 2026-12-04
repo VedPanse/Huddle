@@ -49,13 +49,11 @@ internal class CanvasCommitQueue(
                     next = null
                     val group = mutableListOf(first)
                     if (batchInk != null && first.request.isInkAdd) {
-                        while (group.size < CanvasReplicatedEdit.MAX_INK_BATCH) {
-                            val following = queue.tryReceive().getOrNull() ?: break
-                            if (!first.request.canBatchWith(following.request)) {
-                                next = following
-                                break
-                            }
-                            group += following
+                        var collecting = true
+                        while (collecting && group.size < CanvasReplicatedEdit.MAX_INK_BATCH) {
+                            val following = queue.tryReceive().getOrNull()
+                            collecting = following != null && first.request.canBatchWith(following.request)
+                            if (collecting) group += requireNotNull(following) else next = following
                         }
                     }
                     supervisorScope {
@@ -136,18 +134,24 @@ internal class CanvasCommitQueue(
     /** A declined grouping has made no durable proposal and may safely return to individual validation. */
     @Suppress("TooGenericExceptionCaught")
     private suspend fun executeGroup(group: List<CanvasQueuedCompletion>) {
-        val receipts = if (group.size < 2) null else try {
-            requireNotNull(batchInk)(group.map { it.request })
-        } catch (error: Exception) {
-            if (error is CancellationException) {
-                group.forEach { it.cancel(error) }
-                throw error
+        val receipts =
+            if (group.size < 2) {
+                null
+            } else {
+                try {
+                    requireNotNull(batchInk)(group.map { it.request })
+                } catch (error: Exception) {
+                    if (error is CancellationException) {
+                        group.forEach { it.cancel(error) }
+                        throw error
+                    }
+                    // The vote might already have reached a majority. Never retry or roll back on this path.
+                    group.map { failure(it.request, error, definitive = false) }
+                }
             }
-            // The vote might already have reached a majority. Never retry or roll back on this path.
-            group.map { failure(it.request, error, definitive = false) }
-        }
-        if (receipts == null) group.forEach { execute(it) }
-        else {
+        if (receipts == null) {
+            group.forEach { execute(it) }
+        } else {
             group.zip(receipts).forEach { (item, receipt) ->
                 item.canonical.complete(receipt)
                 item.request.receipt.complete(receipt)
@@ -176,22 +180,24 @@ internal class CanvasCommitQueue(
         notifyReceipt(request, receipt)
     }
 
-    private fun failure(request: CanvasQueuedEdit, error: Exception, definitive: Boolean) =
-        CanvasOperationReceipt(
-            request.operation.id,
-            request.baseGeneration,
-            request.baseRevision,
-            error.message?.take(MAX_ERROR_LENGTH)?.takeIf(String::isNotBlank) ?: "The shared edit could not be durably confirmed.",
-            definitiveRejection = definitive,
-        )
+    private fun failure(
+        request: CanvasQueuedEdit,
+        error: Exception,
+        definitive: Boolean,
+    ) = CanvasOperationReceipt(
+        request.operation.id,
+        request.baseGeneration,
+        request.baseRevision,
+        error.message?.take(MAX_ERROR_LENGTH)?.takeIf(String::isNotBlank) ?: "The shared edit could not be durably confirmed.",
+        definitiveRejection = definitive,
+    )
 
-    private suspend fun notifyReceipt(request: CanvasQueuedEdit, receipt: CanvasOperationReceipt) {
+    private suspend fun notifyReceipt(
+        request: CanvasQueuedEdit,
+        receipt: CanvasOperationReceipt,
+    ) {
         // Result delivery cannot revoke a value already accepted by the quorum; later snapshots repair a lost receipt.
-        try {
-            report(request, receipt)
-        } catch (error: Exception) {
-            if (error is CancellationException) throw error
-        }
+        canvasBestEffortDelivery { report(request, receipt) }
     }
 
     private companion object {

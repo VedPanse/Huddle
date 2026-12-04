@@ -21,12 +21,17 @@ internal class CanvasRulerInput(
     var captured = guide.grabsBody(start.point())
         private set
 
-    private val rotateWithMouse = device == PointerType.Mouse && start.point().let {
-        hypot(it.x - guide.center.x, it.y - guide.center.y) > MOUSE_MOVE_RADIUS_DP
-    }
+    private val rotateWithMouse =
+        device == PointerType.Mouse &&
+            start.point().let {
+                hypot(it.x - guide.center.x, it.y - guide.center.y) > MOUSE_MOVE_RADIUS_DP
+            }
     private var usedTwoFingers = false
 
-    fun move(event: PointerEvent, publish: (CanvasRuler) -> Unit): Boolean {
+    fun move(
+        event: PointerEvent,
+        publish: (CanvasRuler) -> Unit,
+    ): Boolean {
         val contacts = event.changes.filter { it.pressed }
         if (contacts.size == 2 && contacts.all { it.type == PointerType.Touch }) {
             if (!captured && contacts.none { guide.contains(it.position.point()) }) return false

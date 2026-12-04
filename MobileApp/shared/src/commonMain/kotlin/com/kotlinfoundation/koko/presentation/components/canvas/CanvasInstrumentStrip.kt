@@ -1,12 +1,12 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.gestures.snapping.SnapPosition
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,9 +23,9 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kotlinfoundation.koko.generated.resources.Res
@@ -87,37 +87,54 @@ internal fun CanvasInstrumentStrip(
 }
 
 @Composable
-private fun ScrollEdgeButton(forward: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ScrollEdgeButton(
+    forward: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
     val label = stringResource(if (forward) Res.string.canvas_next_instruments else Res.string.canvas_previous_instruments)
     Box(
-        modifier.width(16.dp).fillMaxHeight()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
-            .huddlePointer().semantics { contentDescription = label }
+        modifier
+            .width(16.dp)
+            .fillMaxHeight()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ).huddlePointer()
+            .semantics { contentDescription = label }
             .testTag(if (forward) "canvas-page-forward" else "canvas-page-back"),
     )
 }
 
 /** Blur the instruments underneath the lip and feather the inner edge into the tray. */
 @Composable
-private fun FrostedScrollEdge(glass: LiquidState, modifier: Modifier) {
+private fun FrostedScrollEdge(
+    glass: LiquidState,
+    modifier: Modifier,
+) {
     val right = LocalLayoutDirection.current == LayoutDirection.Ltr
     Box(
-        modifier.width(InstrumentPeekWidth).fillMaxHeight()
+        modifier
+            .width(InstrumentPeekWidth)
+            .fillMaxHeight()
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithCache {
-                val mask = Brush.horizontalGradient(if (right) listOf(Color.Transparent, Color.White) else listOf(Color.White, Color.Transparent))
+                val mask =
+                    Brush.horizontalGradient(
+                        if (right) listOf(Color.Transparent, Color.White) else listOf(Color.White, Color.Transparent),
+                    )
                 onDrawWithContent {
                     drawContent()
                     drawRect(mask, blendMode = BlendMode.DstIn)
                 }
-            }
-            .liquid(glass) {
+            }.liquid(glass) {
                 frost = 7.dp
                 tint = Color.Transparent
                 refraction = 0f
                 edge = 0f
                 curve = 0f
-            }
-            .testTag("canvas-scroll-trailing"),
+            }.testTag("canvas-scroll-trailing"),
     )
 }

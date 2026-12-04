@@ -75,13 +75,7 @@ internal class NearbyCrashRecoveryAcceptor(
         // A previously queued proposal may arrive after a durable newer promise. It has no authority,
         // but closing its proven transport would also discard the newer term's healthy channel.
         if (ballot < requireNotNull(context.promisedBallot)) return@with
-        requireValidDrawingId(message.requestId)
-        requireValidDrawingId(message.activityId)
-        requireRecoveryHash(message.previousSha256)
-        requireRecoveryHash(message.valueSha256)
-        require(message.deleted.size <= CanvasLimits.MAX_ELEMENTS && message.deleted.distinct().size == message.deleted.size)
-        message.deleted.forEach(::requireValidDrawingId)
-        require(message.metadata.encodeToByteArray().size <= RECOVERY_METADATA_BYTES)
+        validateProposalHeader(message)
         context.incoming?.takeIf { it.profileId == person.profile.id && it.message.requestId == message.requestId }?.let {
             require(it.message == message) { "Conflicting duplicate recovery proposal." }
             return@with
@@ -91,24 +85,7 @@ internal class NearbyCrashRecoveryAcceptor(
             row.acceptedSequence == message.sequence
         ) {
             require(row.acceptedValueSha256 == message.valueSha256) { "Conflicting recovery checkpoint." }
-            launchRecovery {
-                withTimeout(RECOVERY_BOOTSTRAP_TIMEOUT_MILLIS.milliseconds) { context.votingReady.await() }
-                operations.withLock {
-                    if (!context.retired && context.acceptedBallot == ballot) {
-                        directory.send(
-                            person.endpointId,
-                            RecoveryAccepted(
-                                message.groupId,
-                                message.requestId,
-                                ballot.round,
-                                ballot.candidateId,
-                                message.sequence,
-                                message.valueSha256,
-                            ),
-                        )
-                    }
-                }
-            }
+            repeatAcceptance(context, person, message, ballot)
         } else {
             val pending = NearbyCrashRecoveryIncoming(person.profile.id, message)
             pending.parts = NearbyCrashRecoveryParts(message.payloadBytes, message.payloadSha256)
@@ -117,6 +94,32 @@ internal class NearbyCrashRecoveryAcceptor(
             if (ballot == context.promisedBallot && message.candidateId == context.leaderProfileId) {
                 context.lastLeaderContact = nowMillis()
                 context.lastProposalProgress = nowMillis()
+            }
+        }
+    }
+
+    private fun repeatAcceptance(
+        context: NearbyCrashRecoveryContext,
+        person: NearbyPerson,
+        message: RecoveryPropose,
+        ballot: CanvasRecoveryBallot,
+    ) = with(owner) {
+        launchRecovery {
+            withTimeout(RECOVERY_BOOTSTRAP_TIMEOUT_MILLIS.milliseconds) { context.votingReady.await() }
+            operations.withLock {
+                if (!context.retired && context.acceptedBallot == ballot) {
+                    directory.send(
+                        person.endpointId,
+                        RecoveryAccepted(
+                            message.groupId,
+                            message.requestId,
+                            ballot.round,
+                            ballot.candidateId,
+                            message.sequence,
+                            message.valueSha256,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -227,11 +230,12 @@ internal class NearbyCrashRecoveryAcceptor(
             // Display the exact stroke already received on this voter while the host collects acknowledgements.
             val value = context.value
             val client = binding.client()
-            if (!message.adoption && context.active && active === context && context.promisedBallot == ballot &&
-                context.acceptedBallot == ballot && value != null && value.terminal == null && client != null &&
-                context.hasClientAdmission(client, value)
-            ) {
-                binding.refineSubmittedInk(value.document)
+            val activeDecision = !message.adoption && context.active && active === context
+            val ballotCurrent = context.promisedBallot == ballot && context.acceptedBallot == ballot
+            if (activeDecision && ballotCurrent && value != null) {
+                if (value.terminal == null && client != null && context.hasClientAdmission(client, value)) {
+                    binding.refineSubmittedInk(value.document)
+                }
             }
         }
     }
@@ -324,3 +328,13 @@ internal fun adoptionValue(
 }
 
 private const val RECOVERY_METADATA_BYTES = 64 * 1024
+
+private fun validateProposalHeader(message: RecoveryPropose) {
+    requireValidDrawingId(message.requestId)
+    requireValidDrawingId(message.activityId)
+    requireRecoveryHash(message.previousSha256)
+    requireRecoveryHash(message.valueSha256)
+    require(message.deleted.size <= CanvasLimits.MAX_ELEMENTS && message.deleted.distinct().size == message.deleted.size)
+    message.deleted.forEach(::requireValidDrawingId)
+    require(message.metadata.encodeToByteArray().size <= RECOVERY_METADATA_BYTES)
+}

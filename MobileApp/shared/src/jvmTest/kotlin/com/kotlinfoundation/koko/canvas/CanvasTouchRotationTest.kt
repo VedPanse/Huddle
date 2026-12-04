@@ -62,14 +62,7 @@ class CanvasTouchRotationTest {
             val commands = mutableListOf<CanvasCommand>()
             val editor = CanvasEditorController { if (it is CanvasWorkspaceEffect.Commit) commands += it.command }
             val note = CanvasElement("note", "author", CanvasBounds(312.0, 184.0, 400.0, 400.0), CanvasContent.Note("Hello"), version = 3)
-            editor.updateShared(
-                CanvasWorkspaceSharedState(
-                    userId = "author",
-                    isConnected = true,
-                    document = CanvasDocument(revision = 3, elements = listOf(note)),
-                ),
-            )
-            editor.onUiEvent(CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.SELECT))
+            selectNote(editor, note)
             setContent {
                 val state by editor.uiState.collectAsState()
                 CanvasWorkspaceSurface(state, editor::onUiEvent)
@@ -83,7 +76,13 @@ class CanvasTouchRotationTest {
                 move()
             }
             runOnIdle {
-                assertEquals(90.0, editor.uiState.value.elements.single().rotationDegrees, 0.01)
+                assertEquals(
+                    90.0,
+                    editor.uiState.value.elements
+                        .single()
+                        .rotationDegrees,
+                    0.01,
+                )
                 assertTrue(commands.none { it is CanvasCommand.Transform })
             }
             board.performTouchInput {
@@ -109,9 +108,37 @@ class CanvasTouchRotationTest {
                 up(0)
             }
             runOnIdle {
-                assertTrue(editor.uiState.value.viewport.zoom > before)
-                assertEquals(1, commands.filterIsInstance<CanvasCommand.Transform>().size)
-                assertEquals(90.0, editor.uiState.value.elements.single().rotationDegrees, 0.01)
+                assertZoomKeepsRotation(editor, commands, before)
             }
         }
+
+    private fun selectNote(
+        editor: CanvasEditorController,
+        note: CanvasElement,
+    ) {
+        editor.updateShared(
+            CanvasWorkspaceSharedState(
+                userId = "author",
+                isConnected = true,
+                document = CanvasDocument(revision = 3, elements = listOf(note)),
+            ),
+        )
+        editor.onUiEvent(CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.SELECT))
+    }
+
+    private fun assertZoomKeepsRotation(
+        editor: CanvasEditorController,
+        commands: List<CanvasCommand>,
+        before: Double,
+    ) {
+        assertTrue(editor.uiState.value.viewport.zoom > before)
+        assertEquals(1, commands.filterIsInstance<CanvasCommand.Transform>().size)
+        assertEquals(
+            90.0,
+            editor.uiState.value.elements
+                .single()
+                .rotationDegrees,
+            0.01,
+        )
+    }
 }

@@ -2,33 +2,33 @@ package com.kotlinfoundation.koko.presentation.screens.canvasworkspace
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,8 +43,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.canvas_opening_huddle
@@ -76,8 +77,8 @@ import com.kotlinfoundation.koko.presentation.components.canvas.canvasText
 import com.kotlinfoundation.koko.presentation.components.canvas.renderCanvasPng
 import com.kotlinfoundation.koko.presentation.components.canvas.unionBounds
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
-import com.kotlinfoundation.koko.presentation.components.huddle.HuddleTheme
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddleTheme
 import org.jetbrains.compose.resources.stringResource
 
 /** Repository-free scene. All changes leave through typed editor events. */
@@ -132,11 +133,19 @@ private fun BoxWithConstraintsScope.CanvasWorkspaceContent(
         uiState.tool == CanvasTool.SELECT && uiState.selection.isNotEmpty() && uiState.panel == CanvasPanel.NONE &&
             uiState.editor == null
     CanvasWorkspaceHeader(
-        uiState, onUiEvent, compact, singleRow, safeWidth < 360.dp, edge,
+        uiState,
+        onUiEvent,
+        compact,
+        singleRow,
+        safeWidth < 400.dp,
+        edge,
         Modifier.windowInsetsPadding(safeInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
     )
     CanvasWorkspaceFloatingTools(
-        uiState, onUiEvent, safeWidth < 1050.dp, edge,
+        uiState,
+        onUiEvent,
+        safeWidth < 1050.dp,
+        edge,
         Modifier.windowInsetsPadding(safeInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
     )
     if (uiState.activeGame != null) {
@@ -190,7 +199,17 @@ private fun BoxScope.CanvasWorkspaceFloatingTools(
     CanvasViewportControls(
         uiState,
         onUiEvent,
-        Modifier.align(Alignment.BottomStart).then(insetModifier).padding(start = edge, bottom = if (compact && uiState.drawModeEnabled) 116.dp else 16.dp),
+        Modifier.align(Alignment.BottomStart).then(insetModifier).padding(
+            start = edge,
+            bottom =
+                if (compact &&
+                    uiState.drawModeEnabled
+                ) {
+                    116.dp
+                } else {
+                    16.dp
+                },
+        ),
         compact,
     )
     uiState.followPersonId?.let { id ->
@@ -224,7 +243,32 @@ private fun BoxScope.CanvasWorkspaceInspector(
     maxHeight: Dp,
 ) {
     val bounds = unionBounds(uiState.selectedElements.map { it.bounds }) ?: return
-    val camera = uiState.viewport
+    val placement = inspectorPlacement(bounds, uiState.viewport, compact, edge, headerBottom, maxWidth, maxHeight)
+    Box(
+        Modifier.absoluteOffset(placement.x, placement.top).width(placement.width).height(placement.height),
+        contentAlignment = if (placement.openAbove) Alignment.BottomStart else Alignment.TopStart,
+    ) {
+        CanvasSelectionTools(uiState, onUiEvent, compact)
+    }
+}
+
+private data class InspectorPlacement(
+    val x: Dp,
+    val top: Dp,
+    val width: Dp,
+    val height: Dp,
+    val openAbove: Boolean,
+)
+
+private fun inspectorPlacement(
+    bounds: CanvasBounds,
+    camera: CanvasViewport,
+    compact: Boolean,
+    edge: Dp,
+    headerBottom: Dp,
+    maxWidth: Dp,
+    maxHeight: Dp,
+): InspectorPlacement {
     val topLeft = camera.screenAt(CanvasPoint(bounds.x, bounds.y))
     val bottomLeft = camera.screenAt(CanvasPoint(bounds.x, bounds.y + bounds.height))
     val menuWidth = minOf(276.dp, (maxWidth - edge * 2).coerceAtLeast(1.dp))
@@ -237,38 +281,41 @@ private fun BoxScope.CanvasWorkspaceInspector(
     val maxX = (maxWidth - edge - menuWidth).coerceAtLeast(edge)
     val roomBelow = bottomLimit - below
     val roomAbove = above - topLimit
-    val side = if (!compact && maxOf(roomAbove, roomBelow) < 344.dp) {
-        when {
-            right in edge..maxX -> right
-            left in edge..maxX -> left
-            else -> null
-        }
-    } else {
-        null
-    }
+    val side = inspectorSide(compact, maxOf(roomAbove, roomBelow), right, left, edge..maxX)
     val x = side ?: topLeft.x.dp.coerceIn(edge, maxX)
     val openAbove = side == null && roomBelow < 344.dp && roomAbove > roomBelow
-    val availableHeight = when {
-        side != null -> bottomLimit - topLimit
-        openAbove -> roomAbove
-        else -> roomBelow
-    }
+    val availableHeight =
+        when {
+            side != null -> bottomLimit - topLimit
+            openAbove -> roomAbove
+            else -> roomBelow
+        }
     // An oversized selection can span the whole view. Keep its commands reachable along the bottom edge.
     val overlapSelection = availableHeight < 132.dp
-    val regionTop = when {
-        side != null -> topLeft.y.dp.coerceIn(topLimit, (bottomLimit - 344.dp).coerceAtLeast(topLimit))
-        overlapSelection -> bottomLimit - minOf(280.dp, bottomLimit - topLimit)
-        openAbove -> topLimit
-        else -> below
-    }
+    val regionTop =
+        when {
+            side != null -> topLeft.y.dp.coerceIn(topLimit, (bottomLimit - 344.dp).coerceAtLeast(topLimit))
+            overlapSelection -> bottomLimit - minOf(280.dp, bottomLimit - topLimit)
+            openAbove -> topLimit
+            else -> below
+        }
     val regionHeight = if (openAbove && !overlapSelection) roomAbove else bottomLimit - regionTop
-    Box(
-        Modifier.absoluteOffset(x, regionTop).width(menuWidth).height(regionHeight.coerceAtLeast(1.dp)),
-        contentAlignment = if (openAbove) Alignment.BottomStart else Alignment.TopStart,
-    ) {
-        CanvasSelectionTools(uiState, onUiEvent, compact)
-    }
+    return InspectorPlacement(x, regionTop, menuWidth, regionHeight.coerceAtLeast(1.dp), openAbove)
 }
+
+private fun inspectorSide(
+    compact: Boolean,
+    verticalRoom: Dp,
+    right: Dp,
+    left: Dp,
+    horizontal: ClosedRange<Dp>,
+): Dp? =
+    when {
+        compact || verticalRoom >= 344.dp -> null
+        right in horizontal -> right
+        left in horizontal -> left
+        else -> null
+    }
 
 @Composable
 private fun BoxScope.CanvasWorkspaceFeedback(
@@ -307,16 +354,20 @@ private fun BoxScope.CanvasWorkspaceFeedback(
                 .fillMaxWidth(),
         )
     }
-    val noticeModifier = Modifier.align(Alignment.TopCenter)
-        .padding(top = headerBottom + gameHeaderHeight, start = edge, end = edge)
+    val noticeModifier =
+        Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = headerBottom + gameHeaderHeight, start = edge, end = edge)
     if (notice != null) {
         Box(noticeModifier.testTag("canvas-notice-slot")) { notice.content() }
-    } else uiState.error?.let { message ->
-        CanvasWorkspaceError(
-            message,
-            onUiEvent,
-            noticeModifier,
-        )
+    } else {
+        uiState.error?.let { message ->
+            CanvasWorkspaceError(
+                message,
+                onUiEvent,
+                noticeModifier,
+            )
+        }
     }
 }
 
@@ -336,7 +387,9 @@ private fun BoxScope.CanvasWorkspaceOpening(
     ) {
         if (notice != null) {
             Box(Modifier.fillMaxWidth().testTag("canvas-notice-slot")) { notice.content() }
-        } else error?.let { CanvasWorkspaceError(it, onUiEvent, Modifier.fillMaxWidth()) }
+        } else {
+            error?.let { CanvasWorkspaceError(it, onUiEvent, Modifier.fillMaxWidth()) }
+        }
         CanvasOpeningStatus()
     }
 }
@@ -364,7 +417,11 @@ private fun CanvasOpeningStatus(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularProgressIndicator(Modifier.size(14.dp), color = HuddleStyle.colors.muted, strokeWidth = 1.5.dp)
-        Text(stringResource(Res.string.canvas_opening_huddle), color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelMedium)
+        Text(
+            stringResource(Res.string.canvas_opening_huddle),
+            color = HuddleStyle.colors.muted,
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 

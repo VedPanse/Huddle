@@ -8,92 +8,108 @@ import com.kotlinfoundation.koko.domain.model.nearby.NearbyPerson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 
-/**
- * Owns pending invitations and their one-minute expiry, independently from admitted activity members.
- * Mutations and expiry callbacks use the repository's operation lock.
- */
+/** Owns separate pending invitation queues, both serialized by the repository operation lock. */
 internal class NearbyInvitations(
     scope: CoroutineScope,
     operations: Mutex,
-    private val send: suspend (String, NearbyMessage) -> Unit,
-    private val changed: () -> Unit,
-    private val outgoingExpired: (Pending) -> Unit = {},
+    send: suspend (String, NearbyMessage) -> Unit,
+    changed: () -> Unit,
+    outgoingExpired: (Pending) -> Unit = {},
 ) {
-    private val incomingById = linkedMapOf<String, Pending>()
-    private val outgoingById = linkedMapOf<String, Pending>()
     private val expiry = NearbyInvitationExpiry(scope, operations)
+    val inbox = Inbox(expiry, send, changed)
+    val outbox = Outbox(expiry, send, changed, outgoingExpired)
 
-    val incoming: List<Pending> get() = incomingById.values.toList()
-    val outgoing: List<Pending> get() = outgoingById.values.toList()
-
-    fun findIncoming(id: String): Pending? = incomingById[id]
-
-    fun findOutgoing(id: String): Pending? = outgoingById[id]
-
-    fun offer(invitation: Pending) {
-        outgoingById[invitation.id] = invitation
-    }
-
-    /** Optional public presentation changes never alter consent, expiry, or admission. */
     fun refresh(person: NearbyPerson) {
-        incomingById.entries.forEach { entry -> if (entry.value.endpointId == person.endpointId) entry.setValue(entry.value.copy(person = person)) }
-        outgoingById.entries.forEach { entry -> if (entry.value.endpointId == person.endpointId) entry.setValue(entry.value.copy(person = person)) }
-    }
-
-    fun sent(id: String) {
-        expiry.schedule(id, outgoing = true, remove = { outgoingById.remove(id) }) { invitation ->
-            outgoingExpired(invitation)
-            send(invitation.endpointId, InvitationCancelledResponse(id))
-            changed()
-        }
-    }
-
-    fun receive(invitation: Pending) {
-        incomingById[invitation.id] = invitation
-        expiry.schedule(invitation.id, outgoing = false, remove = { incomingById.remove(invitation.id) }) { pending ->
-            decline(pending, expired = true)
-            changed()
-        }
-    }
-
-    fun removeIncoming(id: String): Pending? {
-        val invitation = incomingById.remove(id)
-        expiry.cancel(id, outgoing = false)
-        return invitation
-    }
-
-    fun removeOutgoing(id: String): Pending? {
-        val invitation = outgoingById.remove(id)
-        expiry.cancel(id, outgoing = true)
-        return invitation
+        inbox.refresh(person)
+        outbox.refresh(person)
     }
 
     fun forgetEndpoint(endpointId: String) {
-        incoming.filter { it.endpointId == endpointId }.forEach { removeIncoming(it.id) }
-        outgoing.filter { it.endpointId == endpointId }.forEach { removeOutgoing(it.id) }
+        inbox.pending.filter { it.endpointId == endpointId }.forEach { inbox.remove(it.id) }
+        outbox.pending.filter { it.endpointId == endpointId }.forEach { outbox.remove(it.id) }
     }
 
-    suspend fun decline(
-        invitation: Pending,
-        expired: Boolean = false,
+    class Inbox(
+        private val expiry: NearbyInvitationExpiry,
+        private val send: suspend (String, NearbyMessage) -> Unit,
+        private val changed: () -> Unit,
     ) {
-        expiry.cancel(invitation.id, outgoing = false)
-        send(invitation.endpointId, ActivityAnswerRequest(invitation.id, accepted = false, reason = if (expired) "expired" else null))
-    }
+        private val entries = linkedMapOf<String, Pending>()
+        val pending: List<Pending> get() = entries.values.toList()
 
-    suspend fun declineRemainingIncoming() {
-        incoming.forEach { decline(it) }
-        incomingById.clear()
-    }
+        operator fun get(id: String): Pending? = entries[id]
 
-    suspend fun cancelOutgoing() {
-        outgoing.forEach {
-            send(it.endpointId, ActivityEndedResponse(it.activityId))
-            send(it.endpointId, InvitationCancelledResponse(it.id))
-            expiry.cancel(it.id, outgoing = true)
+        fun receive(invitation: Pending) {
+            entries[invitation.id] = invitation
+            expiry.schedule(invitation.id, outgoing = false, remove = { entries.remove(invitation.id) }) { pending ->
+                decline(pending, expired = true)
+                changed()
+            }
         }
-        outgoingById.clear()
-        changed()
+
+        fun remove(id: String): Pending? {
+            val invitation = entries.remove(id)
+            expiry.cancel(id, outgoing = false)
+            return invitation
+        }
+
+        fun refresh(person: NearbyPerson) = entries.refreshPerson(person)
+
+        suspend fun decline(
+            invitation: Pending,
+            expired: Boolean = false,
+        ) {
+            expiry.cancel(invitation.id, outgoing = false)
+            send(invitation.endpointId, ActivityAnswerRequest(invitation.id, accepted = false, reason = if (expired) "expired" else null))
+        }
+
+        suspend fun declineRemaining() {
+            pending.forEach { decline(it) }
+            entries.clear()
+        }
+    }
+
+    class Outbox(
+        private val expiry: NearbyInvitationExpiry,
+        private val send: suspend (String, NearbyMessage) -> Unit,
+        private val changed: () -> Unit,
+        private val outgoingExpired: (Pending) -> Unit,
+    ) {
+        private val entries = linkedMapOf<String, Pending>()
+        val pending: List<Pending> get() = entries.values.toList()
+
+        operator fun get(id: String): Pending? = entries[id]
+
+        fun offer(invitation: Pending) {
+            entries[invitation.id] = invitation
+        }
+
+        fun sent(id: String) {
+            expiry.schedule(id, outgoing = true, remove = { entries.remove(id) }) { invitation ->
+                outgoingExpired(invitation)
+                send(invitation.endpointId, InvitationCancelledResponse(id))
+                changed()
+            }
+        }
+
+        fun remove(id: String): Pending? {
+            val invitation = entries.remove(id)
+            expiry.cancel(id, outgoing = true)
+            return invitation
+        }
+
+        fun refresh(person: NearbyPerson) = entries.refreshPerson(person)
+
+        suspend fun cancelAll() {
+            pending.forEach {
+                send(it.endpointId, ActivityEndedResponse(it.activityId))
+                send(it.endpointId, InvitationCancelledResponse(it.id))
+                expiry.cancel(it.id, outgoing = true)
+            }
+            entries.clear()
+            changed()
+        }
     }
 
     data class Pending(
@@ -102,4 +118,12 @@ internal class NearbyInvitations(
         val activityId: String,
         val person: NearbyPerson,
     )
+}
+
+private fun MutableMap<String, NearbyInvitations.Pending>.refreshPerson(person: NearbyPerson) {
+    entries.forEach { entry ->
+        if (entry.value.endpointId == person.endpointId) {
+            entry.setValue(entry.value.copy(person = person))
+        }
+    }
 }

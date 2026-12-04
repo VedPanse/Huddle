@@ -25,10 +25,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CanvasEraserAndRegionTest {
-    private val line = CanvasElement(
-        "ink", "artist", CanvasBounds(0.0, 0.0, 200.0, 20.0),
-        CanvasContent.Ink(listOf(CanvasPoint(0.0, 0.5), CanvasPoint(1.0, 0.5)), 0xFFEEFFCC, 2.0),
-    )
+    private val line =
+        CanvasElement(
+            "ink",
+            "artist",
+            CanvasBounds(0.0, 0.0, 200.0, 20.0),
+            CanvasContent.Ink(listOf(CanvasPoint(0.0, 0.5), CanvasPoint(1.0, 0.5)), 0xFFEEFFCC, 2.0),
+        )
 
     @Test
     fun sweepAcrossSparseInkKeepsTwoRunsAndUndoRestoresOriginal() {
@@ -48,11 +51,21 @@ class CanvasEraserAndRegionTest {
         val edit = assertIs<CanvasCommand.Update>(effects.filterIsInstance<CanvasWorkspaceEffect.Commit>().single().command)
         val op = CanvasOperation("erase", 0, edit)
         host.apply(CanvasDocumentCodec.decodeOperation(CanvasDocumentCodec.encodeOperation(op)), "artist", 1)
-        val trimmed = assertIs<CanvasContent.Ink>(host.document.elements.single().content)
+        val trimmed =
+            assertIs<CanvasContent.Ink>(
+                host.document.elements
+                    .single()
+                    .content,
+            )
         assertEquals(listOf(2), trimmed.breaks)
         assertEquals(4, trimmed.points.size)
         host.apply(CanvasOperation("undo", 0, CanvasCommand.Undo), "artist", 2)
-        assertEquals(line.content, host.document.elements.single().content)
+        assertEquals(
+            line.content,
+            host.document.elements
+                .single()
+                .content,
+        )
     }
 
     @Test
@@ -69,10 +82,15 @@ class CanvasEraserAndRegionTest {
     fun cancellingEraserRestoresInkWithoutSendingAnEdit() {
         val effects = mutableListOf<CanvasWorkspaceEffect>()
         val editor = CanvasEditorController(effects::add)
-        editor.updateShared(CanvasWorkspaceSharedState(userId = "artist", isConnected = true, document = CanvasDocument(elements = listOf(line))))
+        editor.updateShared(
+            CanvasWorkspaceSharedState(userId = "artist", isConnected = true, document = CanvasDocument(elements = listOf(line))),
+        )
         editor.onUiEvent(CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.PIXEL_ERASER))
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerDown(CanvasPoint(100.0, 10.0)))
-        assertTrue(editor.uiState.value.erasePreview.containsKey(line.id))
+        assertTrue(
+            editor.uiState.value.erasePreview
+                .containsKey(line.id),
+        )
         editor.onUiEvent(CanvasWorkspaceUiEvent.CancelGesture)
         assertEquals(listOf(line), editor.uiState.value.elements)
         assertTrue(effects.none { it is CanvasWorkspaceEffect.Commit })
@@ -95,11 +113,17 @@ class CanvasEraserAndRegionTest {
 
     @Test
     fun triangularLassoExcludesObjectsOutsideItsPathAndSelectsGroupedSiblings() {
-        fun note(id: String, x: Double, y: Double, group: String? = null) =
-            CanvasElement(id, "artist", CanvasBounds(x, y, 4.0, 4.0), CanvasContent.Note(id), groupId = group)
+        fun note(
+            id: String,
+            x: Double,
+            y: Double,
+            group: String? = null,
+        ) = CanvasElement(id, "artist", CanvasBounds(x, y, 4.0, 4.0), CanvasContent.Note(id), groupId = group)
         val elements = listOf(note("inside", 5.0, 5.0, "group"), note("sibling", 140.0, 130.0, "group"), note("outside", 85.0, 85.0))
         val editor = CanvasEditorController {}
-        editor.updateShared(CanvasWorkspaceSharedState(userId = "artist", isConnected = true, document = CanvasDocument(elements = elements)))
+        editor.updateShared(
+            CanvasWorkspaceSharedState(userId = "artist", isConnected = true, document = CanvasDocument(elements = elements)),
+        )
         editor.onUiEvent(CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.REGION_SELECT))
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerDown(CanvasPoint(0.0, 0.0)))
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerSamples(listOf(CanvasPoint(100.0, 0.0), CanvasPoint(0.0, 100.0))))
@@ -107,6 +131,9 @@ class CanvasEraserAndRegionTest {
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerUp)
         assertEquals(setOf("inside", "sibling"), editor.uiState.value.selection)
         assertEquals(CanvasTool.SELECT, editor.uiState.value.tool)
-        assertTrue(editor.uiState.value.lassoPoints.isEmpty())
+        assertTrue(
+            editor.uiState.value.lassoPoints
+                .isEmpty(),
+        )
     }
 }

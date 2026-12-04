@@ -18,8 +18,14 @@ internal fun projectNearbyPeople(
             directory.people.sortedWith(
                 compareBy<NearbyPerson> { person -> person.profile.displayName.lowercase() }.thenBy { person -> person.profile.id },
             ),
-        invitation = invitations.incoming.firstOrNull()?.let { invitation -> NearbyInvitation(invitation.id, invitation.person) },
-        outgoingInvitations = invitations.outgoing.map { invitation -> invitation.endpointId }.toSet(),
+        invitation =
+            invitations.inbox.pending
+                .firstOrNull()
+                ?.let { invitation -> NearbyInvitation(invitation.id, invitation.person) },
+        outgoingInvitations =
+            invitations.outbox.pending
+                .map { invitation -> invitation.endpointId }
+                .toSet(),
     )
 
 /** Selects only previously accepted work; public discovery and pending invitations never become history. */

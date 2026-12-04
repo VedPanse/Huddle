@@ -175,7 +175,10 @@ fun HuddleBrushDock(
         )
         OrbitalGlassButton(OrbitalIcon.People, stringResource(Res.string.orbital_room), { onEvent(HuddleUiEvent.OpenRoom) })
         if (state.room.isHost) {
-            val canClear = state.canDraw && state.room.board.strokes.isNotEmpty()
+            val canClear =
+                state.canDraw &&
+                    state.room.board.strokes
+                        .isNotEmpty()
             OrbitalGlassButton(OrbitalIcon.Share, stringResource(Res.string.huddle_invite_action), onInvite)
             OrbitalGlassButton(
                 OrbitalIcon.Clear,

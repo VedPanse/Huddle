@@ -31,15 +31,15 @@ internal class NearbyStudioMembership(
     ) {
         val pending = NearbyInvitations.Pending(uuid4().toString(), person.endpointId, host.id, person)
         NearbySessionTrace.invitation("offer", pending.id)
-        invitations.offer(pending)
+        invitations.outbox.offer(pending)
         // Failed delivery can still have shown the prompt; rollback preserves cancellation afterward.
         @Suppress("TooGenericExceptionCaught")
         try {
             directory.send(person.endpointId, ActivityInviteRequest(pending.id, host.id))
-            invitations.sent(pending.id)
+            invitations.outbox.sent(pending.id)
             host.studio.mark(person.profile.id, NearbyInvitationStatus.INVITED)
         } catch (error: Exception) {
-            invitations.removeOutgoing(pending.id)
+            invitations.outbox.remove(pending.id)
             withContext(NonCancellable) {
                 withTimeoutOrNull(INVITATION_ROLLBACK_MILLIS.milliseconds) {
                     send(person.endpointId, ActivityEndedResponse(host.id))
@@ -58,13 +58,13 @@ internal class NearbyStudioMembership(
     ) {
         requireValidDrawingId(request.id)
         requireValidDrawingId(request.activityId)
-        if (invitations.findIncoming(request.id) != null) return
-        if (!idle || invitations.incoming.size >= NearbyLimits.MAX_PARTICIPANTS) {
+        if (invitations.inbox[request.id] != null) return
+        if (!idle || invitations.inbox.pending.size >= NearbyLimits.MAX_PARTICIPANTS) {
             NearbySessionTrace.invitation("unavailable", request.id)
             send(person.endpointId, ActivityAnswerRequest(request.id, accepted = false))
             return
         }
-        invitations.receive(NearbyInvitations.Pending(request.id, person.endpointId, request.activityId, person))
+        invitations.inbox.receive(NearbyInvitations.Pending(request.id, person.endpointId, request.activityId, person))
     }
 
     suspend fun answer(
@@ -74,8 +74,8 @@ internal class NearbyStudioMembership(
     ): NearbyHostedActivity? {
         requireValidDrawingId(answer.id)
         require(answer.reason == null || answer.reason == "expired") { "Unsupported invitation answer." }
-        val invitation = invitations.findOutgoing(answer.id)?.takeIf { it.endpointId == endpointId } ?: return null
-        invitations.removeOutgoing(answer.id)
+        val invitation = invitations.outbox[answer.id]?.takeIf { it.endpointId == endpointId } ?: return null
+        invitations.outbox.remove(answer.id)
         val host = requireNotNull(authority?.takeIf { it.id == invitation.activityId })
         return if (answer.accepted) {
             host.admit(endpointId, requireNotNull(directory[endpointId]).profile)
@@ -96,8 +96,8 @@ internal class NearbyStudioMembership(
     ) {
         require(host.studio.phase == NearbyActivityPhase.WAITING) { "The canvas has already opened." }
         require(profileId in host.studio.profileIds) { "This person is not selected." }
-        val pending = invitations.outgoing.filter { it.activityId == host.id && it.person.profile.id == profileId }
-        pending.forEach { invitations.removeOutgoing(it.id) }
+        val pending = invitations.outbox.pending.filter { it.activityId == host.id && it.person.profile.id == profileId }
+        pending.forEach { invitations.outbox.remove(it.id) }
         val admittedEndpoint = host.withdraw(profileId)
         admittedEndpoint?.let { canvas.disconnected(it, revoked = true) }
         (pending.map { it.endpointId } + listOfNotNull(admittedEndpoint)).distinct().forEach {

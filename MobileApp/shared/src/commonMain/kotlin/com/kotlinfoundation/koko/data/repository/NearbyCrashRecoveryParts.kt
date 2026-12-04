@@ -1,7 +1,7 @@
 package com.kotlinfoundation.koko.data.repository
 
-import com.kotlinfoundation.koko.data.source.nearby.RecoveryPart
 import com.kotlinfoundation.koko.data.source.nearby.NearbyWireCompression
+import com.kotlinfoundation.koko.data.source.nearby.RecoveryPart
 import com.kotlinfoundation.koko.domain.model.CanvasRecoveryLimits
 import com.kotlinfoundation.koko.util.canvas.canvasSha256
 import kotlin.io.encoding.Base64

@@ -1,6 +1,5 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
-import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,8 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -43,17 +42,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.kotlinfoundation.koko.domain.model.OrbColor
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import com.kotlinfoundation.koko.generated.resources.Res
+import com.kotlinfoundation.koko.generated.resources.canvas_leave
 import com.kotlinfoundation.koko.generated.resources.canvas_saved_more
 import com.kotlinfoundation.koko.generated.resources.canvas_start_private
-import com.kotlinfoundation.koko.generated.resources.session_return
-import com.kotlinfoundation.koko.generated.resources.canvas_leave
 import com.kotlinfoundation.koko.generated.resources.nearby_cancel_huddle
 import com.kotlinfoundation.koko.generated.resources.nearby_create_huddle
+import com.kotlinfoundation.koko.generated.resources.nearby_discovery_paused
 import com.kotlinfoundation.koko.generated.resources.nearby_empty_caption
 import com.kotlinfoundation.koko.generated.resources.nearby_people_caption
 import com.kotlinfoundation.koko.generated.resources.nearby_searching
-import com.kotlinfoundation.koko.generated.resources.nearby_discovery_paused
 import com.kotlinfoundation.koko.generated.resources.nearby_start_searching
 import com.kotlinfoundation.koko.generated.resources.nearby_unavailable
 import com.kotlinfoundation.koko.generated.resources.orbital_history_empty
@@ -61,6 +60,7 @@ import com.kotlinfoundation.koko.generated.resources.orbital_history_empty_capti
 import com.kotlinfoundation.koko.generated.resources.orbital_history_more
 import com.kotlinfoundation.koko.generated.resources.orbital_history_scroll
 import com.kotlinfoundation.koko.generated.resources.orbital_past_huddles
+import com.kotlinfoundation.koko.generated.resources.session_return
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiEvent
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiState
 import com.kotlinfoundation.koko.presentation.screens.huddle.NearbyDiscoveryStatus
@@ -327,9 +327,7 @@ private fun LazyGridScope.nearbyLegacyHistory(
 }
 
 @Composable
-private fun NearbyHistoryHeading(
-    state: HuddleUiState,
-) {
+private fun NearbyHistoryHeading(state: HuddleUiState) {
     Column(Modifier.fillMaxWidth().padding(top = 36.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(Res.string.orbital_past_huddles), style = MaterialTheme.typography.titleLarge)
         if (state.history.isEmpty() && state.savedCanvases.isEmpty()) {

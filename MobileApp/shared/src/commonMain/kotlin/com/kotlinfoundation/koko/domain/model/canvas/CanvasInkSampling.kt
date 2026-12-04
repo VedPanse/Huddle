@@ -23,11 +23,26 @@ internal fun subsampleInk(
 }
 
 /** Keeps bends with the largest remaining world-space error, including loops with coincident endpoints. */
-internal fun sampleInkOutline(points: List<CanvasPoint>, limit: Int, width: Double = 1.0, height: Double = 1.0): List<CanvasPoint> {
+internal fun sampleInkOutline(
+    points: List<CanvasPoint>,
+    limit: Int,
+    width: Double = 1.0,
+    height: Double = 1.0,
+): List<CanvasPoint> {
     require(limit >= 2)
     if (points.size <= limit) return points
-    data class Span(val start: Int, val end: Int, val split: Int, val error: Double)
-    fun span(start: Int, end: Int): Span {
+
+    data class Span(
+        val start: Int,
+        val end: Int,
+        val split: Int,
+        val error: Double,
+    )
+
+    fun span(
+        start: Int,
+        end: Int,
+    ): Span {
         val origin = points[start]
         val dx = (points[end].x - origin.x) * width
         val dy = (points[end].y - origin.y) * height

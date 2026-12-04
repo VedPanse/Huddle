@@ -24,8 +24,12 @@ internal fun CanvasContent.asDto(): CanvasContentDto =
     when (this) {
         is CanvasContent.Ink -> {
             CanvasContentDto(
-                "ink", points = points.map { it.asDto() }, colorArgb = colorArgb, width = width,
-                nib = nib.takeUnless { it == CanvasInkNib.PEN }?.name, breaks = breaks,
+                "ink",
+                points = points.map { it.asDto() },
+                colorArgb = colorArgb,
+                width = width,
+                nib = nib.takeUnless { it == CanvasInkNib.PEN }?.name,
+                breaks = breaks,
             )
         }
 
@@ -77,8 +81,11 @@ internal fun CanvasContentDto.asDomain(): CanvasContent =
     when (kind) {
         "ink" -> {
             CanvasContent.Ink(
-                points.map { it.asDomain() }, requiredCanvasField(colorArgb), requiredCanvasField(width),
-                nib = nib?.let(CanvasInkNib::valueOf) ?: CanvasInkNib.PEN, breaks = breaks,
+                points.map { it.asDomain() },
+                requiredCanvasField(colorArgb),
+                requiredCanvasField(width),
+                nib = nib?.let(CanvasInkNib::valueOf) ?: CanvasInkNib.PEN,
+                breaks = breaks,
             )
         }
 

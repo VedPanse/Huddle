@@ -72,8 +72,12 @@ internal class NearbyCrashRecoveryPublication(
                             context,
                             id,
                             RecoveryGrant(
-                                context.configuration.groupId, activityId, row.acceptedRound, row.acceptedCandidateId,
-                                credential, sequence = row.committedSequence,
+                                context.configuration.groupId,
+                                activityId,
+                                row.acceptedRound,
+                                row.acceptedCandidateId,
+                                credential,
+                                sequence = row.committedSequence,
                             ),
                         )
                     } finally {
@@ -90,7 +94,11 @@ internal class NearbyCrashRecoveryPublication(
         heartbeat: RecoveryHeartbeat,
     ) = with(owner) {
         if (!heartbeat.response) {
-            val last = maxOf(context.heartbeatCompletedAt[profileId] ?: Long.MIN_VALUE / 2, context.contacts[profileId] ?: Long.MIN_VALUE / 2)
+            val last =
+                maxOf(
+                    context.heartbeatCompletedAt[profileId] ?: Long.MIN_VALUE / 2,
+                    context.contacts[profileId] ?: Long.MIN_VALUE / 2,
+                )
             if (nowMillis() - last < RECOVERY_HEARTBEAT_INTERVAL_MILLIS) return@with
         }
         if (!context.heartbeats.add(profileId)) return@with
@@ -110,12 +118,13 @@ internal class NearbyCrashRecoveryPublication(
         heartbeat: RecoveryHeartbeat,
     ) = with(owner) {
         try {
-            val delivery = operations.withLock {
-                check(!context.retired && contexts[context.configuration.groupId] === context)
-                require(profileId in context.liveBindings) { "This voting channel needs its current private reconnect proof." }
-                val endpoint = requireNotNull(context.bindings[profileId]) { "This admitted voting channel is disconnected." }
-                directory.enqueue(endpoint, heartbeat)
-            }
+            val delivery =
+                operations.withLock {
+                    check(!context.retired && contexts[context.configuration.groupId] === context)
+                    require(profileId in context.liveBindings) { "This voting channel needs its current private reconnect proof." }
+                    val endpoint = requireNotNull(context.bindings[profileId]) { "This admitted voting channel is disconnected." }
+                    directory.enqueue(endpoint, heartbeat)
+                }
             // Retain the per-peer reservation until terminal delivery; enqueue alone permits an unbounded stale ping backlog.
             delivery.await()
             operations.withLock {

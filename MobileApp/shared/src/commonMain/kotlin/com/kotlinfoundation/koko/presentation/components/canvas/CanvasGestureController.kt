@@ -5,15 +5,15 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkEmission
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkPhase
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasTransform
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasVersion
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasInkDraft
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasInkSamples
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceEffect
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
@@ -46,7 +46,250 @@ internal class CanvasGestureController(
     private var inkZIndex = 0
     private val eraseSources = mutableMapOf<String, CanvasElement>()
 
+    private val ink = GestureInk(this)
+    private val erasing = GestureErasing(this)
+    private val completion = GestureCompletion(this)
+
     private val input = GestureInput(this)
+
+    /** Owns preview/draft calculations; the controller retains gesture identity and state. */
+    private class GestureInk(
+        private val owner: CanvasGestureController,
+    ) {
+        fun guidedPoint(
+            state: CanvasWorkspaceUiState,
+            point: CanvasPoint,
+        ): CanvasPoint {
+            with(owner) {
+                val edge = rulerEdge ?: return point
+                val ruler = state.ruler
+                return if (ruler == null) point else state.viewport.worldAt(ruler.project(state.viewport.screenAt(point), edge))
+            }
+        }
+
+        fun updateInk() {
+            with(owner) {
+                val state = currentState()
+                val samples = gesturePoints ?: return
+                val bounds =
+                    safeBounds(samples.minimumX, samples.minimumY, samples.maximumX - samples.minimumX, samples.maximumY - samples.minimumY)
+                val nib = state.tool.inkNib()
+                val draft =
+                    CanvasInkDraft(
+                        gestureId ?: return,
+                        state.shared.userId,
+                        bounds,
+                        nib.color(state.colorArgb),
+                        nib.width(state.strokeWidth),
+                        nextInkZIndex(state),
+                        samples,
+                        nib = nib,
+                    )
+                change { it.copy(draft = null, inkDraft = draft) }
+                inkSequence++
+                emitInk(draft.element(preview = true), CanvasInkPhase.UPDATE)
+            }
+        }
+
+        fun emitInk(
+            element: CanvasElement?,
+            phase: CanvasInkPhase,
+        ) {
+            with(owner) {
+                val context = inkContext ?: return
+                val id = gestureId ?: return
+                val emission =
+                    CanvasInkEmission(
+                        context.documentId,
+                        context.generation,
+                        id,
+                        gestureOrdinal,
+                        inkSequence,
+                        phase,
+                        element,
+                        context.gameId,
+                        context.turnIndex,
+                    )
+                onEffect(CanvasWorkspaceEffect.InkPreview(element, context.gameId, emission))
+            }
+        }
+
+        fun nextInkZIndex(state: CanvasWorkspaceUiState): Int {
+            with(owner) {
+                val document = state.document
+                if (inkDocument !== document || inkOptimistic !== state.optimistic) {
+                    val accepted =
+                        document.elements
+                            .asSequence()
+                            .filterNot { state.optimistic.containsKey(it.id) }
+                            .map { it.zIndex }
+                    val optimistic =
+                        state.optimistic.values
+                            .asSequence()
+                            .filterNotNull()
+                            .map { it.zIndex }
+                    inkZIndex = ((accepted + optimistic).maxOrNull() ?: -1) + 1
+                    inkDocument = document
+                    inkOptimistic = state.optimistic
+                }
+                return inkZIndex
+            }
+        }
+    }
+
+    /** Stages and commits eraser results against the original accepted sources. */
+    private class GestureErasing(
+        private val owner: CanvasGestureController,
+    ) {
+        fun erasePixels(
+            from: CanvasPoint,
+            to: CanvasPoint,
+        ) {
+            with(owner) {
+                val state = currentState()
+                val updates = mutableMapOf<String, CanvasElement?>()
+                for (element in state.elements) {
+                    if (locked(element.id)) continue
+                    val trimmed = eraseInkBetween(element, from, to, state.eraserSize.radiusDp / state.viewport.zoom)
+                    if (trimmed !== element) {
+                        eraseSources.getOrPut(element.id) { element }
+                        updates[element.id] = trimmed
+                    }
+                }
+                if (updates.isNotEmpty()) change { it.copy(erasePreview = it.erasePreview + updates) }
+            }
+        }
+
+        fun finishPixelErase(state: CanvasWorkspaceUiState) {
+            with(owner) {
+                if (!state.canEdit || !state.shared.isConnected || eraseSources.isEmpty()) return
+                val latest = state.copy(erasePreview = emptyMap()).elements.associateBy { it.id }
+                for ((id, source) in eraseSources.toMap()) {
+                    if (latest[id] != source || locked(id)) continue
+                    val trimmed = state.erasePreview[id]
+                    val next = trimmed?.copy(version = source.version + 1)
+                    change { it.copy(optimistic = it.optimistic + (id to next)) }
+                    val command =
+                        if (trimmed == null) CanvasCommand.Delete(id, source.version) else CanvasCommand.Update(id, source.version, trimmed)
+                    commit(command)
+                }
+            }
+        }
+
+        fun erase(point: CanvasPoint) {
+            with(owner) {
+                val state = currentState()
+                val hit = hitTest(state.elements, point, state.eraserSize.radiusDp / state.viewport.zoom, erasing = true) ?: return
+                if (!locked(hit.id)) {
+                    commit(CanvasCommand.Delete(hit.id, hit.version))
+                    change { it.copy(optimistic = it.optimistic + (hit.id to null), selection = it.selection - hit.id) }
+                }
+            }
+        }
+    }
+
+    /** Completes each selection or ink gesture before the shared terminal cleanup. */
+    private class GestureCompletion(
+        private val owner: CanvasGestureController,
+    ) {
+        fun selectionTransform() {
+            with(owner) {
+                change { current ->
+                    current.copy(
+                        optimistic =
+                            current.optimistic.mapValues { (id, element) ->
+                                if (id in selectedAtStart.map { it.id } && element != null) {
+                                    element.copy(version = element.version + 1)
+                                } else {
+                                    element
+                                }
+                            },
+                    )
+                }
+                selectedAtStart.forEach { commit(CanvasCommand.ReleaseLease(it.id)) }
+            }
+        }
+
+        fun ink(state: CanvasWorkspaceUiState) {
+            with(owner) {
+                gestureId?.let { NearbySessionTrace.strokeMark("local_pen_up", it) }
+                (state.inkDraft?.element() ?: state.draft)?.let {
+                    commit(CanvasCommand.Add(it))
+                    change { current -> current.copy(optimistic = current.optimistic + (it.id to it.copy(version = 1))) }
+                }
+            }
+        }
+
+        fun move(state: CanvasWorkspaceUiState) {
+            with(owner) {
+                val first = selectedAtStart.firstOrNull()
+                val moved = first?.let { state.optimistic[it.id] }
+                if (first != null && moved != null && first.bounds != moved.bounds) {
+                    commit(
+                        CanvasCommand.Transform(
+                            selectedAtStart.map { CanvasVersion(it.id, it.version) },
+                            CanvasTransform(
+                                translationX = moved.bounds.x - first.bounds.x,
+                                translationY = moved.bounds.y - first.bounds.y,
+                            ),
+                        ),
+                    )
+                }
+                selectionTransform()
+            }
+        }
+
+        fun resize(
+            state: CanvasWorkspaceUiState,
+            active: EditorGesture.Resize,
+        ) {
+            with(owner) {
+                val before = selectedAtStart.firstOrNull()
+                val after = before?.let { state.optimistic[it.id] }
+                if (before != null && after != null && before != after) {
+                    commit(
+                        CanvasCommand.Transform(
+                            selectedAtStart.map { CanvasVersion(it.id, it.version) },
+                            CanvasTransform(
+                                scale = after.bounds.width / before.bounds.width,
+                                rotationDegrees = after.rotationDegrees - before.rotationDegrees,
+                                pivot = active.bounds.center,
+                            ),
+                        ),
+                    )
+                }
+                selectionTransform()
+            }
+        }
+
+        fun region(state: CanvasWorkspaceUiState) {
+            with(owner) {
+                val ids = regionSelection(state.elements, state.lassoPoints)
+                change { it.copy(selection = ids, tool = if (ids.isEmpty()) it.tool else CanvasTool.SELECT) }
+            }
+        }
+
+        fun twist(
+            state: CanvasWorkspaceUiState,
+            active: EditorGesture.Twist,
+        ): Boolean {
+            with(owner) {
+                val transform = active.transform
+                if (transform == null || transform.rotationDegrees == 0.0) {
+                    cancelGesture()
+                    return false
+                }
+                return if (!state.canEdit || !state.shared.isConnected || selectedAtStart.any { locked(it.id) }) {
+                    cancelGesture()
+                    false
+                } else {
+                    commit(CanvasCommand.Transform(selectedAtStart.map { CanvasVersion(it.id, it.version) }, transform))
+                    selectionTransform()
+                    true
+                }
+            }
+        }
+    }
 
     /** Interprets pointer input while the controller retains gesture lifecycle and transient state. */
     private class GestureInput(
@@ -57,7 +300,14 @@ internal class CanvasGestureController(
                 cancelGesture()
                 val state = currentState()
                 change { it.copy(followPersonId = null, panel = CanvasPanel.NONE) }
-                val selectionBounds = if (state.selection.isEmpty()) null else unionBounds(currentState().selectedElements.map { it.bounds })
+                val selectionBounds =
+                    if (state.selection.isEmpty()) {
+                        null
+                    } else {
+                        unionBounds(
+                            currentState().selectedElements.map { it.bounds },
+                        )
+                    }
                 if (beginSelectionResize(state, selectionBounds, event)) return
                 val hit = if (state.tool == CanvasTool.SELECT) hitTest(state.elements, event.point, 8.0 / state.viewport.zoom) else null
                 when {
@@ -79,27 +329,38 @@ internal class CanvasGestureController(
 
                     state.tool == CanvasTool.PIXEL_ERASER -> {
                         gesture = EditorGesture.PixelErase(event.point)
-                        erasePixels(event.point, event.point)
+                        erasing.erasePixels(event.point, event.point)
                     }
 
                     state.tool == CanvasTool.ERASER -> {
                         gesture = EditorGesture.Erase
-                        erase(event.point)
+                        erasing.erase(event.point)
                     }
 
                     else -> {
-                        if (state.elements.size >= CanvasLimits.MAX_ELEMENTS) return
-                        gesture = EditorGesture.Ink
-                        rulerEdge = state.ruler?.takeIf { state.drawModeEnabled }?.nearbyEdge(state.viewport.screenAt(event.point))
-                        gesturePoints = CanvasInkSamples.start(guidedPoint(state, event.point))
-                        gestureId = Uuid.random().toString()
-                        gestureOrdinal = if (gestureOrdinal == Long.MAX_VALUE) 1 else gestureOrdinal + 1
-                        inkSequence = 0
-                        inkContext = InkGestureContext(state.document.id, state.document.generation, state.activeGameId, state.activeGame?.turn)
-                        updateInk()
+                        if (!beginInk(state, event.point)) return
                     }
                 }
                 presence(event.point)
+            }
+        }
+
+        private fun beginInk(
+            state: CanvasWorkspaceUiState,
+            point: CanvasPoint,
+        ): Boolean {
+            with(owner) {
+                if (state.elements.size >= CanvasLimits.MAX_ELEMENTS) return false
+                gesture = EditorGesture.Ink
+                rulerEdge = state.ruler?.takeIf { state.drawModeEnabled }?.nearbyEdge(state.viewport.screenAt(point))
+                gesturePoints = CanvasInkSamples.start(ink.guidedPoint(state, point))
+                gestureId = Uuid.random().toString()
+                gestureOrdinal = if (gestureOrdinal == Long.MAX_VALUE) 1 else gestureOrdinal + 1
+                inkSequence = 0
+                inkContext =
+                    InkGestureContext(state.document.id, state.document.generation, state.activeGameId, state.activeGame?.turn)
+                ink.updateInk()
+                return true
             }
         }
 
@@ -170,7 +431,10 @@ internal class CanvasGestureController(
             }
         }
 
-        fun pointerMoved(point: CanvasPoint, publishPresence: Boolean = true) {
+        fun pointerMoved(
+            point: CanvasPoint,
+            publishPresence: Boolean = true,
+        ) {
             with(owner) {
                 val state = currentState()
                 when (val active = gesture) {
@@ -207,27 +471,36 @@ internal class CanvasGestureController(
                     }
 
                     EditorGesture.Region -> {
-                        val samples = gesturePoints ?: return
-                        if (hypot(point.x - samples.last().x, point.y - samples.last().y) >= 2.0 / state.viewport.zoom) {
-                            gesturePoints = samples.append(point)
-                            change { it.copy(lassoPoints = gesturePoints.orEmpty()) }
-                        }
+                        drawRegion(state, point)
                     }
 
                     is EditorGesture.PixelErase -> {
                         if (active.last != point) {
-                            erasePixels(active.last, point)
+                            erasing.erasePixels(active.last, point)
                             gesture = EditorGesture.PixelErase(point)
                         }
                     }
 
                     EditorGesture.Erase -> {
-                        erase(point)
+                        erasing.erase(point)
                     }
 
                     is EditorGesture.Twist, null -> {}
                 }
                 if (publishPresence) presence(point)
+            }
+        }
+
+        private fun drawRegion(
+            state: CanvasWorkspaceUiState,
+            point: CanvasPoint,
+        ) {
+            with(owner) {
+                val samples = gesturePoints ?: return
+                if (hypot(point.x - samples.last().x, point.y - samples.last().y) >= 2.0 / state.viewport.zoom) {
+                    gesturePoints = samples.append(point)
+                    change { it.copy(lassoPoints = gesturePoints.orEmpty()) }
+                }
             }
         }
 
@@ -297,7 +570,7 @@ internal class CanvasGestureController(
         ) {
             with(owner) {
                 val samples = gesturePoints ?: return
-                val point = guidedPoint(state, sample)
+                val point = ink.guidedPoint(state, sample)
                 if (samples.lastOrNull()?.let {
                         hypot(it.x - point.x, it.y - point.y) >=
                             MIN_GESTURE_POINT_DISTANCE / state.viewport.zoom
@@ -305,7 +578,7 @@ internal class CanvasGestureController(
                     false
                 ) {
                     gesturePoints = samples.append(point)
-                    if (publish) updateInk()
+                    if (publish) ink.updateInk()
                 }
             }
         }
@@ -317,7 +590,7 @@ internal class CanvasGestureController(
                     val state = currentState()
                     val before = gesturePoints
                     points.forEach { drawInk(state, it, publish = false) }
-                    if (gesturePoints !== before) updateInk()
+                    if (gesturePoints !== before) ink.updateInk()
                     presence(points.last())
                 } else if (gesture == EditorGesture.Region || gesture is EditorGesture.PixelErase) {
                     points.forEach { pointerMoved(it, publishPresence = false) }
@@ -329,12 +602,6 @@ internal class CanvasGestureController(
         }
     }
 
-    private fun guidedPoint(state: CanvasWorkspaceUiState, point: CanvasPoint): CanvasPoint {
-        val edge = rulerEdge ?: return point
-        val ruler = state.ruler ?: return point
-        return state.viewport.worldAt(ruler.project(state.viewport.screenAt(point), edge))
-    }
-
     fun pointerDown(event: CanvasWorkspaceUiEvent.PointerDown) = input.pointerDown(event)
 
     fun pointerMoved(point: CanvasPoint) = input.pointerMoved(point)
@@ -342,14 +609,14 @@ internal class CanvasGestureController(
     fun pointerSamples(points: List<CanvasPoint>) = input.pointerSamples(points)
 
     fun beginRotation(targetIds: Set<String>) {
-        val continuing = (gesture is EditorGesture.Move || gesture is EditorGesture.Resize) &&
-            selectedAtStart.map { it.id }.toSet() == targetIds
+        val continuing =
+            (gesture is EditorGesture.Move || gesture is EditorGesture.Resize) &&
+                selectedAtStart.map { it.id }.toSet() == targetIds
         if (!continuing) cancelGesture()
         val state = currentState()
         val targets = if (continuing) selectedAtStart else state.elements.filter { it.id in targetIds }
-        if (state.tool != CanvasTool.SELECT || !state.canEdit || !state.shared.isConnected ||
-            targets.size != targetIds.size || targets.any { locked(it.id) }
-        ) {
+        val editableSelection = state.tool == CanvasTool.SELECT && state.canEdit && state.shared.isConnected
+        if (!editableSelection || targets.size != targetIds.size || targets.any { locked(it.id) }) {
             cancelGesture()
             return
         }
@@ -367,77 +634,42 @@ internal class CanvasGestureController(
         val active = gesture as? EditorGesture.Twist ?: return
         if (!degrees.isFinite()) return
         val transform = CanvasTransform(pivot = active.pivot, rotationDegrees = degrees % 360.0)
-        val preview = runCatching {
-            selectedAtStart.associate { it.id to transformed(it, transform) }
-        }.getOrNull() ?: return
-        gesture = active.copy(transform = transform)
-        change { it.copy(optimistic = it.optimistic + preview) }
+        val preview =
+            runCatching {
+                selectedAtStart.associate { it.id to transformed(it, transform) }
+            }.getOrNull()
+        if (preview != null) {
+            gesture = active.copy(transform = transform)
+            change { it.copy(optimistic = it.optimistic + preview) }
+        }
     }
 
     fun finishGesture() {
         val state = currentState()
         when (val active = gesture) {
             EditorGesture.Ink -> {
-                gestureId?.let { NearbySessionTrace.strokeMark("local_pen_up", it) }
-                (state.inkDraft?.element() ?: state.draft)?.let {
-                    commit(CanvasCommand.Add(it))
-                    change { current -> current.copy(optimistic = current.optimistic + (it.id to it.copy(version = 1))) }
-                }
+                completion.ink(state)
             }
 
             is EditorGesture.Move -> {
-                val first = selectedAtStart.firstOrNull()
-                val moved = first?.let { state.optimistic[it.id] }
-                if (first != null && moved != null && first.bounds != moved.bounds) {
-                    commit(
-                        CanvasCommand.Transform(
-                            selectedAtStart.map { CanvasVersion(it.id, it.version) },
-                            CanvasTransform(
-                                translationX = moved.bounds.x - first.bounds.x,
-                                translationY = moved.bounds.y - first.bounds.y,
-                            ),
-                        ),
-                    )
-                }
-                finishSelectionTransform()
+                completion.move(state)
             }
 
             is EditorGesture.Resize -> {
-                val before = selectedAtStart.firstOrNull()
-                val after = before?.let { state.optimistic[it.id] }
-                if (before != null && after != null && before != after) {
-                    commit(
-                        CanvasCommand.Transform(
-                            selectedAtStart.map { CanvasVersion(it.id, it.version) },
-                            CanvasTransform(
-                                scale = after.bounds.width / before.bounds.width,
-                                rotationDegrees = after.rotationDegrees - before.rotationDegrees,
-                                pivot = active.bounds.center,
-                            ),
-                        ),
-                    )
-                }
-                finishSelectionTransform()
+                completion.resize(state, active)
             }
 
             is EditorGesture.Twist -> {
-                val transform = active.transform
-                if (transform == null || transform.rotationDegrees == 0.0 ||
-                    !state.canEdit || !state.shared.isConnected || selectedAtStart.any { locked(it.id) }
-                ) {
-                    cancelGesture()
-                    return
-                }
-                commit(CanvasCommand.Transform(selectedAtStart.map { CanvasVersion(it.id, it.version) }, transform))
-                finishSelectionTransform()
+                if (!completion.twist(state, active)) return
             }
 
             EditorGesture.Region -> {
-                val ids = regionSelection(state.elements, state.lassoPoints)
-                change { it.copy(selection = ids, tool = if (ids.isEmpty()) it.tool else CanvasTool.SELECT) }
+                completion.region(state)
             }
 
-            is EditorGesture.PixelErase -> finishPixelErase(state)
+            is EditorGesture.PixelErase -> {
+                erasing.finishPixelErase(state)
+            }
 
             is EditorGesture.Pan, is EditorGesture.Box, EditorGesture.Erase, null -> {}
         }
@@ -462,20 +694,8 @@ internal class CanvasGestureController(
         clearGesture()
     }
 
-    private fun finishSelectionTransform() {
-        change { current ->
-            current.copy(
-                optimistic =
-                    current.optimistic.mapValues { (id, element) ->
-                        if (id in selectedAtStart.map { it.id } && element != null) element.copy(version = element.version + 1) else element
-                    },
-            )
-        }
-        selectedAtStart.forEach { commit(CanvasCommand.ReleaseLease(it.id)) }
-    }
-
     private fun clearGesture(finished: Boolean = false) {
-        if (gesture == EditorGesture.Ink) emitInk(null, if (finished) CanvasInkPhase.FINISHED else CanvasInkPhase.CANCELLED)
+        if (gesture == EditorGesture.Ink) ink.emitInk(null, if (finished) CanvasInkPhase.FINISHED else CanvasInkPhase.CANCELLED)
         gesture = null
         gesturePoints = null
         gestureId = null
@@ -486,91 +706,6 @@ internal class CanvasGestureController(
         inkOptimistic = null
         eraseSources.clear()
         change { it.copy(draft = null, inkDraft = null, selectionBox = null, lassoPoints = emptyList(), erasePreview = emptyMap()) }
-    }
-
-    private fun updateInk() {
-        val state = currentState()
-        val samples = gesturePoints ?: return
-        val bounds = safeBounds(samples.minimumX, samples.minimumY, samples.maximumX - samples.minimumX, samples.maximumY - samples.minimumY)
-        val nib = state.tool.inkNib()
-        val draft =
-            CanvasInkDraft(
-                gestureId ?: return,
-                state.shared.userId,
-                bounds,
-                nib.color(state.colorArgb),
-                nib.width(state.strokeWidth),
-                nextInkZIndex(state),
-                samples,
-                nib = nib,
-            )
-        change { it.copy(draft = null, inkDraft = draft) }
-        inkSequence++
-        emitInk(draft.element(preview = true), CanvasInkPhase.UPDATE)
-    }
-
-    private fun emitInk(element: CanvasElement?, phase: CanvasInkPhase) {
-        val context = inkContext ?: return
-        val id = gestureId ?: return
-        val emission = CanvasInkEmission(
-            context.documentId,
-            context.generation,
-            id,
-            gestureOrdinal,
-            inkSequence,
-            phase,
-            element,
-            context.gameId,
-            context.turnIndex,
-        )
-        onEffect(CanvasWorkspaceEffect.InkPreview(element, context.gameId, emission))
-    }
-
-    private fun nextInkZIndex(state: CanvasWorkspaceUiState): Int {
-        val document = state.document
-        if (inkDocument !== document || inkOptimistic !== state.optimistic) {
-            val accepted = document.elements.asSequence().filterNot { state.optimistic.containsKey(it.id) }.map { it.zIndex }
-            val optimistic = state.optimistic.values.asSequence().filterNotNull().map { it.zIndex }
-            inkZIndex = ((accepted + optimistic).maxOrNull() ?: -1) + 1
-            inkDocument = document
-            inkOptimistic = state.optimistic
-        }
-        return inkZIndex
-    }
-
-    private fun erasePixels(from: CanvasPoint, to: CanvasPoint) {
-        val state = currentState()
-        val updates = mutableMapOf<String, CanvasElement?>()
-        for (element in state.elements) {
-            if (locked(element.id)) continue
-            val trimmed = eraseInkBetween(element, from, to, state.eraserSize.radiusDp / state.viewport.zoom)
-            if (trimmed !== element) {
-                eraseSources.getOrPut(element.id) { element }
-                updates[element.id] = trimmed
-            }
-        }
-        if (updates.isNotEmpty()) change { it.copy(erasePreview = it.erasePreview + updates) }
-    }
-
-    private fun finishPixelErase(state: CanvasWorkspaceUiState) {
-        if (!state.canEdit || !state.shared.isConnected || eraseSources.isEmpty()) return
-        val latest = state.copy(erasePreview = emptyMap()).elements.associateBy { it.id }
-        for ((id, source) in eraseSources.toMap()) {
-            if (latest[id] != source || locked(id)) continue
-            val trimmed = state.erasePreview[id]
-            val next = trimmed?.copy(version = source.version + 1)
-            change { it.copy(optimistic = it.optimistic + (id to next)) }
-            commit(if (trimmed == null) CanvasCommand.Delete(id, source.version) else CanvasCommand.Update(id, source.version, trimmed))
-        }
-    }
-
-    private fun erase(point: CanvasPoint) {
-        val state = currentState()
-        val hit = hitTest(state.elements, point, state.eraserSize.radiusDp / state.viewport.zoom, erasing = true) ?: return
-        if (!locked(hit.id)) {
-            commit(CanvasCommand.Delete(hit.id, hit.version))
-            change { it.copy(optimistic = it.optimistic + (hit.id to null), selection = it.selection - hit.id) }
-        }
     }
 
     private fun locked(id: String): Boolean = currentState().shared.leases[id]?.let { it != currentState().shared.userId } ?: false
@@ -590,7 +725,9 @@ internal class CanvasGestureController(
 
         data object Region : EditorGesture
 
-        data class PixelErase(val last: CanvasPoint) : EditorGesture
+        data class PixelErase(
+            val last: CanvasPoint,
+        ) : EditorGesture
 
         data class Pan(
             val last: CanvasPoint,

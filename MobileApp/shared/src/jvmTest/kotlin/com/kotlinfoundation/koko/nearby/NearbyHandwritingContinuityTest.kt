@@ -21,38 +21,48 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearbyHandwritingContinuityTest {
     @Test
-    fun `both observers recover exact host curves before their votes reach the host`() = runTest {
-        val room = CrashRecoveryTestRoom(this)
-        try {
-            room.open()
-            val held = mutableListOf<GroupNearbyFixture.Packet>()
-            room.network.packetDelivery = { packet ->
-                if (packet.message is RecoveryAccepted) {
-                    held += packet
-                    false
-                } else true
+    fun `both observers recover exact host curves before their votes reach the host`() =
+        runTest {
+            val room = CrashRecoveryTestRoom(this)
+            try {
+                room.open()
+                val held = mutableListOf<GroupNearbyFixture.Packet>()
+                room.network.packetDelivery = { packet ->
+                    if (packet.message is RecoveryAccepted) {
+                        held += packet
+                        false
+                    } else {
+                        true
+                    }
+                }
+                val curve = stroke(room.host.id, 'S', 0)
+                room.host.repository
+                    .submitCanvas(CanvasCommand.Add(curve))
+                    .getOrThrow()
+                room.settle(1_000)
+                assertTrue(held.isNotEmpty())
+                for (guest in room.guests) {
+                    val state = guest.repository.canvasState.value
+                    assertTrue(state.document.elements.isEmpty())
+                    assertEquals(curve.content, state.previews.single().content)
+                }
+                room.network.packetDelivery = null
+                held.forEach { room.network.send(it.from, it.to, it.message) }
+                room.settle()
+                for (guest in room.guests) {
+                    val state = guest.repository.canvasState.value
+                    assertEquals(
+                        curve.content,
+                        state.document.elements
+                            .single()
+                            .content,
+                    )
+                    assertTrue(state.previews.isEmpty())
+                }
+            } finally {
+                room.close()
             }
-            val curve = stroke(room.host.id, 'S', 0)
-            room.host.repository.submitCanvas(CanvasCommand.Add(curve)).getOrThrow()
-            room.settle(1_000)
-            assertTrue(held.isNotEmpty())
-            for (guest in room.guests) {
-                val state = guest.repository.canvasState.value
-                assertTrue(state.document.elements.isEmpty())
-                assertEquals(curve.content, state.previews.single().content)
-            }
-            room.network.packetDelivery = null
-            held.forEach { room.network.send(it.from, it.to, it.message) }
-            room.settle()
-            for (guest in room.guests) {
-                val state = guest.repository.canvasState.value
-                assertEquals(curve.content, state.document.elements.single().content)
-                assertTrue(state.previews.isEmpty())
-            }
-        } finally {
-            room.close()
         }
-    }
 
     @Test
     fun `pen-up shape stays visible in the host and observer editors before the full Add reaches the host`() =
@@ -114,34 +124,39 @@ class NearbyHandwritingContinuityTest {
                 votes.forEach { room.network.send(it.from, it.to, it.message) }
                 room.settle(1_000)
 
-                for ((peer, history) in histories) {
-                    val final = peer.repository.canvasState.value
-                    assertEquals(ids, final.document.elements.map { it.id }, "Stroke order on ${peer.endpoint}")
-                    val geometry = final.document.elements.map { it.content }
-                    assertEquals(strokes.map { it.content }, geometry, "Full geometry on ${peer.endpoint}")
-                    assertTrue(final.previews.isEmpty(), "All handoffs should retire on ${peer.endpoint}")
-                    assertTrue(
-                        history.firstLoss.isEmpty(),
-                        "Ink disappeared before confirmation on ${peer.endpoint}: ${history.firstLoss}",
-                    )
-                }
+                assertConfirmedWord(histories, ids, strokes)
             } finally {
                 room.close()
             }
         }
 
-    private suspend fun GroupNearbyFixture.Node.draw(document: CanvasDocument, stroke: CanvasElement, ordinal: Long) {
+    private suspend fun GroupNearbyFixture.Node.draw(
+        document: CanvasDocument,
+        stroke: CanvasElement,
+        ordinal: Long,
+    ) {
         val full = stroke.content as CanvasContent.Ink
         val sample = stroke.copy(content = full.copy(points = listOf(full.points.first(), full.points.last())))
-        val update = CanvasInkEmission(
-            document.id, document.generation, stroke.id, ordinal, 1, CanvasInkPhase.UPDATE, sample,
-        )
+        val update =
+            CanvasInkEmission(
+                document.id,
+                document.generation,
+                stroke.id,
+                ordinal,
+                1,
+                CanvasInkPhase.UPDATE,
+                sample,
+            )
         repository.previewCanvas(update).getOrThrow()
         repository.previewCanvas(update.copy(sequence = 2, phase = CanvasInkPhase.FINISHED, element = null)).getOrThrow()
         repository.submitCanvas(CanvasCommand.Add(stroke)).getOrThrow()
     }
 
-    private fun stroke(author: String, letter: Char, index: Int): CanvasElement {
+    private fun stroke(
+        author: String,
+        letter: Char,
+        index: Int,
+    ): CanvasElement {
         val points = List(25) { sample -> CanvasPoint(sample / 24.0, ((sample + index) % 7) / 6.0) }
         val ink = CanvasContent.Ink(points, 0xFFA6EFC2, 3.0)
         return CanvasElement("letter-$index-$letter", author, CanvasBounds(index * 20.0, 0.0, 20.0, 40.0), ink)
@@ -151,10 +166,31 @@ class NearbyHandwritingContinuityTest {
         val seen = mutableSetOf<String>()
         val firstLoss = mutableMapOf<String, Long>()
 
-        fun observe(state: CanvasLiveState, now: Long) {
+        fun observe(
+            state: CanvasLiveState,
+            now: Long,
+        ) {
             val visible = (state.document.elements + state.previews).mapTo(mutableSetOf()) { it.id }
             (seen - visible).forEach { id -> firstLoss.putIfAbsent(id, now) }
             seen += visible
+        }
+    }
+
+    private fun assertConfirmedWord(
+        histories: Map<GroupNearbyFixture.Node, VisibilityHistory>,
+        ids: List<String>,
+        strokes: List<CanvasElement>,
+    ) {
+        for ((peer, history) in histories) {
+            val final = peer.repository.canvasState.value
+            assertEquals(ids, final.document.elements.map { it.id }, "Stroke order on ${peer.endpoint}")
+            val geometry = final.document.elements.map { it.content }
+            assertEquals(strokes.map { it.content }, geometry, "Full geometry on ${peer.endpoint}")
+            assertTrue(final.previews.isEmpty(), "All handoffs should retire on ${peer.endpoint}")
+            assertTrue(
+                history.firstLoss.isEmpty(),
+                "Ink disappeared before confirmation on ${peer.endpoint}: ${history.firstLoss}",
+            )
         }
     }
 }

@@ -94,7 +94,10 @@ class NativeNearbyTransportTest {
                 val connect = async { transport.connect("peer", announcement()) }
                 val send = async { transport.send("peer", byteArrayOf(7)) }
                 runCurrent()
-                assertEquals(listOf(NativeNearbyCommand.START, NativeNearbyCommand.CONNECT, NativeNearbyCommand.SEND), driver.calls.map { it.command })
+                assertEquals(
+                    listOf(NativeNearbyCommand.START, NativeNearbyCommand.CONNECT, NativeNearbyCommand.SEND),
+                    driver.calls.map { it.command },
+                )
                 assertFalse(start.isCompleted)
                 assertFalse(connect.isCompleted)
                 assertFalse(send.isCompleted)
@@ -102,7 +105,10 @@ class NativeNearbyTransportTest {
                 driver.complete(0)
                 runCurrent()
                 assertTrue(start.isCompleted)
-                assertEquals(listOf(NativeNearbyCommand.START, NativeNearbyCommand.CONNECT, NativeNearbyCommand.SEND), driver.calls.map { it.command })
+                assertEquals(
+                    listOf(NativeNearbyCommand.START, NativeNearbyCommand.CONNECT, NativeNearbyCommand.SEND),
+                    driver.calls.map { it.command },
+                )
                 assertFalse(connect.isCompleted)
 
                 driver.complete(1)
@@ -256,42 +262,45 @@ class NativeNearbyTransportTest {
         }
 
     @Test
-    fun `independent payloads retain private byte copies while startup completion is still pending`() = runTest {
-        val driver = FakeNativeNearbyDriver()
-        val transport = NativeNearbyTransport(driver, StandardTestDispatcher(testScheduler))
-        try {
-            val firstPayload = byteArrayOf(7, 8, 9)
-            val secondPayload = byteArrayOf(4, 5, 6)
-            val start = async { transport.start(announcement()) }
-            val first = async { transport.send("first-peer", firstPayload) }
-            val second = async { transport.send("second-peer", secondPayload) }
-            runCurrent()
-            assertEquals(
-                listOf(NativeNearbyCommand.START, NativeNearbyCommand.SEND, NativeNearbyCommand.SEND),
-                driver.calls.map { it.command },
-            )
-            firstPayload.fill(0)
-            secondPayload.fill(1)
-            val firstNative = assertNotNull(driver.calls[1].bytes)
-            val secondNative = assertNotNull(driver.calls[2].bytes)
-            assertContentEquals(byteArrayOf(7, 8, 9), firstNative)
-            assertContentEquals(byteArrayOf(4, 5, 6), secondNative)
-            firstNative.fill(2)
-            assertContentEquals(byteArrayOf(4, 5, 6), secondNative)
-            assertContentEquals(byteArrayOf(0, 0, 0), firstPayload)
-            assertContentEquals(byteArrayOf(1, 1, 1), secondPayload)
-            driver.complete(2)
-            runCurrent()
-            second.await()
-            assertFalse(start.isCompleted)
-            assertFalse(first.isCompleted)
-            driver.complete(0)
-            driver.complete(1)
-            runCurrent()
-            start.await()
-            first.await()
-        } finally { transport.close() }
-    }
+    fun `independent payloads retain private byte copies while startup completion is still pending`() =
+        runTest {
+            val driver = FakeNativeNearbyDriver()
+            val transport = NativeNearbyTransport(driver, StandardTestDispatcher(testScheduler))
+            try {
+                val firstPayload = byteArrayOf(7, 8, 9)
+                val secondPayload = byteArrayOf(4, 5, 6)
+                val start = async { transport.start(announcement()) }
+                val first = async { transport.send("first-peer", firstPayload) }
+                val second = async { transport.send("second-peer", secondPayload) }
+                runCurrent()
+                assertEquals(
+                    listOf(NativeNearbyCommand.START, NativeNearbyCommand.SEND, NativeNearbyCommand.SEND),
+                    driver.calls.map { it.command },
+                )
+                firstPayload.fill(0)
+                secondPayload.fill(1)
+                val firstNative = assertNotNull(driver.calls[1].bytes)
+                val secondNative = assertNotNull(driver.calls[2].bytes)
+                assertContentEquals(byteArrayOf(7, 8, 9), firstNative)
+                assertContentEquals(byteArrayOf(4, 5, 6), secondNative)
+                firstNative.fill(2)
+                assertContentEquals(byteArrayOf(4, 5, 6), secondNative)
+                assertContentEquals(byteArrayOf(0, 0, 0), firstPayload)
+                assertContentEquals(byteArrayOf(1, 1, 1), secondPayload)
+                driver.complete(2)
+                runCurrent()
+                second.await()
+                assertFalse(start.isCompleted)
+                assertFalse(first.isCompleted)
+                driver.complete(0)
+                driver.complete(1)
+                runCurrent()
+                start.await()
+                first.await()
+            } finally {
+                transport.close()
+            }
+        }
 
     @Test
     fun `lost endpoints release discovery budget as people move away`() =
@@ -376,52 +385,58 @@ class NativeNearbyTransportTest {
         }
 
     @Test
-    fun `send cancellation invalidates only its endpoint and ignores late delivery completion`() = runTest {
-        val driver = FakeNativeNearbyDriver()
-        val transport = NativeNearbyTransport(driver, StandardTestDispatcher(testScheduler))
-        try {
-            val operation = launch { transport.send("peer", byteArrayOf(1)) }
-            runCurrent()
-            operation.cancel()
-            runCurrent()
-            operation.join()
-            assertEquals(0, driver.closeCount)
-            assertNotNull(driver.callbacks)
-            assertEquals(listOf(NativeNearbyCommand.SEND, NativeNearbyCommand.DISCONNECT), driver.calls.map { it.command })
-            driver.complete(0)
-            driver.complete(0, "Late duplicate completion")
-            val next = async { transport.approve("other-peer") }
-            runCurrent()
-            driver.complete(2)
-            runCurrent()
-            next.await()
-        } finally { transport.close() }
-    }
+    fun `send cancellation invalidates only its endpoint and ignores late delivery completion`() =
+        runTest {
+            val driver = FakeNativeNearbyDriver()
+            val transport = NativeNearbyTransport(driver, StandardTestDispatcher(testScheduler))
+            try {
+                val operation = launch { transport.send("peer", byteArrayOf(1)) }
+                runCurrent()
+                operation.cancel()
+                runCurrent()
+                operation.join()
+                assertEquals(0, driver.closeCount)
+                assertNotNull(driver.callbacks)
+                assertEquals(listOf(NativeNearbyCommand.SEND, NativeNearbyCommand.DISCONNECT), driver.calls.map { it.command })
+                driver.complete(0)
+                driver.complete(0, "Late duplicate completion")
+                val next = async { transport.approve("other-peer") }
+                runCurrent()
+                driver.complete(2)
+                runCurrent()
+                next.await()
+            } finally {
+                transport.close()
+            }
+        }
 
     @Test
-    fun `native send deadline cancels only its endpoint without closing the native session`() = runTest {
-        val driver = FakeNativeNearbyDriver()
-        val transport = NativeNearbyTransport(driver, StandardTestDispatcher(testScheduler), commandTimeoutMillis = 100)
-        try {
-            val operation = async { runCatching { transport.send("peer", byteArrayOf(1)) } }
-            runCurrent()
-            advanceTimeBy(99)
-            runCurrent()
-            assertFalse(operation.isCompleted)
-            advanceTimeBy(1)
-            runCurrent()
-            assertIs<TimeoutCancellationException>(operation.await().exceptionOrNull())
-            assertEquals(0, driver.closeCount)
-            assertNotNull(driver.callbacks)
-            assertEquals(listOf(NativeNearbyCommand.SEND, NativeNearbyCommand.DISCONNECT), driver.calls.map { it.command })
-            driver.complete(0)
-            val stopped = async { transport.stopDiscovery() }
-            runCurrent()
-            driver.complete(2)
-            runCurrent()
-            stopped.await()
-        } finally { transport.close() }
-    }
+    fun `native send deadline cancels only its endpoint without closing the native session`() =
+        runTest {
+            val driver = FakeNativeNearbyDriver()
+            val transport = NativeNearbyTransport(driver, StandardTestDispatcher(testScheduler), commandTimeoutMillis = 100)
+            try {
+                val operation = async { runCatching { transport.send("peer", byteArrayOf(1)) } }
+                runCurrent()
+                advanceTimeBy(99)
+                runCurrent()
+                assertFalse(operation.isCompleted)
+                advanceTimeBy(1)
+                runCurrent()
+                assertIs<TimeoutCancellationException>(operation.await().exceptionOrNull())
+                assertEquals(0, driver.closeCount)
+                assertNotNull(driver.callbacks)
+                assertEquals(listOf(NativeNearbyCommand.SEND, NativeNearbyCommand.DISCONNECT), driver.calls.map { it.command })
+                driver.complete(0)
+                val stopped = async { transport.stopDiscovery() }
+                runCurrent()
+                driver.complete(2)
+                runCurrent()
+                stopped.await()
+            } finally {
+                transport.close()
+            }
+        }
 
     @Test
     fun `closing a session immediately releases a command whose driver never completes`() =

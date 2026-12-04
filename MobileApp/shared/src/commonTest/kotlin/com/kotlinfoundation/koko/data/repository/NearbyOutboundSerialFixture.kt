@@ -22,20 +22,24 @@ internal class SerialDeliveryFixture(
     val native = SerialSdkTransport(scope, nowMillis, frameCostMillis)
     val diagnostics = NearbyDiagnostics()
     val failures = mutableListOf<Throwable>()
-    val scheduler = NearbyOutboundScheduler(
-        scope,
-        native,
-        capture,
-        failure = { _, problem -> failures += problem },
-        diagnostics = diagnostics,
-        nowMillis = nowMillis,
-    )
+    val scheduler =
+        NearbyOutboundScheduler(
+            scope,
+            native,
+            capture,
+            failure = { _, problem -> failures += problem },
+            diagnostics = diagnostics,
+            nowMillis = nowMillis,
+        )
 
     fun connect(vararg endpoints: String) {
         endpoints.forEach { scheduler.connected(it, 1, NearbyFramer.PREFERRED_CHUNK_BYTES) }
     }
 
-    suspend fun enqueue(endpoint: String, message: NearbyMessage) = scheduler.enqueue(endpoint, 1, message)
+    suspend fun enqueue(
+        endpoint: String,
+        message: NearbyMessage,
+    ) = scheduler.enqueue(endpoint, 1, message)
 
     fun close() {
         scheduler.close()
@@ -73,14 +77,15 @@ internal class SerialSdkTransport(
                 try {
                     // Byte-proportional virtual cost exposes large-payload head-of-line blocking.
                     delay(frameCostMillis(call.bytes.size))
-                    if (!call.receipt.isActive) continue
-                    framer.accept(call.endpoint, call.bytes)?.let { encoded ->
-                        val message = NearbyProtocol.decode(encoded)
-                        messages += SerialDeliveredMessage(call.endpoint, message, nowMillis())
-                        onMessage(call.endpoint, message)
+                    if (call.receipt.isActive) {
+                        framer.accept(call.endpoint, call.bytes)?.let { encoded ->
+                            val message = NearbyProtocol.decode(encoded)
+                            messages += SerialDeliveredMessage(call.endpoint, message, nowMillis())
+                            onMessage(call.endpoint, message)
+                        }
+                        call.completedAt = nowMillis()
+                        call.receipt.complete(Unit)
                     }
-                    call.completedAt = nowMillis()
-                    call.receipt.complete(Unit)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -92,7 +97,11 @@ internal class SerialSdkTransport(
         }
     }
 
-    override suspend fun send(endpointId: String, bytes: ByteArray, deliveryId: String) {
+    override suspend fun send(
+        endpointId: String,
+        bytes: ByteArray,
+        deliveryId: String,
+    ) {
         val call = SerialNativeCall(endpointId, bytes.copyOf(), deliveryId)
         calls += call
         outstanding++
@@ -105,17 +114,33 @@ internal class SerialSdkTransport(
         }
     }
 
-    override suspend fun send(endpointId: String, bytes: ByteArray): Unit = error("Every native send needs a delivery identity.")
-    override suspend fun cancelSend(endpointId: String, deliveryId: String) {
+    override suspend fun send(
+        endpointId: String,
+        bytes: ByteArray,
+    ): Unit = error("Every native send needs a delivery identity.")
+
+    override suspend fun cancelSend(
+        endpointId: String,
+        deliveryId: String,
+    ) {
         calls.firstOrNull { it.endpoint == endpointId && it.deliveryId == deliveryId }?.receipt?.cancel()
     }
 
     override suspend fun start(endpointInfo: ByteArray) = Unit
-    override suspend fun connect(endpointId: String, endpointInfo: ByteArray) = Unit
+
+    override suspend fun connect(
+        endpointId: String,
+        endpointInfo: ByteArray,
+    ) = Unit
+
     override suspend fun approve(endpointId: String) = Unit
+
     override suspend fun reject(endpointId: String) = Unit
+
     override suspend fun disconnect(endpointId: String) = Unit
+
     override suspend fun stopDiscovery() = Unit
+
     override fun close() {
         queue.close()
         calls.forEach { it.receipt.cancel() }
@@ -126,9 +151,17 @@ internal class SerialSdkTransport(
     }
 }
 
-internal class SerialNativeCall(val endpoint: String, val bytes: ByteArray, val deliveryId: String) {
+internal class SerialNativeCall(
+    val endpoint: String,
+    val bytes: ByteArray,
+    val deliveryId: String,
+) {
     val receipt = CompletableDeferred<Unit>()
     var completedAt: Long? = null
 }
 
-internal data class SerialDeliveredMessage(val endpoint: String, val message: NearbyMessage, val completedAt: Long)
+internal data class SerialDeliveredMessage(
+    val endpoint: String,
+    val message: NearbyMessage,
+    val completedAt: Long,
+)

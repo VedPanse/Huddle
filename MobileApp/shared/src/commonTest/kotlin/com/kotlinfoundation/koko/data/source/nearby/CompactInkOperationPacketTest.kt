@@ -37,7 +37,11 @@ class CompactInkOperationPacketTest {
 
     @Test
     fun boundedDisplayOutlinesAndWithdrawalsUseOneFrameAndRetainTheirExactScope() {
-        val packet = ink(List(16) { CanvasPoint(it / 1_000.0, (1_000 - it) / 1_000.0) }, CanvasInkNib.FOUNTAIN_PEN).copy(submittedInk = scope)
+        val packet =
+            ink(
+                List(16) { CanvasPoint(it / 1_000.0, (1_000 - it) / 1_000.0) },
+                CanvasInkNib.FOUNTAIN_PEN,
+            ).copy(submittedInk = scope)
         for (origin in listOf(false, true)) {
             val scoped = packet.copy(submittedInk = scope.copy(origin = origin))
             val withdrawal = packet.copy(operation = operationId, submittedInk = scope.copy(origin = origin, withdrawn = true))
@@ -66,12 +70,22 @@ class CompactInkOperationPacketTest {
         }
     }
 
-    private fun ink(points: List<CanvasPoint>, nib: CanvasInkNib, breaks: List<Int> = emptyList()): CanvasOperationRequest {
-        val element = CanvasElement(
-            "68465ee6-a42d-4b88-8810-b25d856781a2", author, CanvasBounds(-13.25, 32.5, 617.1, 172.3),
-            CanvasContent.Ink(points, 0xF4CC55AB, 2.13145678, nib, breaks), rotationDegrees = 24.5432,
-            zIndex = 11, version = 2, groupId = "existing-group",
-        )
+    private fun ink(
+        points: List<CanvasPoint>,
+        nib: CanvasInkNib,
+        breaks: List<Int> = emptyList(),
+    ): CanvasOperationRequest {
+        val element =
+            CanvasElement(
+                "68465ee6-a42d-4b88-8810-b25d856781a2",
+                author,
+                CanvasBounds(-13.25, 32.5, 617.1, 172.3),
+                CanvasContent.Ink(points, 0xF4CC55AB, 2.13145678, nib, breaks),
+                rotationDegrees = 24.5432,
+                zIndex = 11,
+                version = 2,
+                groupId = "existing-group",
+            )
         val edit = CanvasOperation(operationId, 9, CanvasCommand.Add(element))
         return CanvasOperationRequest(activity, CanvasDocumentCodec.encodeOperation(edit), compactInk = true)
     }

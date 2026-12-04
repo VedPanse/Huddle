@@ -2,6 +2,7 @@ package com.kotlinfoundation.koko.data.source.nearby
 
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.domain.canvas.CanvasHost
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
@@ -25,12 +26,14 @@ internal class CanvasRoomDocuments(
     private val lineage: CanvasLineageSync,
     private val games: CanvasRoomGames,
     private val media: CanvasRoomMedia,
+    private val transients: CanvasRoomTransients,
     private val requireHost: (String) -> Unit,
     private val queue: (CanvasRoomTransfer) -> Unit,
     private val send: suspend (String, CanvasWireMessage) -> Unit,
     private val broadcast: suspend (CanvasWireMessage) -> Unit,
     private val inkMetadata: (String) -> Pair<String, String> = { "" to "" },
     private val acceptInk: (CanvasSnapshotMetadataResponse) -> Unit = {},
+    private val acceptedSnapshot: suspend (CanvasSnapshotMetadataResponse) -> Unit = {},
 ) {
     private val pendingDeltas = mutableListOf<CanvasDeltaResponse>()
 
@@ -47,6 +50,8 @@ internal class CanvasRoomDocuments(
         next: CanvasDocument,
         previousLeases: Map<String, String>,
     ) {
+        if (operation.command !is CanvasCommand.Add) transients.recordRemovals(previous, next)
+        transients.synchronizeCanonical()
         feedback.accepted(operation.id)
         val session = read()
         val authority = requireNotNull(session.authority)
@@ -75,6 +80,26 @@ internal class CanvasRoomDocuments(
             }
         }
         if (previousLeases != mutable.value.leases) broadcast(CanvasLeaseResponse(room.activityId, mutable.value.leases))
+    }
+
+    /** Tracks canonical removals only for the public delta receive path, preserving paged replay handling. */
+    suspend fun acceptDeltaWithPreviews(packet: CanvasDeltaResponse) {
+        val previous = mutable.value.document
+        acceptDelta(packet)
+        if (packet.deleted.isNotEmpty()) transients.recordRemovals(previous, mutable.value.document)
+        transients.synchronizeCanonical()
+    }
+
+    fun handoffDocument(): CanvasDocument {
+        val authority = requireNotNull(read().authority) { "Only the current host can transfer this canvas." }
+        require(mutable.value.ready && !games.hasDrawingGames) { "Finish the current drawing round before transferring hosting." }
+        require(!media.files.hasPending) { "Finish or cancel file transfers before transferring hosting." }
+        return authority.document
+    }
+
+    fun validateHandoff(document: CanvasDocument) {
+        require(!media.files.hasPending) { "Finish or cancel file transfers before accepting hosting." }
+        restoredLobbyIds(document)
     }
 
     suspend fun acceptDelta(packet: CanvasDeltaResponse) {
@@ -185,6 +210,18 @@ internal class CanvasRoomDocuments(
                 games.recovery.acceptDocument(blob)
             }
         }
+    }
+
+    /** Canonical replacement retires matching transient ink before the bridge confirms native support. */
+    suspend fun acceptSnapshotWithPreviews(
+        doc: CanvasDocument,
+        metadata: CanvasSnapshotMetadataResponse,
+    ) {
+        val previous = mutable.value.document
+        acceptSnapshot(doc, metadata)
+        transients.recordRemovals(previous, mutable.value.document)
+        transients.synchronizeCanonical()
+        acceptedSnapshot(metadata)
     }
 
     suspend fun acceptSnapshot(

@@ -15,11 +15,22 @@ internal object CompactInkPacket {
 
     fun matches(bytes: ByteArray): Boolean = bytes.firstOrNull() == MAGIC.toByte()
 
-    fun encode(message: NearbyMessage): ByteArray? = when (message) {
-        is CanvasPreviewRequest -> message.ink?.let { encode(message.activityId, null, message.gameId, message.element, it) }
-        is CanvasPreviewResponse -> message.ink?.let { encode(message.activityId, message.personId, message.gameId, message.element, it) }
-        else -> null
-    }
+    fun encode(message: NearbyMessage): ByteArray? =
+        when (message) {
+            is CanvasPreviewRequest -> {
+                message.ink?.let { encode(message.activityId, null, message.gameId, message.element, it) }
+            }
+
+            is CanvasPreviewResponse -> {
+                message.ink?.let {
+                    encode(message.activityId, message.personId, message.gameId, message.element, it)
+                }
+            }
+
+            else -> {
+                null
+            }
+        }
 
     private fun encode(
         activityId: String,
@@ -28,35 +39,71 @@ internal object CompactInkPacket {
         geometry: String?,
         envelope: CanvasInkEnvelope,
     ): ByteArray? {
+        if (!envelope.canEncode(geometry)) return null
+        val element = geometry?.let { previewElement(it, envelope) }
+        return if (geometry != null && element == null) null else encodePreview(activityId, actor, gameId, envelope, element)
+    }
+
+    private fun CanvasInkEnvelope.canEncode(geometry: String?): Boolean {
+        val envelope = this
         val phase = phases.indexOf(envelope.phase)
-        if (phase < 0 || (geometry != null) != (phase == 0)) return null
+        if (phase < 0 || (geometry != null) != (phase == 0)) return false
         val finish = envelope.finishSequence
-        if (finish != null && (phase != 0 || envelope.sequence <= 0 || finish < envelope.sequence)) return null
-        val element = geometry?.let { previewElement(it, envelope) ?: return null }
+        val canFinish = phase == 0 && envelope.sequence > 0
+        val invalidFinish = finish != null && (!canFinish || finish < envelope.sequence)
+        return !invalidFinish
+    }
+
+    private fun encodePreview(
+        activityId: String,
+        actor: String?,
+        gameId: String?,
+        envelope: CanvasInkEnvelope,
+        element: CanvasElement?,
+    ): ByteArray? {
         val scope = envelope.scope
         if (scope.turnIndex != null && scope.turnIndex < 0) return null
         val out = Buffer()
         out.writeByte(MAGIC.toByte())
         out.writeByte(VERSION.toByte())
+        val finish = envelope.finishSequence
+        val phase = phases.indexOf(envelope.phase)
         out.writeByte((if (finish == null) phase else FINISHED_OUTLINE).toByte())
         val ids = listOf(activityId, actor, gameId, scope.documentId, scope.authorityToken, scope.connectionToken, envelope.gestureId)
-        if (!ids.all { out.writeInkId(it) }) return null
-        out.writeLong(scope.generation)
-        out.writeInt(scope.turnIndex ?: -1)
-        out.writeLong(envelope.gestureOrdinal)
-        out.writeLong(envelope.sequence)
-        if (finish != null) out.writeLong(finish)
-        if (element != null && !out.writeInkGeometry(element)) return null
-        return if (out.size <= NearbyFramer.PREFERRED_CHUNK_BYTES) out.readByteArray() else null
+        return if (ids.all { out.writeInkId(it) }) out.writePreview(envelope, element) else null
     }
 
-    private fun previewElement(geometry: String, envelope: CanvasInkEnvelope): CanvasElement? {
-        if (geometry.length > CanvasInkPreviewCodec.MAX_BYTES || !geometry.startsWith('{')) return null
-        if (geometry.encodeToByteArray().size > CanvasInkPreviewCodec.MAX_BYTES) return null
-        val document = CanvasDocumentCodec.decode(geometry)
-        if (document.id != envelope.scope.documentId || document.title.isNotEmpty() || document.generation != 0L || document.revision != 0L) return null
-        return document.elements.singleOrNull()?.takeIf { it.id == envelope.gestureId }
+    private fun Buffer.writePreview(
+        envelope: CanvasInkEnvelope,
+        element: CanvasElement?,
+    ): ByteArray? {
+        val scope = envelope.scope
+        val finish = envelope.finishSequence
+        writeLong(scope.generation)
+        writeInt(scope.turnIndex ?: -1)
+        writeLong(envelope.gestureOrdinal)
+        writeLong(envelope.sequence)
+        if (finish != null) writeLong(finish)
+        if (element != null && !writeInkGeometry(element)) return null
+        return if (size <= NearbyFramer.PREFERRED_CHUNK_BYTES) readByteArray() else null
     }
+
+    private fun previewElement(
+        geometry: String,
+        envelope: CanvasInkEnvelope,
+    ): CanvasElement? {
+        if (!geometry.isPreviewJson()) return null
+        val document = CanvasDocumentCodec.decode(geometry)
+        val isPreviewDocument = document.title.isEmpty() && document.generation == 0L && document.revision == 0L
+        return if (document.id != envelope.scope.documentId || !isPreviewDocument) {
+            null
+        } else {
+            document.elements.singleOrNull()?.takeIf { it.id == envelope.gestureId }
+        }
+    }
+
+    private fun String.isPreviewJson(): Boolean =
+        length <= CanvasInkPreviewCodec.MAX_BYTES && startsWith('{') && encodeToByteArray().size <= CanvasInkPreviewCodec.MAX_BYTES
 
     fun decode(bytes: ByteArray): NearbyMessage {
         require(bytes.size <= NearbyFramer.PREFERRED_CHUNK_BYTES)
@@ -78,14 +125,20 @@ internal object CompactInkPacket {
         val sequence = input.readLong()
         val finish = if (code == FINISHED_OUTLINE) input.readLong().also { require(sequence > 0 && it >= sequence) } else null
         val envelope = CanvasInkEnvelope(scope, gesture, ordinal, sequence, phase, finish)
-        val geometry = if (phase == "update") {
-            val element = input.readInkGeometry(gesture)
-            CanvasDocumentCodec.encode(CanvasDocument(documentId, elements = listOf(element))).also {
-                require(it.encodeToByteArray().size <= CanvasInkPreviewCodec.MAX_BYTES)
+        val geometry =
+            if (phase == "update") {
+                val element = input.readInkGeometry(gesture)
+                CanvasDocumentCodec.encode(CanvasDocument(documentId, elements = listOf(element))).also {
+                    require(it.encodeToByteArray().size <= CanvasInkPreviewCodec.MAX_BYTES)
+                }
+            } else {
+                null
             }
-        } else null
         require(input.exhausted()) { "Unexpected data in ink preview." }
-        return if (actor == null) CanvasPreviewRequest(activityId, geometry, gameId, envelope)
-        else CanvasPreviewResponse(activityId, actor, geometry, gameId, envelope)
+        return if (actor == null) {
+            CanvasPreviewRequest(activityId, geometry, gameId, envelope)
+        } else {
+            CanvasPreviewResponse(activityId, actor, geometry, gameId, envelope)
+        }
     }
 }

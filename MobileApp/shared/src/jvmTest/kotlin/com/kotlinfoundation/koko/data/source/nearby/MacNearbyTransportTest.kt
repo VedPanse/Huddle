@@ -34,7 +34,10 @@ class MacNearbyTransportTest {
         )
         assertEquals(
             NearbyTransportEvent.DiscoveryStateChanged(71, NearbyDiscoveryPhase.WAITING_RADIO, "Turn on Bluetooth.", false),
-            MacNearbyLineProtocol.decode("""{"type":"discovery-state","generation":71,"phase":"WAITING_RADIO","message":"Turn on Bluetooth.","discovery_retryable":false}""".encodeToByteArray()),
+            MacNearbyLineProtocol.decode(
+                """{"type":"discovery-state","generation":71,"phase":"WAITING_RADIO","message":"Turn on Bluetooth.","discovery_retryable":false}"""
+                    .encodeToByteArray(),
+            ),
         )
         assertFailsWith<IllegalArgumentException> {
             MacNearbyLineProtocol.decode("""{"type":"discovery-state","generation":71,"phase":"UNKNOWN"}""".encodeToByteArray())

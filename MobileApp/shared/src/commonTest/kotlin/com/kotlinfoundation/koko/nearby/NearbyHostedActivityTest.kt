@@ -73,7 +73,7 @@ class NearbyHostedActivityTest {
         val host = NearbyHostedActivity(PeerProfile("host", "Host"))
         host.studio.open()
         repeat(7) { host.admit("endpoint-$it", PeerProfile("person-$it", "Person $it")) }
-        assertEquals(8, host.asRoomState().participants.size)
+        assertEquals(8, host.roomState.participants.size)
         assertFailsWith<IllegalArgumentException> { host.admit("overflow", PeerProfile("overflow", "Overflow")) }
     }
 

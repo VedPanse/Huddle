@@ -3,12 +3,12 @@ package com.kotlinfoundation.koko.presentation.components.canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.kotlinfoundation.koko.designsystem.theme.AppTheme
+import com.kotlinfoundation.koko.domain.model.PeerProfile
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
-import com.kotlinfoundation.koko.domain.model.PeerProfile
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
@@ -41,21 +41,24 @@ private fun CanvasRecoveryWorkspaceDesktopPreview() {
 
 @Composable
 private fun RecoveryWorkspace(compact: Boolean) {
-    val room = HuddleUiState(
-        stage = HuddleStage.CANVAS,
-        nearby = NearbyPeopleState(profile = PeerProfile("mia", "Mia"), isLoadingProfile = false),
-        room = DrawingRoomState(
-            status = RoomConnectionStatus.DISCONNECTED,
-            participantId = "mia",
-            participants = listOf(Participant("mia", "Mia")),
-        ),
-        recovery = NearbyCrashRecoveryState(
-            stage = NearbyCrashRecoveryStage.WAITING_FOR_QUORUM,
-            availableVoters = 1,
-            requiredVoters = 2,
-        ),
-        workspace = recoveryWorkspaceState(compact),
-    )
+    val room =
+        HuddleUiState(
+            stage = HuddleStage.CANVAS,
+            nearby = NearbyPeopleState(profile = PeerProfile("mia", "Mia"), isLoadingProfile = false),
+            room =
+                DrawingRoomState(
+                    status = RoomConnectionStatus.DISCONNECTED,
+                    participantId = "mia",
+                    participants = listOf(Participant("mia", "Mia")),
+                ),
+            recovery =
+                NearbyCrashRecoveryState(
+                    stage = NearbyCrashRecoveryStage.WAITING_FOR_QUORUM,
+                    availableVoters = 1,
+                    requiredVoters = 2,
+                ),
+            workspace = recoveryWorkspaceState(compact),
+        )
     AppTheme { HuddleScreen(room, {}) }
 }
 

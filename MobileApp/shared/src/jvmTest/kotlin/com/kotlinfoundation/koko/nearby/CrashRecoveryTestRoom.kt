@@ -71,8 +71,9 @@ internal class CrashRecoveryTestRoom(
         }
         if (nativeBytesPerSecond != null) {
             repeat(300) {
-                val admitted = nodes.all { it.repository.state.value.status == RoomConnectionStatus.CONNECTED } &&
-                    host.repository.state.value.participants.size == nodes.size
+                val admitted =
+                    nodes.all { it.repository.state.value.status == RoomConnectionStatus.CONNECTED } &&
+                        host.repository.state.value.participants.size == nodes.size
                 if (!admitted) settle(100)
             }
         }

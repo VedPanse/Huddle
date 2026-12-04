@@ -26,35 +26,38 @@ internal class AndroidNearbyPayloadDeliveries(
         deliveryId: String = payloadId.toString(),
         enqueue: suspend () -> Unit,
     ) {
-        val delivery = synchronized(lock) {
-            check(!closed) { "Nearby transport is closed." }
-            check(pending.size < MAX_PENDING) { "Nearby deliveries are busy. Wait before sending again." }
-            check(payloadId !in pending && endpointId to payloadId !in retired) { "This nearby payload was already sent." }
-            check(pending.values.none { it.deliveryId == deliveryId }) { "This nearby delivery is already pending." }
-            Delivery(endpointId, payloadId, deliveryId).also { pending[payloadId] = it }
-        }
-        try {
-            val delivered = withTimeoutOrNull(timeoutMillis.milliseconds) {
-                coroutineScope {
-                    val enqueued = async { enqueue() }
-                    select {
-                        enqueued.onAwait { delivery.complete.await() }
-                        delivery.complete.onAwait { enqueued.await() }
-                    }
-                }
-                true
+        val delivery =
+            synchronized(lock) {
+                check(!closed) { "Nearby transport is closed." }
+                check(pending.size < MAX_PENDING) { "Nearby deliveries are busy. Wait before sending again." }
+                check(payloadId !in pending && endpointId to payloadId !in retired) { "This nearby payload was already sent." }
+                check(pending.values.none { it.deliveryId == deliveryId }) { "This nearby delivery is already pending." }
+                Delivery(endpointId, payloadId, deliveryId).also { pending[payloadId] = it }
             }
+        try {
+            val delivered =
+                withTimeoutOrNull(timeoutMillis.milliseconds) {
+                    coroutineScope {
+                        val enqueued = async { enqueue() }
+                        select {
+                            enqueued.onAwait { delivery.complete.await() }
+                            delivery.complete.onAwait { enqueued.await() }
+                        }
+                    }
+                    true
+                }
             if (delivered != true) throw IOException("A nearby message took too long to deliver. Reconnect before continuing.")
         } finally {
-            val abandoned = synchronized(lock) {
-                if (pending[payloadId] === delivery) {
-                    pending.remove(payloadId)
-                    retire(delivery)
-                    true
-                } else {
-                    false
+            val abandoned =
+                synchronized(lock) {
+                    if (pending[payloadId] === delivery) {
+                        pending.remove(payloadId)
+                        retire(delivery)
+                        true
+                    } else {
+                        false
+                    }
                 }
-            }
             if (abandoned) {
                 delivery.complete.cancel()
                 cancelNative(payloadId)
@@ -68,24 +71,29 @@ internal class AndroidNearbyPayloadDeliveries(
         payloadId: Long,
         failure: IOException? = null,
     ): Boolean {
-        val delivery = synchronized(lock) {
-            val candidate = pending[payloadId]
-            if (candidate?.endpointId != endpointId) return endpointId to payloadId in retired
-            pending.remove(payloadId)
-            retire(candidate)
-            candidate
-        }
+        val delivery =
+            synchronized(lock) {
+                val candidate = pending[payloadId]
+                if (candidate?.endpointId != endpointId) return endpointId to payloadId in retired
+                pending.remove(payloadId)
+                retire(candidate)
+                candidate
+            }
         if (failure == null) delivery.complete.complete(Unit) else delivery.complete.completeExceptionally(failure)
         return true
     }
 
-    fun cancel(endpointId: String, deliveryId: String): Boolean {
-        val delivery = synchronized(lock) {
-            val match = pending.values.firstOrNull { it.endpointId == endpointId && it.deliveryId == deliveryId } ?: return false
-            pending.remove(match.payloadId)
-            retire(match)
-            match
-        }
+    fun cancel(
+        endpointId: String,
+        deliveryId: String,
+    ): Boolean {
+        val delivery =
+            synchronized(lock) {
+                val match = pending.values.firstOrNull { it.endpointId == endpointId && it.deliveryId == deliveryId } ?: return false
+                pending.remove(match.payloadId)
+                retire(match)
+                match
+            }
         delivery.complete.completeExceptionally(IOException("Nearby delivery was cancelled."))
         cancelNative(delivery.payloadId)
         return true
@@ -108,12 +116,13 @@ internal class AndroidNearbyPayloadDeliveries(
         failure: Exception,
         matches: (Delivery) -> Boolean,
     ) {
-        val abandoned = synchronized(lock) {
-            pending.values.filter(matches).onEach {
-                pending.remove(it.payloadId)
-                retire(it)
+        val abandoned =
+            synchronized(lock) {
+                pending.values.filter(matches).onEach {
+                    pending.remove(it.payloadId)
+                    retire(it)
+                }
             }
-        }
         abandoned.forEach {
             it.complete.completeExceptionally(failure)
             cancelNative(it.payloadId)

@@ -1,6 +1,5 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
-import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -40,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.canvas_blue_channel
 import com.kotlinfoundation.koko.generated.resources.canvas_custom_color
@@ -51,12 +51,16 @@ import kotlin.math.roundToInt
 
 /** Keeps drag previews local until Done, so one color choice produces one shared edit. */
 @Composable
-internal fun CanvasColorMixer(initial: Long, onDismiss: () -> Unit, onChoose: (Long) -> Unit) {
+internal fun CanvasColorMixer(
+    initial: Long,
+    onDismiss: () -> Unit,
+    onChoose: (Long) -> Unit,
+) {
     var color by remember(initial) { mutableStateOf(Color(initial)) }
     var marker by remember(initial) { mutableStateOf<Offset?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF242426),
+        containerColor = Color(MIXER_BACKGROUND_ARGB),
         titleContentColor = Color.White,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -71,7 +75,10 @@ internal fun CanvasColorMixer(initial: Long, onDismiss: () -> Unit, onChoose: (L
                     val lightness = 1f - unit.y
                     color = Color.hsl(unit.x * HUE_RANGE, 1f, lightness)
                 }
-                val change: (Color) -> Unit = { marker = null; color = it }
+                val change: (Color) -> Unit = {
+                    marker = null
+                    color = it
+                }
                 ChannelSlider(stringResource(Res.string.canvas_red_channel), color.red) { change(color.copy(red = it)) }
                 ChannelSlider(stringResource(Res.string.canvas_green_channel), color.green) { change(color.copy(green = it)) }
                 ChannelSlider(stringResource(Res.string.canvas_blue_channel), color.blue) { change(color.copy(blue = it)) }
@@ -85,12 +92,21 @@ internal fun CanvasColorMixer(initial: Long, onDismiss: () -> Unit, onChoose: (L
 }
 
 @Composable
-private fun ColorSpectrum(marker: Offset?, onChange: (Offset) -> Unit) {
+private fun ColorSpectrum(
+    marker: Offset?,
+    onChange: (Offset) -> Unit,
+) {
     Canvas(
-        Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(12.dp))
-            .huddlePointer().testTag("canvas-color-spectrum").pointerInput(Unit) {
+        Modifier
+            .fillMaxWidth()
+            .height(126.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .huddlePointer()
+            .testTag("canvas-color-spectrum")
+            .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
+
                     fun choose(position: Offset) {
                         onChange(
                             Offset(
@@ -114,8 +130,8 @@ private fun ColorSpectrum(marker: Offset?, onChange: (Offset) -> Unit) {
         drawRect(
             Brush.verticalGradient(
                 0f to Color.White,
-                0.5f to Color.White.copy(alpha = 0f),
-                0.5f to Color.Transparent,
+                MIXER_GRADIENT_MIDPOINT to Color.White.copy(alpha = 0f),
+                MIXER_GRADIENT_MIDPOINT to Color.Transparent,
                 1f to Color.Black,
             ),
         )
@@ -128,16 +144,26 @@ private fun ColorSpectrum(marker: Offset?, onChange: (Offset) -> Unit) {
 }
 
 @Composable
-private fun ChannelSlider(label: String, value: Float, onChange: (Float) -> Unit) {
+private fun ChannelSlider(
+    label: String,
+    value: Float,
+    onChange: (Float) -> Unit,
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(0.85f))
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(CHANNEL_LABEL_WEIGHT))
         Slider(
-            value, { onChange((it * CHANNEL_MAX).roundToInt() / CHANNEL_MAX) },
+            value,
+            { onChange((it * CHANNEL_MAX).roundToInt() / CHANNEL_MAX) },
             modifier = Modifier.weight(2f).huddlePointer().semantics { contentDescription = label },
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.LightGray, inactiveTrackColor = Color.DarkGray),
+            colors =
+                SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.LightGray,
+                    inactiveTrackColor = Color.DarkGray,
+                ),
         )
         Text(
-            (value * CHANNEL_MAX).roundToInt().toString().padStart(3),
+            (value * CHANNEL_MAX).roundToInt().toString().padStart(CHANNEL_DIGIT_COUNT),
             modifier = Modifier.padding(start = 8.dp),
             color = Color.White,
             fontFamily = HuddleFontFamily,
@@ -148,3 +174,8 @@ private fun ChannelSlider(label: String, value: Float, onChange: (Float) -> Unit
 
 private const val HUE_RANGE = 360f
 private const val CHANNEL_MAX = 255f
+
+private const val MIXER_BACKGROUND_ARGB = 0xFF242426
+private const val MIXER_GRADIENT_MIDPOINT = 0.5f
+private const val CHANNEL_LABEL_WEIGHT = 0.85f
+private const val CHANNEL_DIGIT_COUNT = 3

@@ -242,8 +242,16 @@ class NearbyStudioTest {
                 advanceTimeBy(5_000)
                 runCurrent()
                 assertEquals(RoomConnectionStatus.CONNECTED, guest.repository.state.value.status)
-                assertEquals(activity.id, guest.repository.peopleState.value.activity?.id)
-                assertEquals(NearbyActivityPhase.CANVAS, guest.repository.peopleState.value.activity?.phase)
+                assertEquals(
+                    activity.id,
+                    guest.repository.peopleState.value.activity
+                        ?.id,
+                )
+                assertEquals(
+                    NearbyActivityPhase.CANVAS,
+                    guest.repository.peopleState.value.activity
+                        ?.phase,
+                )
                 assertEquals(host.repository.canvasState.value.document, guest.repository.canvasState.value.document)
             } finally {
                 network.close()

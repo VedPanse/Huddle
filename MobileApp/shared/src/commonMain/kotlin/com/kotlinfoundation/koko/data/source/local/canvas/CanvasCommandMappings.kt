@@ -42,7 +42,9 @@ internal fun CanvasCommand.asDto(): CanvasCommandDto =
             CanvasCommandDto("merge", merge = asMergeDto())
         }
 
-        is CanvasCommand.Rename -> CanvasCommandDto("rename", expectedTitle = expectedTitle, title = title)
+        is CanvasCommand.Rename -> {
+            CanvasCommandDto("rename", expectedTitle = expectedTitle, title = title)
+        }
 
         CanvasCommand.Clear -> {
             CanvasCommandDto("clear")
@@ -99,7 +101,9 @@ internal fun CanvasCommandDto.asDomain(): CanvasCommand =
             requiredCanvasField(merge).asDomain()
         }
 
-        "rename" -> CanvasCommand.Rename(requiredCanvasField(expectedTitle), requiredCanvasField(title))
+        "rename" -> {
+            CanvasCommand.Rename(requiredCanvasField(expectedTitle), requiredCanvasField(title))
+        }
 
         "clear" -> {
             CanvasCommand.Clear

@@ -13,23 +13,38 @@ internal class CanvasLiveProjection {
     private var people: NearbyPeopleState? = null
     private var shared: CanvasWorkspaceSharedState? = null
 
-    fun project(live: CanvasLiveState, room: DrawingRoomState, people: NearbyPeopleState): CanvasWorkspaceSharedState {
+    fun project(
+        live: CanvasLiveState,
+        room: DrawingRoomState,
+        people: NearbyPeopleState,
+    ): CanvasWorkspaceSharedState {
         val old = previous
         val existing = shared
-        val next = if (old != null && existing != null && this.room == room && this.people == people && sameCanonical(old, live)) {
-            existing.copy(
-                presence = if (old.presence === live.presence) existing.presence else live.presence.map {
-                    CanvasPresenceUiState(it.personId, it.cursor, it.viewport)
-                },
-                previews = live.previews,
-                messages = live.messages,
-                games = if (old.gamePreviews === live.gamePreviews) existing.games else existing.games.map {
-                    it.copy(previews = live.gamePreviews[it.id].orEmpty())
-                },
-            )
-        } else {
-            live.asWorkspace(room, people)
-        }
+        val next =
+            if (old != null && existing != null && matchesCanonicalInput(old, live, room, people)) {
+                existing.copy(
+                    presence =
+                        if (old.presence === live.presence) {
+                            existing.presence
+                        } else {
+                            live.presence.map {
+                                CanvasPresenceUiState(it.personId, it.cursor, it.viewport)
+                            }
+                        },
+                    previews = live.previews,
+                    messages = live.messages,
+                    games =
+                        if (old.gamePreviews === live.gamePreviews) {
+                            existing.games
+                        } else {
+                            existing.games.map {
+                                it.copy(previews = live.gamePreviews[it.id].orEmpty())
+                            }
+                        },
+                )
+            } else {
+                live.asWorkspace(room, people)
+            }
         previous = live
         this.room = room
         this.people = people
@@ -37,9 +52,20 @@ internal class CanvasLiveProjection {
         return next
     }
 
-    private fun sameCanonical(a: CanvasLiveState, b: CanvasLiveState): Boolean =
+    private fun matchesCanonicalInput(
+        old: CanvasLiveState,
+        live: CanvasLiveState,
+        room: DrawingRoomState,
+        people: NearbyPeopleState,
+    ): Boolean = this.room == room && this.people == people && sameCanonical(old, live)
+
+    private fun sameCanonical(
+        a: CanvasLiveState,
+        b: CanvasLiveState,
+    ): Boolean =
         a.document === b.document && a.assets === b.assets && a.leases === b.leases &&
             a.games === b.games && a.gameDocuments === b.gameDocuments && a.gameCanUndo === b.gameCanUndo &&
             a.gameCanRedo === b.gameCanRedo && a.canUndo == b.canUndo && a.canRedo == b.canRedo &&
-            a.messagingAvailable == b.messagingAvailable && a.ready == b.ready && a.recoveryMessage == b.recoveryMessage && (a.error == null) == (b.error == null)
+            a.messagingAvailable == b.messagingAvailable && a.ready == b.ready && a.recoveryMessage == b.recoveryMessage &&
+            (a.error == null) == (b.error == null)
 }

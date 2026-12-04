@@ -49,7 +49,7 @@ class CanvasHost(
     }
 
     fun leases(nowMillis: Long): List<CanvasLease> {
-        expireLeases(nowMillis)
+        editLeases.entries.removeAll { it.value.expiresAtMillis <= nowMillis }
         return editLeases.values.toList()
     }
 
@@ -58,15 +58,26 @@ class CanvasHost(
     fun canRedo(actorId: String): Boolean = history.canRedo(actorId)
 
     /** Geometry eligible for display while the queued Add awaits its durable decision. Never mutates authority. */
-    internal fun submittedInk(operation: CanvasOperation, actorId: String): CanvasElement? {
-        val element = (operation.command as? CanvasCommand.Add)?.element ?: return null
-        val ink = element.content as? CanvasContent.Ink ?: return null
-        if (ink.breaks.isNotEmpty() || actorId !in members || operation.generation != document.generation || operation.id in seen ||
-            element.id in versions || seen.size >= CanvasLimits.MAX_OPERATIONS || versions.size >= MAX_TRACKED_CANVAS_IDS ||
-            document.elements.size >= CanvasLimits.MAX_ELEMENTS || document.revision == Long.MAX_VALUE
-        ) return null
-        val points = document.elements.sumOf { (it.content as? CanvasContent.Ink)?.points?.size ?: 0 }
-        return element.copy(authorId = actorId, version = 1).takeIf { points + ink.points.size <= CanvasLimits.MAX_TOTAL_POINTS }
+    internal fun submittedInk(
+        operation: CanvasOperation,
+        actorId: String,
+    ): CanvasElement? {
+        val element = (operation.command as? CanvasCommand.Add)?.element
+        val ink = element?.content as? CanvasContent.Ink
+        val currentOperation = actorId in members && operation.generation == document.generation && operation.id !in seen
+        val hasOperationBudget = seen.size < CanvasLimits.MAX_OPERATIONS && versions.size < MAX_TRACKED_CANVAS_IDS
+        val hasDocumentBudget = document.elements.size < CanvasLimits.MAX_ELEMENTS && document.revision != Long.MAX_VALUE
+        val continuousInk = ink != null && ink.breaks.isEmpty()
+        val eligible = continuousInk && element != null && element.id !in versions
+        val withinBudgets = hasOperationBudget && hasDocumentBudget
+        return if (eligible && currentOperation && withinBudgets) {
+            val points = document.elements.sumOf { (it.content as? CanvasContent.Ink)?.points?.size ?: 0 }
+            requireNotNull(element)
+                .copy(authorId = actorId, version = 1)
+                .takeIf { points + requireNotNull(ink).points.size <= CanvasLimits.MAX_TOTAL_POINTS }
+        } else {
+            null
+        }
     }
 
     /**
@@ -96,7 +107,7 @@ class CanvasHost(
         if (operation.id in seen) return document
         require(seen.size < CanvasLimits.MAX_OPERATIONS) { "This canvas has reached its edit limit. Save it and start a new huddle." }
         require(operation.generation == document.generation) { "The canvas was cleared. Refresh before editing." }
-        expireLeases(nowMillis)
+        editLeases.entries.removeAll { it.value.expiresAtMillis <= nowMillis }
         when (val command = operation.command) {
             is CanvasCommand.Add, is CanvasCommand.Update, is CanvasCommand.Delete, is CanvasCommand.Transform -> {
                 applyEdit(command, actorId, nowMillis)
@@ -263,10 +274,6 @@ class CanvasHost(
         deletedGenerations.clear()
         editLeases.clear()
         history.clear()
-    }
-
-    private fun expireLeases(nowMillis: Long) {
-        editLeases.entries.removeAll { it.value.expiresAtMillis <= nowMillis }
     }
 
     private companion object {

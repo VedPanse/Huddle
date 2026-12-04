@@ -410,7 +410,10 @@ internal class FakeNearbyNetwork {
         id: String,
         dispatcher: CoroutineDispatcher,
         historyRepository: HuddleHistoryRepository? = null,
-        recoveryClock: () -> Long = kotlin.time.TimeSource.Monotonic.markNow().let { mark -> { mark.elapsedNow().inWholeMilliseconds } },
+        recoveryClock: () -> Long =
+            kotlin.time.TimeSource.Monotonic
+                .markNow()
+                .let { mark -> { mark.elapsedNow().inWholeMilliseconds } },
     ): NearbyRoomRepository {
         val transport = FakeTransport(id, this).also { nodes[id] = it }
         val executor = BackgroundExecutor(dispatcher, reportError = {})

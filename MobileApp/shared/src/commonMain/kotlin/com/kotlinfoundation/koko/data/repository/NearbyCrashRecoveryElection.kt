@@ -45,24 +45,7 @@ internal class NearbyCrashRecoveryElection(
         val round = begin(context) ?: return@with
         var completed = false
         try {
-            val promised = checkpoints.promise(context.configuration.groupId, context.configurationSha256, round.ballot).getOrThrow()
-            operations.withLock {
-                require(!context.retired && context.round === round)
-                context.install(promised)
-                round.replies[context.selfId] =
-                    RecoveryPromise(
-                        context.configuration.groupId,
-                        round.requestId,
-                        round.ballot.round,
-                        context.selfId,
-                        promised.acceptedRound,
-                        promised.acceptedCandidateId,
-                        promised.acceptedSequence,
-                        promised.acceptedValueSha256,
-                    )
-                if (context.configuration.hasQuorum(round.replies.keys)) round.complete.complete(round.replies.toMap())
-                mutable.value = mutable.value.copy(stage = NearbyCrashRecoveryStage.CAMPAIGNING, error = null)
-            }
+            persistOwnPromise(context, round)
             context.bindings.keys
                 .toList()
                 .forEach { id -> scope.launch { requestPromise(context, id, round) } }
@@ -92,6 +75,30 @@ internal class NearbyCrashRecoveryElection(
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun persistOwnPromise(
+        context: NearbyCrashRecoveryContext,
+        round: NearbyCrashRecoveryRound.Promises,
+    ) = with(owner) {
+        val promised = checkpoints.promise(context.configuration.groupId, context.configurationSha256, round.ballot).getOrThrow()
+        operations.withLock {
+            require(!context.retired && context.round === round)
+            context.install(promised)
+            round.replies[context.selfId] =
+                RecoveryPromise(
+                    context.configuration.groupId,
+                    round.requestId,
+                    round.ballot.round,
+                    context.selfId,
+                    promised.acceptedRound,
+                    promised.acceptedCandidateId,
+                    promised.acceptedSequence,
+                    promised.acceptedValueSha256,
+                )
+            if (context.configuration.hasQuorum(round.replies.keys)) round.complete.complete(round.replies.toMap())
+            mutable.value = mutable.value.copy(stage = NearbyCrashRecoveryStage.CAMPAIGNING, error = null)
         }
     }
 

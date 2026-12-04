@@ -27,15 +27,23 @@ import kotlin.test.assertTrue
 class NearbyRecoveryPayloadCompressionTest {
     @Test
     fun `whole checkpoint compression preserves exact full precision canvas geometry`() {
-        val points = List(1_024) { index ->
-            CanvasPoint(index / 1_023.0, 0.12345678901234567 + index * 0.00012345678901234)
-        } + listOf(CanvasPoint(-0.0, 2.2250738585072014E-308))
-        val document = CanvasDocument(
-            "precise-recovery-board",
-            elements = listOf(
-                CanvasElement("pencil-curve", "artist", CanvasBounds(0.0, 0.0, 500.0, 400.0), CanvasContent.Ink(points, 0xFFA6EFC2, 3.0)),
-            ),
-        )
+        val points =
+            List(1_024) { index ->
+                CanvasPoint(index / 1_023.0, 0.12345678901234567 + index * 0.00012345678901234)
+            } + listOf(CanvasPoint(-0.0, 2.2250738585072014E-308))
+        val document =
+            CanvasDocument(
+                "precise-recovery-board",
+                elements =
+                    listOf(
+                        CanvasElement(
+                            "pencil-curve",
+                            "artist",
+                            CanvasBounds(0.0, 0.0, 500.0, 400.0),
+                            CanvasContent.Ink(points, 0xFFA6EFC2, 3.0),
+                        ),
+                    ),
+            )
         val encoded = CanvasDocumentCodec.encode(document)
         val raw = encoded.encodeToByteArray()
         val wire = NearbyWireCompression.encode(raw, CanvasRecoveryLimits.MAX_VALUE_BYTES)
@@ -64,14 +72,15 @@ class NearbyRecoveryPayloadCompressionTest {
     @Test
     fun `raw uncompressed pages remain compatible with strict checkpoint assembly`() {
         var state = 0x243F6A88
-        val encoded = buildString {
-            repeat(RECOVERY_PART_BYTES * 3 + 17) {
-                state = state xor (state shl 13)
-                state = state xor (state ushr 17)
-                state = state xor (state shl 5)
-                append((32 + (state ushr 1) % 95).toChar())
+        val encoded =
+            buildString {
+                repeat(RECOVERY_PART_BYTES * 3 + 17) {
+                    state = state xor (state shl 13)
+                    state = state xor (state ushr 17)
+                    state = state xor (state shl 5)
+                    append((32 + (state ushr 1) % 95).toChar())
+                }
             }
-        }
         val raw = encoded.encodeToByteArray()
         val incoming = NearbyCrashRecoveryParts(raw.size, canvasSha256(raw))
 
@@ -137,9 +146,10 @@ class NearbyRecoveryPayloadCompressionTest {
     @Test
     fun `corrupted compressed payloads are rejected before they become a checkpoint`() {
         val raw = "checkpoint-content-".repeat(300).encodeToByteArray()
-        val corrupt = NearbyWireCompression.encode(raw, CanvasRecoveryLimits.MAX_VALUE_BYTES).copyOf().apply {
-            this[lastIndex] = (last().toInt() xor 1).toByte()
-        }
+        val corrupt =
+            NearbyWireCompression.encode(raw, CanvasRecoveryLimits.MAX_VALUE_BYTES).copyOf().apply {
+                this[lastIndex] = (last().toInt() xor 1).toByte()
+            }
         val incoming = NearbyCrashRecoveryParts(raw.size, canvasSha256(raw))
 
         val failure = assertFailsWith<IllegalArgumentException> { assemble(incoming, pages(corrupt, canvasSha256(raw))) }
@@ -153,18 +163,20 @@ class NearbyRecoveryPayloadCompressionTest {
         val digest = canvasSha256("Huddle: exact bytes.\n".repeat(20).encodeToByteArray())
         listOf(128 to 420, null to (CanvasRecoveryLimits.MAX_VALUE_BYTES + 1)).forEach { (maximum, claimed) ->
             val incoming = NearbyCrashRecoveryParts(maximum, digest)
-            val failure = assertFailsWith<IllegalArgumentException> {
-                assemble(incoming, pages(envelope(compressed, claimed), digest))
-            }
+            val failure =
+                assertFailsWith<IllegalArgumentException> {
+                    assemble(incoming, pages(envelope(compressed, claimed), digest))
+                }
             assertEquals(NEARBY_COMPRESSION_ERROR, failure.message)
         }
     }
 
     @Test
     fun `a high expansion stream cannot write beyond its smaller declared raw budget`() {
-        val bomb = Base64.decode(
-            "eJztwYEAAAAAgCC2/aUWqQoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABqHocD0A==",
-        )
+        val bomb =
+            Base64.decode(
+                "eJztwYEAAAAAgCC2/aUWqQoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABqHocD0A==",
+            )
         val expected = ByteArray(128) { 'A'.code.toByte() }
         val digest = canvasSha256(expected)
         val incoming = NearbyCrashRecoveryParts(expected.size, digest)
@@ -197,22 +209,36 @@ class NearbyRecoveryPayloadCompressionTest {
         assertFails { assemble(incoming, pages(invalidUtf8, digest)) }
     }
 
-    private fun assemble(incoming: NearbyCrashRecoveryParts, pages: List<RecoveryPart>): String {
+    private fun assemble(
+        incoming: NearbyCrashRecoveryParts,
+        pages: List<RecoveryPart>,
+    ): String {
         var complete: String? = null
         pages.forEach { page -> incoming.accept(page)?.let { complete = it } }
         return requireNotNull(complete)
     }
 
-    private fun pages(wire: ByteArray, rawDigest: String): List<RecoveryPart> =
+    private fun pages(
+        wire: ByteArray,
+        rawDigest: String,
+    ): List<RecoveryPart> =
         wire.indices.step(RECOVERY_PART_BYTES).mapIndexed { index, offset ->
             RecoveryPart(
-                "group", "request", index, wire.size, rawDigest,
+                "group",
+                "request",
+                index,
+                wire.size,
+                rawDigest,
                 Base64.encode(wire, offset, minOf(offset + RECOVERY_PART_BYTES, wire.size)),
             )
         }
 
-    private fun envelope(compressed: ByteArray, rawBytes: Int): ByteArray =
-        byteArrayOf(0x48, 0x44, 0x5A, 1) + ByteArray(Int.SIZE_BYTES) { index ->
-            (rawBytes ushr ((3 - index) * 8)).toByte()
-        } + compressed
+    private fun envelope(
+        compressed: ByteArray,
+        rawBytes: Int,
+    ): ByteArray =
+        byteArrayOf(0x48, 0x44, 0x5A, 1) +
+            ByteArray(Int.SIZE_BYTES) { index ->
+                (rawBytes ushr ((3 - index) * 8)).toByte()
+            } + compressed
 }

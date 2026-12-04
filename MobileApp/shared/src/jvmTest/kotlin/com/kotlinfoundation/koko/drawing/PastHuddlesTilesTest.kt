@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -68,44 +68,63 @@ class PastHuddlesTilesTest {
         }
 
     @Test
-    fun `legacy history keeps its own archive selection event`() = runComposeUiTest(effectContext = NoHistoryMotion) {
-        val history = HuddleHistorySummary(
-            id = "legacy-board", title = "Our earlier sketches", participants = listOf(Participant("ved", "Ved")),
-            preview = DrawingBoard(), strokeCount = 0, startedAtEpochMillis = 0, updatedAtEpochMillis = 1,
-        )
-        val events = mutableListOf<HuddleUiEvent>()
-        setContent { AppTheme { HuddleScreen(nearbyState().copy(history = listOf(history)), events::add) } }
-        onNodeWithTag("nearby-history-grid").performScrollToIndex(1)
-        onNodeWithContentDescription("Open saved huddle: ${history.title}").performScrollTo().performClick()
-        assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.HistorySelected(history.id)), events)
-    }
+    fun `legacy history keeps its own archive selection event`() =
+        runComposeUiTest(effectContext = NoHistoryMotion) {
+            val history =
+                HuddleHistorySummary(
+                    id = "legacy-board",
+                    title = "Our earlier sketches",
+                    participants = listOf(Participant("ved", "Ved")),
+                    preview = DrawingBoard(),
+                    strokeCount = 0,
+                    startedAtEpochMillis = 0,
+                    updatedAtEpochMillis = 1,
+                )
+            val events = mutableListOf<HuddleUiEvent>()
+            setContent { AppTheme { HuddleScreen(nearbyState().copy(history = listOf(history)), events::add) } }
+            onNodeWithTag("nearby-history-grid").performScrollToIndex(1)
+            onNodeWithContentDescription("Open saved huddle: ${history.title}").performScrollTo().performClick()
+            assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.HistorySelected(history.id)), events)
+        }
 
     @Test
-    fun `private drafts keep a compact distinction without repeated saved huddle copy`() = runComposeUiTest {
-        setContent {
-            AppTheme {
-                HuddleTheme {
-                    CanvasSavedWorkCard(
-                        savedWork().copy(kind = CanvasSavedWorkKind.DRAFT), {}, enabled = true, modifier = Modifier.width(220.dp),
-                    )
+    fun `private drafts keep a compact distinction without repeated saved huddle copy`() =
+        runComposeUiTest {
+            setContent {
+                AppTheme {
+                    HuddleTheme {
+                        CanvasSavedWorkCard(
+                            savedWork().copy(kind = CanvasSavedWorkKind.DRAFT),
+                            {},
+                            enabled = true,
+                            modifier = Modifier.width(220.dp),
+                        )
+                    }
                 }
             }
+            onNodeWithContentDescription("Private draft").assertIsDisplayed()
+            onNodeWithText("Saved huddle").assertDoesNotExist()
         }
-        onNodeWithContentDescription("Private draft").assertIsDisplayed()
-        onNodeWithText("Saved huddle").assertDoesNotExist()
-    }
 
-    private fun nearbyState(work: CanvasSavedWorkSummary? = null) = HuddleUiState(
-        stage = HuddleStage.NEARBY,
-        nearby = NearbyPeopleState(profile = PeerProfile("ved", "Ved"), isLoadingProfile = false),
-        savedCanvases = listOfNotNull(work),
-    )
+    private fun nearbyState(work: CanvasSavedWorkSummary? = null) =
+        HuddleUiState(
+            stage = HuddleStage.NEARBY,
+            nearby = NearbyPeopleState(profile = PeerProfile("ved", "Ved"), isLoadingProfile = false),
+            savedCanvases = listOfNotNull(work),
+        )
 
-    private fun savedWork(title: String = "Sunday sketches") = CanvasSavedWorkSummary(
-        id = "saved-board", title = title, kind = CanvasSavedWorkKind.HUDDLE, ownerId = "ved",
-        participants = listOf(Participant("ved", "Ved")), elementCount = 0,
-        startedAtEpochMillis = 0, updatedAtEpochMillis = 1, preview = CanvasDocument(),
-    )
+    private fun savedWork(title: String = "Sunday sketches") =
+        CanvasSavedWorkSummary(
+            id = "saved-board",
+            title = title,
+            kind = CanvasSavedWorkKind.HUDDLE,
+            ownerId = "ved",
+            participants = listOf(Participant("ved", "Ved")),
+            elementCount = 0,
+            startedAtEpochMillis = 0,
+            updatedAtEpochMillis = 1,
+            preview = CanvasDocument(),
+        )
 }
 
 private object NoHistoryMotion : MotionDurationScale {

@@ -113,13 +113,24 @@ data class CanvasWorkspaceSharedState(
 )
 
 enum class CanvasTool {
-    DRAW, PEN, FOUNTAIN_PEN, BRUSH, HIGHLIGHTER, ERASER, PIXEL_ERASER, REGION_SELECT, RULER, SELECT, HAND;
+    DRAW,
+    PEN,
+    FOUNTAIN_PEN,
+    BRUSH,
+    HIGHLIGHTER,
+    ERASER,
+    PIXEL_ERASER,
+    REGION_SELECT,
+    RULER,
+    SELECT,
+    HAND,
+    ;
 
     val isTrayInstrument: Boolean
         get() = this != SELECT && this != HAND
 }
 
-enum class CanvasPanel { NONE, DRAW, ADD, SHAPES, MEDIA, PEOPLE, EXPORT, MORE, REPLAY, PHOTO, OFFLINE, MESSAGES }
+enum class CanvasPanel { NONE, DRAW, ADD, SHAPES, MEDIA, GAMES, PEOPLE, EXPORT, MORE, REPLAY, PHOTO, OFFLINE, MESSAGES }
 
 enum class CanvasAddKind {
     TEXT,
@@ -216,9 +227,14 @@ data class CanvasWorkspaceUiState(
         get() {
             if (replayIndex != null) return document.elements.sortedBy { it.zIndex }
             val visible = document.elements.filterNot { it.id in optimistic } + optimistic.values.filterNotNull()
-            val preview = if (erasePreview.isEmpty()) visible else visible.mapNotNull { element ->
-                if (element.id in erasePreview) erasePreview[element.id] else element
-            }
+            val preview =
+                if (erasePreview.isEmpty()) {
+                    visible
+                } else {
+                    visible.mapNotNull { element ->
+                        if (element.id in erasePreview) erasePreview[element.id] else element
+                    }
+                }
             return preview.sortedBy { it.zIndex }
         }
     val selectedElements: List<CanvasElement> get() = elements.filter { it.id in selection }

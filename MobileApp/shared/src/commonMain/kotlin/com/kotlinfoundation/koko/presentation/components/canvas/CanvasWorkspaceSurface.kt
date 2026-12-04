@@ -18,9 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.onSizeChanged
@@ -56,8 +57,11 @@ internal fun CanvasWorkspaceSurface(
             .semantics {
                 contentDescription = description
                 if (!state.canEdit) disabled()
-            }.onSizeChanged { currentEvent(CanvasWorkspaceUiEvent.SizeChanged(it.width / density.toDouble(), it.height / density.toDouble())) }
-            .canvasMouseInput(
+            }.onSizeChanged {
+                currentEvent(
+                    CanvasWorkspaceUiEvent.SizeChanged(it.width / density.toDouble(), it.height / density.toDouble()),
+                )
+            }.canvasMouseInput(
                 density,
                 { currentState },
                 { currentEvent(it) },
@@ -115,51 +119,16 @@ private fun CanvasSelectionOverlay(
 
         fun screen(point: CanvasPoint): Offset =
             camera.screenAt(point).let { Offset(x = it.x.toFloat() * density, y = it.y.toFloat() * density) }
-        state.selectedElements.forEach { element ->
-            val topLeft = screen(CanvasPoint(x = element.bounds.x, y = element.bounds.y))
-            val extent =
-                Size(
-                    width = (element.bounds.width * camera.zoom * density).toFloat(),
-                    height = (element.bounds.height * camera.zoom * density).toFloat(),
-                )
-            rotate(element.rotationDegrees.toFloat(), screen(element.bounds.center)) {
-                drawRect(HuddlePalette.orbital.accent, topLeft, extent, style = Stroke(1.dp.toPx()))
-                listOf(
-                    topLeft,
-                    topLeft + Offset(x = extent.width, y = 0f),
-                    topLeft + Offset(x = 0f, y = extent.height),
-                    topLeft + Offset(x = extent.width, y = extent.height),
-                ).forEach { drawCircle(HuddlePalette.orbital.accent, 3.dp.toPx(), it) }
-            }
-        }
-        if (state.canEdit && state.selection.isNotEmpty()) {
-            unionBounds(state.selectedElements.map { it.bounds })?.let { bounds ->
-                val top = screen(CanvasPoint(x = bounds.center.x, y = bounds.y))
-                val rotateHandle = top - Offset(x = 0f, y = 26.dp.toPx())
-                drawLine(HuddlePalette.orbital.accent, top, rotateHandle, 1.dp.toPx())
-                drawCircle(Color(ROTATION_HANDLE_FILL_ARGB), 6.dp.toPx(), rotateHandle)
-                drawCircle(HuddlePalette.orbital.accent, 6.dp.toPx(), rotateHandle, style = Stroke(1.dp.toPx()))
-                drawCircle(
-                    HuddlePalette.orbital.accent,
-                    5.dp.toPx(),
-                    screen(
-                        CanvasPoint(
-                            x = bounds.x + bounds.width,
-                            y =
-                                bounds.y + bounds.height,
-                        ),
-                    ),
-                )
-            }
-        }
+        drawSelectionHandles(state, density, ::screen)
         if (state.lassoPoints.size >= 2) {
-            val outline = Path().apply {
-                state.lassoPoints.forEachIndexed { index, point ->
-                    val at = screen(point)
-                    if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y)
+            val outline =
+                Path().apply {
+                    state.lassoPoints.forEachIndexed { index, point ->
+                        val at = screen(point)
+                        if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y)
+                    }
+                    close()
                 }
-                close()
-            }
             drawPath(outline, HuddlePalette.orbital.accent.copy(alpha = 0.07f))
             val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
             drawPath(outline, HuddlePalette.orbital.accent, style = Stroke(1.5.dp.toPx(), pathEffect = dash))
@@ -173,6 +142,51 @@ private fun CanvasSelectionOverlay(
                 )
             drawRect(HuddlePalette.orbital.accent.copy(alpha = 0.08f), topLeft, extent)
             drawRect(HuddlePalette.orbital.accent.copy(alpha = 0.6f), topLeft, extent, style = Stroke(1.dp.toPx()))
+        }
+    }
+}
+
+private fun DrawScope.drawSelectionHandles(
+    state: CanvasWorkspaceUiState,
+    density: Float,
+    screen: (CanvasPoint) -> Offset,
+) {
+    val camera = state.viewport
+    state.selectedElements.forEach { element ->
+        val topLeft = screen(CanvasPoint(x = element.bounds.x, y = element.bounds.y))
+        val extent =
+            Size(
+                width = (element.bounds.width * camera.zoom * density).toFloat(),
+                height = (element.bounds.height * camera.zoom * density).toFloat(),
+            )
+        rotate(element.rotationDegrees.toFloat(), screen(element.bounds.center)) {
+            drawRect(HuddlePalette.orbital.accent, topLeft, extent, style = Stroke(1.dp.toPx()))
+            listOf(
+                topLeft,
+                topLeft + Offset(x = extent.width, y = 0f),
+                topLeft + Offset(x = 0f, y = extent.height),
+                topLeft + Offset(x = extent.width, y = extent.height),
+            ).forEach { drawCircle(HuddlePalette.orbital.accent, 3.dp.toPx(), it) }
+        }
+    }
+    if (state.canEdit && state.selection.isNotEmpty()) {
+        unionBounds(state.selectedElements.map { it.bounds })?.let { bounds ->
+            val top = screen(CanvasPoint(x = bounds.center.x, y = bounds.y))
+            val rotateHandle = top - Offset(x = 0f, y = 26.dp.toPx())
+            drawLine(HuddlePalette.orbital.accent, top, rotateHandle, 1.dp.toPx())
+            drawCircle(Color(ROTATION_HANDLE_FILL_ARGB), 6.dp.toPx(), rotateHandle)
+            drawCircle(HuddlePalette.orbital.accent, 6.dp.toPx(), rotateHandle, style = Stroke(1.dp.toPx()))
+            drawCircle(
+                HuddlePalette.orbital.accent,
+                5.dp.toPx(),
+                screen(
+                    CanvasPoint(
+                        x = bounds.x + bounds.width,
+                        y =
+                            bounds.y + bounds.height,
+                    ),
+                ),
+            )
         }
     }
 }

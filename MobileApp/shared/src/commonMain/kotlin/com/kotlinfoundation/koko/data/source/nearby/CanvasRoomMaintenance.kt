@@ -36,11 +36,12 @@ internal class CanvasRoomMaintenance(
         job =
             scope.launch {
                 while (true) {
-                    val wait = mutex.withLock {
-                        if (read().room.activityId.isEmpty() || !needsTicks()) return@launch
-                        minOf(TICK_INTERVAL_MILLIS, transients.nextInkExpiryAtMillis?.minus(nowMillis()) ?: TICK_INTERVAL_MILLIS)
-                            .coerceAtLeast(1)
-                    }
+                    val wait =
+                        mutex.withLock {
+                            if (read().room.activityId.isEmpty() || !needsTicks()) return@launch
+                            minOf(TICK_INTERVAL_MILLIS, transients.nextInkExpiryAtMillis?.minus(nowMillis()) ?: TICK_INTERVAL_MILLIS)
+                                .coerceAtLeast(1)
+                        }
                     delay(wait.milliseconds)
                     mutex.withLock { tick() }
                 }

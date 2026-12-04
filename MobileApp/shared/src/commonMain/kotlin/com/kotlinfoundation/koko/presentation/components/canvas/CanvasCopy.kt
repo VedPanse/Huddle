@@ -3,14 +3,9 @@ package com.kotlinfoundation.koko.presentation.components.canvas
 import androidx.compose.runtime.Composable
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.canvas_add
-import com.kotlinfoundation.koko.generated.resources.canvas_menu_huddle_name
-import com.kotlinfoundation.koko.generated.resources.canvas_menu_rename
-import com.kotlinfoundation.koko.generated.resources.canvas_menu_done
-import com.kotlinfoundation.koko.generated.resources.canvas_menu_arrange
-import com.kotlinfoundation.koko.generated.resources.canvas_menu_rotate
-import com.kotlinfoundation.koko.generated.resources.canvas_menu_size
 import com.kotlinfoundation.koko.generated.resources.canvas_arrow
 import com.kotlinfoundation.koko.generated.resources.canvas_back
+import com.kotlinfoundation.koko.generated.resources.canvas_brush
 import com.kotlinfoundation.koko.generated.resources.canvas_cancel
 import com.kotlinfoundation.koko.generated.resources.canvas_canvas
 import com.kotlinfoundation.koko.generated.resources.canvas_clear_selection
@@ -31,6 +26,7 @@ import com.kotlinfoundation.koko.generated.resources.canvas_duplicate
 import com.kotlinfoundation.koko.generated.resources.canvas_edit
 import com.kotlinfoundation.koko.generated.resources.canvas_ellipse
 import com.kotlinfoundation.koko.generated.resources.canvas_eraser
+import com.kotlinfoundation.koko.generated.resources.canvas_eraser_options
 import com.kotlinfoundation.koko.generated.resources.canvas_error_close
 import com.kotlinfoundation.koko.generated.resources.canvas_export
 import com.kotlinfoundation.koko.generated.resources.canvas_export_all
@@ -41,6 +37,7 @@ import com.kotlinfoundation.koko.generated.resources.canvas_fit
 import com.kotlinfoundation.koko.generated.resources.canvas_follow
 import com.kotlinfoundation.koko.generated.resources.canvas_following
 import com.kotlinfoundation.koko.generated.resources.canvas_font
+import com.kotlinfoundation.koko.generated.resources.canvas_fountain_pen
 import com.kotlinfoundation.koko.generated.resources.canvas_frame
 import com.kotlinfoundation.koko.generated.resources.canvas_frame_hint
 import com.kotlinfoundation.koko.generated.resources.canvas_front
@@ -61,6 +58,7 @@ import com.kotlinfoundation.koko.generated.resources.canvas_game_submit
 import com.kotlinfoundation.koko.generated.resources.canvas_game_wait
 import com.kotlinfoundation.koko.generated.resources.canvas_game_watch
 import com.kotlinfoundation.koko.generated.resources.canvas_game_word
+import com.kotlinfoundation.koko.generated.resources.canvas_games
 import com.kotlinfoundation.koko.generated.resources.canvas_group
 import com.kotlinfoundation.koko.generated.resources.canvas_grow
 import com.kotlinfoundation.koko.generated.resources.canvas_hand
@@ -70,20 +68,20 @@ import com.kotlinfoundation.koko.generated.resources.canvas_jump
 import com.kotlinfoundation.koko.generated.resources.canvas_leave
 import com.kotlinfoundation.koko.generated.resources.canvas_line
 import com.kotlinfoundation.koko.generated.resources.canvas_media
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_arrange
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_done
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_huddle_name
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_rename
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_rotate
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_size
 import com.kotlinfoundation.koko.generated.resources.canvas_more
 import com.kotlinfoundation.koko.generated.resources.canvas_note
 import com.kotlinfoundation.koko.generated.resources.canvas_note_hint
+import com.kotlinfoundation.koko.generated.resources.canvas_object_eraser
 import com.kotlinfoundation.koko.generated.resources.canvas_offline_title
 import com.kotlinfoundation.koko.generated.resources.canvas_pass_hosting
-import com.kotlinfoundation.koko.generated.resources.canvas_pencil
-import com.kotlinfoundation.koko.generated.resources.canvas_fountain_pen
-import com.kotlinfoundation.koko.generated.resources.canvas_brush
-import com.kotlinfoundation.koko.generated.resources.canvas_pixel_eraser
-import com.kotlinfoundation.koko.generated.resources.canvas_object_eraser
-import com.kotlinfoundation.koko.generated.resources.canvas_region_select
-import com.kotlinfoundation.koko.generated.resources.canvas_ruler
-import com.kotlinfoundation.koko.generated.resources.canvas_eraser_options
 import com.kotlinfoundation.koko.generated.resources.canvas_pen
+import com.kotlinfoundation.koko.generated.resources.canvas_pencil
 import com.kotlinfoundation.koko.generated.resources.canvas_people
 import com.kotlinfoundation.koko.generated.resources.canvas_photo
 import com.kotlinfoundation.koko.generated.resources.canvas_photo_adjustments
@@ -98,9 +96,11 @@ import com.kotlinfoundation.koko.generated.resources.canvas_photo_sepia
 import com.kotlinfoundation.koko.generated.resources.canvas_photo_vivid
 import com.kotlinfoundation.koko.generated.resources.canvas_photo_warm
 import com.kotlinfoundation.koko.generated.resources.canvas_photo_warmth
+import com.kotlinfoundation.koko.generated.resources.canvas_pixel_eraser
 import com.kotlinfoundation.koko.generated.resources.canvas_read_only_badge
 import com.kotlinfoundation.koko.generated.resources.canvas_rectangle
 import com.kotlinfoundation.koko.generated.resources.canvas_redo
+import com.kotlinfoundation.koko.generated.resources.canvas_region_select
 import com.kotlinfoundation.koko.generated.resources.canvas_replay
 import com.kotlinfoundation.koko.generated.resources.canvas_replay_exit
 import com.kotlinfoundation.koko.generated.resources.canvas_replay_position
@@ -108,6 +108,7 @@ import com.kotlinfoundation.koko.generated.resources.canvas_reset_timer
 import com.kotlinfoundation.koko.generated.resources.canvas_roll
 import com.kotlinfoundation.koko.generated.resources.canvas_rotate_left
 import com.kotlinfoundation.koko.generated.resources.canvas_rotate_right
+import com.kotlinfoundation.koko.generated.resources.canvas_ruler
 import com.kotlinfoundation.koko.generated.resources.canvas_save
 import com.kotlinfoundation.koko.generated.resources.canvas_save_draft
 import com.kotlinfoundation.koko.generated.resources.canvas_select
@@ -210,6 +211,7 @@ internal enum class CanvasCopy(
     Dice(Res.string.canvas_dice),
     Sticker(Res.string.canvas_sticker),
     DrawGuess(Res.string.canvas_draw_guess),
+    Games(Res.string.canvas_games),
     ConnectFour(Res.string.canvas_connect_four),
     Edit(Res.string.canvas_edit),
     Duplicate(Res.string.canvas_duplicate),

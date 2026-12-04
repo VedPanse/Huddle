@@ -1,6 +1,5 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
-import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,6 +16,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasRuler
 import kotlin.math.PI
 import kotlin.math.abs
@@ -35,10 +35,11 @@ private val indicatorColor = Color(0xFFBE4240)
 @Composable
 internal fun CanvasStraightedge(ruler: CanvasRuler) {
     val measurer = rememberTextMeasurer()
-    val label = measurer.measure(
-        text = "${ruler.angleDegrees.roundToInt()}°",
-        style = TextStyle(color = Color.Black, fontFamily = HuddleFontFamily, fontSize = 16.sp),
-    )
+    val label =
+        measurer.measure(
+            text = "${ruler.angleDegrees.roundToInt()}°",
+            style = TextStyle(color = Color.Black, fontFamily = HuddleFontFamily, fontSize = 16.sp),
+        )
     Canvas(Modifier.fillMaxSize()) {
         val center = Offset(ruler.center.x.toFloat() * density, ruler.center.y.toFloat() * density)
         val radians = ruler.angleDegrees * PI / 180
@@ -56,8 +57,15 @@ internal fun CanvasStraightedge(ruler: CanvasRuler) {
     }
 }
 
-private fun DrawScope.drawRulerBody(start: Float, end: Float) {
-    val halfWidth = CanvasRuler.HALF_WIDTH_DP.toFloat().dp.toPx()
+private fun DrawScope.drawRulerBody(
+    start: Float,
+    end: Float,
+) {
+    val halfWidth =
+        CanvasRuler.HALF_WIDTH_DP
+            .toFloat()
+            .dp
+            .toPx()
     drawRect(
         brush = Brush.verticalGradient(rulerFace, startY = -halfWidth, endY = halfWidth),
         topLeft = Offset(start, -halfWidth),
@@ -67,11 +75,12 @@ private fun DrawScope.drawRulerBody(start: Float, end: Float) {
     val firstTick = floor(start / spacing).toInt()
     val lastTick = ceil(end / spacing).toInt()
     for (tick in firstTick..lastTick) {
-        val length = when {
-            tick % 10 == 0 -> 14.dp
-            tick % 5 == 0 -> 9.dp
-            else -> 4.dp
-        }.toPx()
+        val length =
+            when {
+                tick % 10 == 0 -> 14.dp
+                tick % 5 == 0 -> 9.dp
+                else -> 4.dp
+            }.toPx()
         val x = tick * spacing
         val width = 0.5.dp.toPx()
         drawLine(graduationColor, Offset(x, -halfWidth), Offset(x, -halfWidth + length), width)
@@ -83,7 +92,7 @@ private fun DrawScope.drawAngleDial(angleDegrees: Float) {
     val radius = 33.dp.toPx()
     val rim = radius - 2.dp.toPx()
     drawCircle(dialColor, radius, Offset.Zero)
-    for (degree in 0 until 360 step 4) {
+    for (degree in 0 until FULL_DIAL_DEGREES step DIAL_TICK_STEP_DEGREES) {
         rotate(degree.toFloat(), Offset.Zero) {
             val length = if (degree % 20 == 0) 6.dp else 3.dp
             drawLine(graduationColor, Offset(rim - length.toPx(), 0f), Offset(rim, 0f), 0.5.dp.toPx())
@@ -95,3 +104,6 @@ private fun DrawScope.drawAngleDial(angleDegrees: Float) {
         drawLine(indicatorColor, Offset(-inner, 0f), Offset(-rim, 0f), 1.dp.toPx())
     }
 }
+
+private const val FULL_DIAL_DEGREES = 360
+private const val DIAL_TICK_STEP_DEGREES = 4

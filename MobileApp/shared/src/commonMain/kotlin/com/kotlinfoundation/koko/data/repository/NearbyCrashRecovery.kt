@@ -2,10 +2,10 @@ package com.kotlinfoundation.koko.data.repository
 
 import com.kotlinfoundation.koko.data.source.nearby.NearbyCrashRecoveryCodec
 import com.kotlinfoundation.koko.data.source.nearby.NearbyCrashRecoveryMessage
-import com.kotlinfoundation.koko.data.source.nearby.RecoveryPart
 import com.kotlinfoundation.koko.data.source.nearby.NearbyWireCompression
-import com.kotlinfoundation.koko.domain.model.CanvasRecoveryLimits
+import com.kotlinfoundation.koko.data.source.nearby.RecoveryPart
 import com.kotlinfoundation.koko.domain.model.CanvasRecoveryCheckpoint
+import com.kotlinfoundation.koko.domain.model.CanvasRecoveryLimits
 import com.kotlinfoundation.koko.domain.model.CanvasRecoveryStatus
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperationReceipt
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplicatedEdit
@@ -23,8 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -83,25 +83,26 @@ internal class NearbyCrashRecovery(
     suspend fun replicateAndPublish(
         edit: CanvasReplicatedEdit,
         publish: suspend () -> CanvasOperationReceipt,
-    ): CanvasOperationReceipt = transitions.withLock {
-        val context = operations.withLock { requireNotNull(active).also { it.publishing = true } }
-        var confirmed = false
-        try {
-            replication.edit(edit)
-            confirmed = true
-            publish()
-        } finally {
-            withContext(NonCancellable) {
-                operations.withLock {
-                    context.publishing = false
-                    if (confirmed && !context.retired && binding.document() != edit.next) {
-                        context.needsRepair = true
-                        binding.ready(false, "The devices are restoring the last confirmed canvas before editing resumes.")
+    ): CanvasOperationReceipt =
+        transitions.withLock {
+            val context = operations.withLock { requireNotNull(active).also { it.publishing = true } }
+            var confirmed = false
+            try {
+                replication.edit(edit)
+                confirmed = true
+                publish()
+            } finally {
+                withContext(NonCancellable) {
+                    operations.withLock {
+                        context.publishing = false
+                        if (confirmed && !context.retired && binding.document() != edit.next) {
+                            context.needsRepair = true
+                            binding.ready(false, "The devices are restoring the last confirmed canvas before editing resumes.")
+                        }
                     }
                 }
             }
         }
-    }
 
     /** Membership mutation and its old/new quorum fence share one lane with canonical writes. */
     suspend fun change(
@@ -157,11 +158,16 @@ internal class NearbyCrashRecovery(
         operations.withLock {
             // Public discovery can stay on after Leave. Retire the old leader's proof-bound connections
             // so an election cannot treat that still-visible device as a member of the recovered canvas.
-            val leaderLinks = if (binding.host() != null && active?.value?.terminal == null) {
-                active?.bindings?.values?.toSet().orEmpty()
-            } else {
-                emptySet()
-            }
+            val leaderLinks =
+                if (binding.host() != null && active?.value?.terminal == null) {
+                    active
+                        ?.bindings
+                        ?.values
+                        ?.toSet()
+                        .orEmpty()
+                } else {
+                    emptySet()
+                }
             departing = true
             reset()
             leaderLinks.forEach { directory.disconnectPublic(it) }
@@ -191,22 +197,22 @@ internal class NearbyCrashRecovery(
         heartbeat.cancel()
         reset()
     }
+}
 
-    /** IO jobs report failure without manufacturing a vote; cancellation remains structural. */
-    @Suppress("TooGenericExceptionCaught")
-    internal fun launchRecovery(block: suspend () -> Unit): Job =
-        scope.launch {
-            try {
-                block()
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                operations.withLock {
-                    mutable.value = mutable.value.copy(error = error.message?.take(RECOVERY_ERROR_LENGTH))
-                    binding.error(error)
-                }
+/** IO jobs report failure without manufacturing a vote; cancellation remains structural. */
+@Suppress("TooGenericExceptionCaught")
+internal fun NearbyCrashRecovery.launchRecovery(block: suspend () -> Unit): Job =
+    scope.launch {
+        try {
+            block()
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            operations.withLock {
+                mutable.value = mutable.value.copy(error = error.message?.take(RECOVERY_ERROR_LENGTH))
+                binding.error(error)
             }
         }
-}
+    }
 
 internal suspend fun NearbyCrashRecovery.send(
     context: NearbyCrashRecoveryContext,
@@ -216,31 +222,46 @@ internal suspend fun NearbyCrashRecovery.send(
     stillCurrent: () -> Boolean = { true },
     onProgress: () -> Unit = {},
 ) {
-    val delivery = operations.withLock {
-        check(!context.retired && contexts[context.configuration.groupId] === context) { "This recovery group has changed." }
-        require(profileId in context.liveBindings) { "This voting channel needs its current private reconnect proof." }
-        val endpoint = requireNotNull(context.bindings[profileId]) { "This admitted voting channel is disconnected." }
-        val incarnation = requireNotNull(directory.connectionId(endpoint))
-        val guard = NearbyOutboundGuard {
-            !context.retired && contexts[context.configuration.groupId] === context &&
-                profileId in context.liveBindings && context.bindings[profileId] == endpoint &&
-                directory.connectionCurrent(endpoint, incarnation) &&
-                (acceptance == null || context.round === acceptance && context.promisedBallot == acceptance.ballot) && stillCurrent()
+    val delivery =
+        operations.withLock {
+            check(!context.retired && contexts[context.configuration.groupId] === context) { "This recovery group has changed." }
+            require(profileId in context.liveBindings) { "This voting channel needs its current private reconnect proof." }
+            val endpoint = requireNotNull(context.bindings[profileId]) { "This admitted voting channel is disconnected." }
+            val incarnation = requireNotNull(directory.connectionId(endpoint))
+            val guard =
+                NearbyOutboundGuard {
+                    recoveryChannelCurrent(context, profileId, endpoint, incarnation) &&
+                        context.matchesAcceptance(acceptance) && stillCurrent()
+                }
+            check(guard.current()) { "This recovery delivery has changed." }
+            directory.enqueue(endpoint, message, guard, progress = {
+                operations.withLock { if (guard.current()) onProgress() }
+            })
         }
-        check(guard.current()) { "This recovery delivery has changed." }
-        directory.enqueue(endpoint, message, guard, progress = {
-            operations.withLock { if (guard.current()) onProgress() }
-        })
-    }
     delivery.await()
     operations.withLock { if (!context.retired && stillCurrent()) onProgress() }
-    if (acceptance != null) operations.withLock {
-        if (!context.retired && context.round === acceptance && context.promisedBallot == acceptance.ballot) {
-            acceptance.lastProgress = nowMillis()
-            context.lastProposalProgress = nowMillis()
+    if (acceptance != null) {
+        operations.withLock {
+            if (!context.retired && context.round === acceptance && context.promisedBallot == acceptance.ballot) {
+                acceptance.lastProgress = nowMillis()
+                context.lastProposalProgress = nowMillis()
+            }
         }
     }
 }
+
+private fun NearbyCrashRecovery.recoveryChannelCurrent(
+    context: NearbyCrashRecoveryContext,
+    profileId: String,
+    endpoint: String,
+    incarnation: Long,
+): Boolean =
+    !context.retired && contexts[context.configuration.groupId] === context &&
+        profileId in context.liveBindings && context.bindings[profileId] == endpoint &&
+        directory.connectionCurrent(endpoint, incarnation)
+
+private fun NearbyCrashRecoveryContext.matchesAcceptance(acceptance: NearbyCrashRecoveryRound.Acceptance?): Boolean =
+    acceptance == null || (round === acceptance && promisedBallot == acceptance.ballot)
 
 internal suspend fun NearbyCrashRecovery.sendParts(
     context: NearbyCrashRecoveryContext,
@@ -277,14 +298,18 @@ internal suspend fun NearbyCrashRecovery.awaitQuorum(
 ): Set<String> =
     run {
         require(round is NearbyCrashRecoveryRound.Acceptance)
-        round.complete.awaitNearbyProgress(
-            RECOVERY_ROUND_TIMEOUT_MILLIS, RECOVERY_TRANSFER_TIMEOUT_MILLIS, nowMillis, { round.lastProgress },
-        ).also {
-            operations.withLock {
-                check(!context.retired && context.round === round && context.configuration.hasQuorum(it))
-                check(context.promisedBallot == round.ballot) { "A newer recovery term fenced this write." }
+        round.complete
+            .awaitNearbyProgress(
+                RECOVERY_ROUND_TIMEOUT_MILLIS,
+                RECOVERY_TRANSFER_TIMEOUT_MILLIS,
+                nowMillis,
+                { round.lastProgress },
+            ).also {
+                operations.withLock {
+                    check(!context.retired && context.round === round && context.configuration.hasQuorum(it))
+                    check(context.promisedBallot == round.ballot) { "A newer recovery term fenced this write." }
+                }
             }
-        }
     }
 
 internal fun NearbyCrashRecoveryContext.install(row: CanvasRecoveryCheckpoint) {

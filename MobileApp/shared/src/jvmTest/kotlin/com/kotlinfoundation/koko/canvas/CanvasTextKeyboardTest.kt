@@ -21,14 +21,14 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasEditorController
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceEffect
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceScreen
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceSharedState
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class CanvasTextKeyboardTest {
@@ -68,14 +68,19 @@ class CanvasTextKeyboardTest {
             field.assertIsFocused().performTextInput("Hello there")
             val pixels = field.captureToImage().toPixelMap()
             assertTrue(pixels[pixels.width * 3 / 4, pixels.height / 2].luminance() > 0.9f)
-            val glyphPixels = (2 until pixels.height - 2).sumOf { y ->
-                (2 until pixels.width / 2).count { x -> pixels[x, y].luminance() < 0.1f }
-            }
+            val glyphPixels =
+                (2 until pixels.height - 2).sumOf { y ->
+                    (2 until pixels.width / 2).count { x -> pixels[x, y].luminance() < 0.1f }
+                }
             assertTrue(glyphPixels > 40, "Expected the near-black glyphs to be visible on the editing surface")
             onNodeWithText("Done").performClick()
             runOnIdle {
-                val added = effects.filterIsInstance<CanvasWorkspaceEffect.Commit>()
-                    .map { it.command }.filterIsInstance<CanvasCommand.Add>().single()
+                val added =
+                    effects
+                        .filterIsInstance<CanvasWorkspaceEffect.Commit>()
+                        .map { it.command }
+                        .filterIsInstance<CanvasCommand.Add>()
+                        .single()
                 val text = assertIs<CanvasContent.Text>(added.element.content)
                 assertEquals("Hello there", text.text)
                 assertEquals(ink, text.colorArgb)

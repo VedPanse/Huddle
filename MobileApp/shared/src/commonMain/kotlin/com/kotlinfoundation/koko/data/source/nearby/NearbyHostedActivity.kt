@@ -34,7 +34,9 @@ internal class NearbyHostedActivity(
 
     /** Disconnected admitted voters remain in the configuration until an explicit, quorum-fenced removal. */
     val admittedProfiles: List<PeerProfile> get() = listOf(owner) + logicalMembers.values
+
     internal fun resumeCredential(profileId: String): String? = credentials[profileId]
+
     val hasDisconnectedMembers: Boolean
         get() = pendingHandoffResume.isNotEmpty() || credentials.keys != admitted.values.map { it.id }.toSet()
 
@@ -147,14 +149,15 @@ internal class NearbyHostedActivity(
     val membership: ActivityHostResponse
         get() = ActivityHostResponse(id, ParticipantsChangedResponse(participants.map { it.asResponse() }))
 
-    fun asRoomState(): DrawingRoomState =
-        DrawingRoomState(
-            status = RoomConnectionStatus.CONNECTED,
-            board = board,
-            participants = participants,
-            participantId = owner.id,
-            isHost = true,
-        )
+    val roomState: DrawingRoomState
+        get() =
+            DrawingRoomState(
+                status = RoomConnectionStatus.CONNECTED,
+                board = board,
+                participants = participants,
+                participantId = owner.id,
+                isHost = true,
+            )
 
     private val participants: List<Participant>
         get() =

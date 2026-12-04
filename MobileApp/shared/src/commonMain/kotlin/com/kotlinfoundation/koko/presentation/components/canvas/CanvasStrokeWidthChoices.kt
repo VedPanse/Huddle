@@ -42,7 +42,9 @@ internal fun CanvasStrokeWidthChoices(
             val selected = width == option
             val ink = if (selected) Color.Black else Color.White
             Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(11.dp))
+                Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(11.dp))
                     .background(if (selected) Color.White.copy(alpha = if (enabled) 1f else 0.35f) else Color.Transparent)
                     .huddlePointer(enabled)
                     .selectable(selected, enabled = enabled, role = Role.RadioButton) { onWidth(option) }
@@ -51,7 +53,9 @@ internal fun CanvasStrokeWidthChoices(
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    Modifier.size(option.dp).background(ink.copy(alpha = if (enabled) 1f else 0.35f), CircleShape)
+                    Modifier
+                        .size(option.dp)
+                        .background(ink.copy(alpha = if (enabled) 1f else 0.35f), CircleShape)
                         .testTag("canvas-stroke-width-sample-${option.toInt()}"),
                 )
             }

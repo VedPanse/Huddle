@@ -11,8 +11,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
@@ -83,8 +83,12 @@ class CanvasInstrumentStripTest {
             mainClock.advanceTimeBy(300)
             val pen = onNodeWithTag("canvas-tool-pen")
             val pencil = onNodeWithTag("canvas-tool-draw")
-            fun top(tool: String) = onNodeWithTag("canvas-instrument-art-$tool", useUnmergedTree = true)
-                .fetchSemanticsNode().boundsInRoot.top
+
+            fun top(tool: String) =
+                onNodeWithTag("canvas-instrument-art-$tool", useUnmergedTree = true)
+                    .fetchSemanticsNode()
+                    .boundsInRoot.top
+
             fun background() = pen.captureToImage().toPixelMap().let { pixels -> pixels[pixels.width / 8, pixels.height / 3] }
             val idleBackground = background()
             val hitArea = pen.fetchSemanticsNode().boundsInRoot

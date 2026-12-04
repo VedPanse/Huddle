@@ -41,7 +41,11 @@ import org.jetbrains.compose.resources.painterResource
 
 /** One decision per current blocking episode. Native alerts are installed only by the lifecycle entry. */
 @Composable
-internal fun HuddleBlockingNotice(alert: HuddleSystemAlert, onPrimary: () -> Unit, recoveryActions: List<HuddleNoticeAction>) {
+internal fun HuddleBlockingNotice(
+    alert: HuddleSystemAlert,
+    onPrimary: () -> Unit,
+    recoveryActions: List<HuddleNoticeAction>,
+) {
     val presenter = LocalHuddleSystemAlertPresenter.current
     val currentPrimary by rememberUpdatedState(onPrimary)
     var answered by remember(alert.key) { mutableStateOf(false) }
@@ -55,7 +59,8 @@ internal fun HuddleBlockingNotice(alert: HuddleSystemAlert, onPrimary: () -> Uni
         HuddleInlineNotice(alert.title, alert.message, recoveryActions)
     } else if (presenter != null && !nativeFailed) {
         LaunchedEffect(alert.key, presenter) {
-            @Suppress("TooGenericExceptionCaught") // A failed native presentation retains a usable shared alert; cancellation stays structural.
+            // Fall back to the shared alert if native presentation fails.
+            @Suppress("TooGenericExceptionCaught")
             try {
                 choose(presenter.present(alert))
             } catch (error: Exception) {
@@ -76,16 +81,28 @@ internal fun HuddleBlockingNotice(alert: HuddleSystemAlert, onPrimary: () -> Uni
 
 /** Shared fallback and headless design preview. Native targets normally use their own system alert. */
 @Composable
-internal fun HuddleBlockingAlertContent(alert: HuddleSystemAlert, onPrimary: () -> Unit, onSecondary: () -> Unit) {
+internal fun HuddleBlockingAlertContent(
+    alert: HuddleSystemAlert,
+    onPrimary: () -> Unit,
+    onSecondary: () -> Unit,
+) {
     Column(
-        Modifier.widthIn(max = 300.dp).fillMaxWidth().padding(horizontal = 16.dp)
-            .background(Color(0xFF292929), RoundedCornerShape(16.dp))
-            .testTag("huddle-blocking-alert").padding(20.dp),
+        Modifier
+            .widthIn(max = 300.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .background(Color(BLOCKING_NOTICE_BACKGROUND_ARGB), RoundedCornerShape(16.dp))
+            .testTag("huddle-blocking-alert")
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Image(painterResource(Res.drawable.huddle_app_icon), contentDescription = null, modifier = Modifier.size(56.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(alert.title, style = HuddleNoticeText.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.testTag("huddle-blocking-title"))
+            Text(
+                alert.title,
+                style = HuddleNoticeText.copy(fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.testTag("huddle-blocking-title"),
+            )
             Text(alert.message, style = HuddleNoticeText.copy(fontSize = 12.sp), modifier = Modifier.testTag("huddle-blocking-body"))
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,15 +113,31 @@ internal fun HuddleBlockingAlertContent(alert: HuddleSystemAlert, onPrimary: () 
 }
 
 @Composable
-private fun AlertButton(label: String, onClick: () -> Unit, primary: Boolean) {
+private fun AlertButton(
+    label: String,
+    onClick: () -> Unit,
+    primary: Boolean,
+) {
     Button(
         onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).huddlePointer()
-            .testTag(if (primary) "huddle-blocking-primary" else "huddle-blocking-secondary"),
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(containerColor = if (primary) HuddleNoticeBlue else Color(0xFF3B3B3B), contentColor = Color.White),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .huddlePointer()
+                .testTag(if (primary) "huddle-blocking-primary" else "huddle-blocking-secondary"),
+        shape = RoundedCornerShape(BLOCKING_ACTION_CORNER_PERCENT),
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = if (primary) HuddleNoticeBlue else Color(BLOCKING_SECONDARY_ACTION_ARGB),
+                contentColor = Color.White,
+            ),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Text(label, style = HuddleNoticeText.copy(color = Color.White))
     }
 }
+
+private const val BLOCKING_NOTICE_BACKGROUND_ARGB = 0xFF292929
+private const val BLOCKING_ACTION_CORNER_PERCENT = 50
+private const val BLOCKING_SECONDARY_ACTION_ARGB = 0xFF3B3B3B

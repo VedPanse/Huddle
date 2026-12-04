@@ -27,12 +27,13 @@ class NearbyRecoveryPublicationRaceTest {
                 fixture.open()
                 val edit = fixture.photoEdit()
                 val previousBallot = fixture.context.promisedBallot
-                val publication = async {
-                    fixture.recovery.replicateAndPublish(edit) {
-                        release.await()
-                        fixture.publish(edit)
+                val publication =
+                    async {
+                        fixture.recovery.replicateAndPublish(edit) {
+                            release.await()
+                            fixture.publish(edit)
+                        }
                     }
-                }
                 runCurrent()
                 assertEquals(edit.next, fixture.context.value?.document)
                 assertEquals(edit.previous, fixture.document)
@@ -96,9 +97,10 @@ class NearbyRecoveryPublicationRaceTest {
             try {
                 fixture.open()
                 val edit = fixture.photoEdit()
-                val failure = runCatching {
-                    fixture.recovery.replicateAndPublish(edit) { error("Canonical publication interrupted") }
-                }.exceptionOrNull()
+                val failure =
+                    runCatching {
+                        fixture.recovery.replicateAndPublish(edit) { error("Canonical publication interrupted") }
+                    }.exceptionOrNull()
 
                 assertIs<IllegalStateException>(failure)
                 assertFalse(fixture.context.publishing)

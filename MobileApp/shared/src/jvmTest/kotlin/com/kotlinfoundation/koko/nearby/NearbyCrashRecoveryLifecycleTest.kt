@@ -90,7 +90,11 @@ class NearbyCrashRecoveryLifecycleTest {
                 runCurrent()
                 room.settle(200)
                 assertTrue(departure.await().isSuccess)
-                assertNull(room.guests.single().repository.state.value.error)
+                assertNull(
+                    room.guests
+                        .single()
+                        .repository.state.value.error,
+                )
                 assertEquals(
                     RoomConnectionStatus.IDLE,
                     room.guests
@@ -119,7 +123,11 @@ class NearbyCrashRecoveryLifecycleTest {
                 runCurrent()
                 room.settle(200)
                 assertTrue(departure.await().isSuccess)
-                assertNull(room.guests.single().repository.state.value.error)
+                assertNull(
+                    room.guests
+                        .single()
+                        .repository.state.value.error,
+                )
                 assertEquals(
                     RoomConnectionStatus.IDLE,
                     room.guests

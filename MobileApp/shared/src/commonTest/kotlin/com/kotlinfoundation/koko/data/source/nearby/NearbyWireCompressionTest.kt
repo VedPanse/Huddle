@@ -37,12 +37,13 @@ class NearbyWireCompressionTest {
     @Test
     fun `incompressible input stays raw instead of growing the transport payload`() {
         var state = 0x243F6A88
-        val original = ByteArray(16 * 1024) {
-            state = state xor (state shl 13)
-            state = state xor (state ushr 17)
-            state = state xor (state shl 5)
-            state.toByte()
-        }
+        val original =
+            ByteArray(16 * 1024) {
+                state = state xor (state shl 13)
+                state = state xor (state ushr 17)
+                state = state xor (state shl 5)
+                state.toByte()
+            }
         assertContentEquals(original, NearbyWireCompression.encode(original))
         assertContentEquals(original, NearbyWireCompression.decode(original))
     }
@@ -106,18 +107,23 @@ class NearbyWireCompressionTest {
     @Test
     fun `a highly expanding stream stops at the declared output budget`() {
         // Independent zlib fixture: 65,536 ASCII A bytes, advertised maliciously as only 128 bytes.
-        val bomb = Base64.decode(
-            "eJztwYEAAAAAgCC2/aUWqQoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABqHocD0A==",
-        )
+        val bomb =
+            Base64.decode(
+                "eJztwYEAAAAAgCC2/aUWqQoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABqHocD0A==",
+            )
         assertInvalid { NearbyWireCompression.decode(envelope(bomb, 128)) }
     }
 
     private fun knownStream() = Base64.decode("eJzzKE1JyUm1UkitSEwuUUiqLEkt1uPyGBUcTIIAxJGRUQ==")
 
-    private fun envelope(compressed: ByteArray, originalBytes: Int): ByteArray =
-        byteArrayOf(0x48, 0x44, 0x5A, 1) + ByteArray(Int.SIZE_BYTES) { index ->
-            (originalBytes ushr ((3 - index) * 8)).toByte()
-        } + compressed
+    private fun envelope(
+        compressed: ByteArray,
+        originalBytes: Int,
+    ): ByteArray =
+        byteArrayOf(0x48, 0x44, 0x5A, 1) +
+            ByteArray(Int.SIZE_BYTES) { index ->
+                (originalBytes ushr ((3 - index) * 8)).toByte()
+            } + compressed
 
     private fun assertInvalid(action: () -> Unit) {
         val failure = assertFailsWith<IllegalArgumentException>(block = action)

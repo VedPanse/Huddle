@@ -54,13 +54,14 @@ internal suspend fun TestScope.checkDelayedHandwriting() {
             assertEquals(ids, history.latest.map { it.id }, "Original live pencil word on ${peer.endpoint}")
         }
         room.settle(6_500)
-        val submittedOutlines = room.network.packets.filter { it.from == writer.endpoint && it.to == room.host.endpoint }
-            .mapNotNull { (it.message as? CanvasOperationRequest)?.takeIf { request -> request.submittedInk?.origin == true } }
-            .map { (CanvasDocumentCodec.decodeOperation(it.operation).command as CanvasCommand.Add).element }
-        assertTrue(submittedOutlines.map { it.id }.containsAll(ids.drop(1)), "Each delayed Add needs a reliable pen-up outline")
-        assertTrue(submittedOutlines.all { (it.content as CanvasContent.Ink).points.size <= CanvasInkPreviewCodec.MAX_POINTS })
+        assertReliablePenUpOutlines(room, writer, ids)
         for ((peer, history) in histories) {
-            assertEquals(listOf(ids.first()), peer.repository.canvasState.value.document.elements.map { it.id }, peer.endpoint)
+            assertEquals(
+                listOf(ids.first()),
+                peer.repository.canvasState.value.document.elements
+                    .map { it.id },
+                peer.endpoint,
+            )
             assertEquals(ids, history.latest.map { it.id }, "Visible after 6.5 seconds without a full Add on ${peer.endpoint}")
         }
         room.network.packetDelivery = null
@@ -69,16 +70,38 @@ internal suspend fun TestScope.checkDelayedHandwriting() {
             room.settle(150)
         }
         room.settle(1_000)
-        for ((peer, history) in histories) {
-            val canonical = peer.repository.canvasState.value.document.elements
-            assertEquals(ids, canonical.map { it.id }, "Confirmed ordering on ${peer.endpoint}")
-            assertEquals(word.map { it.content }, canonical.map { it.content }, "Full-precision geometry on ${peer.endpoint}")
-            history.assertContinuous(word, peer.endpoint)
-        }
+        assertConfirmedHandwriting(histories, ids, word)
         assertTrue(errors.isEmpty(), errors.joinToString())
     } finally {
         runtimes.values.forEach { it.close() }
         room.close()
+    }
+}
+
+private fun assertReliablePenUpOutlines(
+    room: CrashRecoveryTestRoom,
+    writer: GroupNearbyFixture.Node,
+    ids: List<String>,
+) {
+    val submittedOutlines =
+        room.network.packets
+            .filter { it.from == writer.endpoint && it.to == room.host.endpoint }
+            .mapNotNull { (it.message as? CanvasOperationRequest)?.takeIf { request -> request.submittedInk?.origin == true } }
+            .map { (CanvasDocumentCodec.decodeOperation(it.operation).command as CanvasCommand.Add).element }
+    assertTrue(submittedOutlines.map { it.id }.containsAll(ids.drop(1)), "Each delayed Add needs a reliable pen-up outline")
+    assertTrue(submittedOutlines.all { (it.content as CanvasContent.Ink).points.size <= CanvasInkPreviewCodec.MAX_POINTS })
+}
+
+private fun assertConfirmedHandwriting(
+    histories: Map<GroupNearbyFixture.Node, RenderedHandwriting>,
+    ids: List<String>,
+    word: List<CanvasElement>,
+) {
+    for ((peer, history) in histories) {
+        val canonical = peer.repository.canvasState.value.document.elements
+        assertEquals(ids, canonical.map { it.id }, "Confirmed ordering on ${peer.endpoint}")
+        assertEquals(word.map { it.content }, canonical.map { it.content }, "Full-precision geometry on ${peer.endpoint}")
+        history.assertContinuous(word, peer.endpoint)
     }
 }
 
@@ -111,9 +134,10 @@ internal suspend fun TestScope.checkSlowStrokeFrames() {
                 room.network.frameDelay = null
             }
         }
-        val points = List(1_600) { index ->
-            CanvasPoint(index * 0.61 + sin(index * 0.007) * 0.1, 100.0 + 55.0 * sin(index * 0.041753))
-        }
+        val points =
+            List(1_600) { index ->
+                CanvasPoint(index * 0.61 + sin(index * 0.007) * 0.1, 100.0 + 55.0 * sin(index * 0.041753))
+            }
         artist.onUiEvent(CanvasWorkspaceUiEvent.PointerDown(points.first()))
         points.drop(1).chunked(80).forEach { batch ->
             artist.onUiEvent(CanvasWorkspaceUiEvent.PointerSamples(batch))
@@ -145,25 +169,39 @@ internal suspend fun TestScope.checkSlowStrokeFrames() {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private fun TestScope.editor(peer: GroupNearbyFixture.Node, errors: MutableList<Throwable>) =
-    HuddleCanvasRuntime(
-        backgroundScope, peer.repository, peer.repository, null, peer.assets, errors::add, {}, {},
-        inkClock = { testScheduler.currentTime },
-    )
+private fun TestScope.editor(
+    peer: GroupNearbyFixture.Node,
+    errors: MutableList<Throwable>,
+) = HuddleCanvasRuntime(
+    backgroundScope,
+    peer.repository,
+    peer.repository,
+    null,
+    peer.assets,
+    errors::add,
+    {},
+    {},
+    inkClock = { testScheduler.currentTime },
+)
 
 /** Ordinary full ink is delayed, while compact pen-up outlines and host display receipts can be delivered normally. */
 private fun GroupNearbyFixture.Packet.fullInkAdd(): CanvasElement? {
-    val request = message as? CanvasOperationRequest ?: return null
-    if (request.submittedInk != null) return null
-    val add = CanvasDocumentCodec.decodeOperation(request.operation).command as? CanvasCommand.Add ?: return null
-    val ink = add.element.content as? CanvasContent.Ink ?: return null
-    return add.element.takeIf { ink.points.size > CanvasInkPreviewCodec.MAX_POINTS }
+    val request = (message as? CanvasOperationRequest)?.takeIf { it.submittedInk == null } ?: return null
+    val add = CanvasDocumentCodec.decodeOperation(request.operation).command as? CanvasCommand.Add
+    return add?.element?.takeIf { element ->
+        val ink = element.content as? CanvasContent.Ink
+        ink != null && ink.points.size > CanvasInkPreviewCodec.MAX_POINTS
+    }
 }
 
-private fun CrashRecoveryTestRoom.drawStroke(artist: HuddleCanvasRuntime, index: Int): CanvasElement {
-    val samples = List(57) { sample ->
-        CanvasPoint(index * 90.0 + sample, 30.0 + 17 * sin(sample * (0.08 + index * 0.01)))
-    }
+private fun CrashRecoveryTestRoom.drawStroke(
+    artist: HuddleCanvasRuntime,
+    index: Int,
+): CanvasElement {
+    val samples =
+        List(57) { sample ->
+            CanvasPoint(index * 90.0 + sample, 30.0 + 17 * sin(sample * (0.08 + index * 0.01)))
+        }
     artist.onUiEvent(CanvasWorkspaceUiEvent.PointerDown(samples.first()))
     settle(80)
     samples.drop(1).chunked(14).forEach { points ->
@@ -177,15 +215,23 @@ private fun CrashRecoveryTestRoom.drawStroke(artist: HuddleCanvasRuntime, index:
 }
 
 private class RenderedHandwriting {
-    private data class Frame(val time: Long, val ink: List<CanvasElement>)
+    private data class Frame(
+        val time: Long,
+        val ink: List<CanvasElement>,
+    )
 
     private val frames = mutableListOf<Frame>()
     val latest: List<CanvasElement> get() = frames.last().ink
 
-    fun appearedBefore(id: String, time: Long): Boolean =
-        frames.any { frame -> frame.time < time && frame.ink.any { it.id == id } }
+    fun appearedBefore(
+        id: String,
+        time: Long,
+    ): Boolean = frames.any { frame -> frame.time < time && frame.ink.any { it.id == id } }
 
-    fun record(time: Long, ui: CanvasWorkspaceUiState) {
+    fun record(
+        time: Long,
+        ui: CanvasWorkspaceUiState,
+    ) {
         val objects = ui.elements
         val ids = objects.mapTo(mutableSetOf()) { it.id }
         // CanvasWorkspaceObjects paints canonical objects and then only other artists' unmatched previews.
@@ -193,7 +239,10 @@ private class RenderedHandwriting {
         if (frames.lastOrNull()?.ink != visible) frames += Frame(time, visible)
     }
 
-    fun assertContinuous(word: List<CanvasElement>, peer: String) {
+    fun assertContinuous(
+        word: List<CanvasElement>,
+        peer: String,
+    ) {
         val ordered = word.map { it.id }
         val seen = mutableSetOf<String>()
         val complete = mutableSetOf<String>()

@@ -29,7 +29,10 @@ class NearbyCrashRecoveryTest {
                 runCurrent()
                 assertTrue(submitted.await().isSuccess)
                 room.settle()
-                val firstProposal = room.network.packets.mapNotNull { it.message as? RecoveryPropose }.last()
+                val firstProposal =
+                    room.network.packets
+                        .mapNotNull { it.message as? RecoveryPropose }
+                        .last()
                 assertTrue(firstProposal.previousVoters.isEmpty())
                 val old = room.host.repository.canvasState.value.document
                 room.isolateHost()
@@ -56,7 +59,11 @@ class NearbyCrashRecoveryTest {
                 room.settle()
                 val proposals = room.network.packets.mapNotNull { it.message as? RecoveryPropose }
                 val adoption = proposals.first { it.adoption && it.activityId == recovered.id }
-                val firstAppend = proposals.first { !it.adoption && it.groupId == adoption.groupId && it.previousSha256 == adoption.valueSha256 }
+                val firstAppend =
+                    proposals.first {
+                        !it.adoption && it.groupId == adoption.groupId &&
+                            it.previousSha256 == adoption.valueSha256
+                    }
                 assertEquals(setOf(successor.id, other.id), firstAppend.previousVoters.toSet())
                 assertTrue(
                     other.repository.canvasState.value.document.elements

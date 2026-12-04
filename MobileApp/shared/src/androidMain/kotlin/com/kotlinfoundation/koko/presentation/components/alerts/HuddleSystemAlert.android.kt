@@ -30,9 +30,10 @@ actual fun rememberHuddleSystemAlertPresenter(): HuddleSystemAlertPresenter {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val presenter = remember(context) { AndroidHuddleSystemAlertPresenter(context.alertActivity()) }
     DisposableEffect(lifecycle, presenter) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_DESTROY) presenter.close()
-        }
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_DESTROY) presenter.close()
+            }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
@@ -43,25 +44,29 @@ actual fun rememberHuddleSystemAlertPresenter(): HuddleSystemAlertPresenter {
 }
 
 /** Owns only its current native dialog; no retained strong Activity or permission state is required. */
-internal class AndroidHuddleSystemAlertPresenter(activity: Activity?) : HuddleSystemAlertPresenter {
+internal class AndroidHuddleSystemAlertPresenter(
+    activity: Activity?,
+) : HuddleSystemAlertPresenter {
     private val activity = WeakReference(activity)
     private val presentations = Mutex()
     private var current: AndroidAlertSession? = null
 
-    override suspend fun present(alert: HuddleSystemAlert): HuddleAlertResult = withContext(Dispatchers.Main.immediate) {
-        presentations.withLock {
-            val host = activity.get()?.takeUnless { it.isFinishing || it.isDestroyed }
-                ?: return@withLock HuddleAlertResult.SECONDARY
-            val session = AndroidAlertSession(host, alert)
-            current = session
-            try {
-                session.awaitResult()
-            } finally {
-                session.dismiss()
-                current = null
+    override suspend fun present(alert: HuddleSystemAlert): HuddleAlertResult =
+        withContext(Dispatchers.Main.immediate) {
+            presentations.withLock {
+                val host =
+                    activity.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+                        ?: return@withLock HuddleAlertResult.SECONDARY
+                val session = AndroidAlertSession(host, alert)
+                current = session
+                try {
+                    session.awaitResult()
+                } finally {
+                    session.dismiss()
+                    current = null
+                }
             }
         }
-    }
 
     fun close() {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -72,28 +77,34 @@ internal class AndroidHuddleSystemAlertPresenter(activity: Activity?) : HuddleSy
     }
 }
 
-private class AndroidAlertSession(host: Activity, alert: HuddleSystemAlert) {
+private class AndroidAlertSession(
+    host: Activity,
+    alert: HuddleSystemAlert,
+) {
     private var continuation: CancellableContinuation<HuddleAlertResult>? = null
-    private val dialog = AlertDialog.Builder(host, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-        .setIcon(host.applicationInfo.icon)
-        .setTitle(alert.title)
-        .setMessage(alert.message)
-        .setPositiveButton(alert.primaryLabel) { _, _ -> complete(HuddleAlertResult.PRIMARY) }
-        .setNegativeButton(alert.secondaryLabel) { _, _ -> complete(HuddleAlertResult.SECONDARY) }
-        .setOnCancelListener { complete(HuddleAlertResult.SECONDARY) }
-        .create()
+    private val dialog =
+        AlertDialog
+            .Builder(host, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setIcon(host.applicationInfo.icon)
+            .setTitle(alert.title)
+            .setMessage(alert.message)
+            .setPositiveButton(alert.primaryLabel) { _, _ -> complete(HuddleAlertResult.PRIMARY) }
+            .setNegativeButton(alert.secondaryLabel) { _, _ -> complete(HuddleAlertResult.SECONDARY) }
+            .setOnCancelListener { complete(HuddleAlertResult.SECONDARY) }
+            .create()
 
-    suspend fun awaitResult(): HuddleAlertResult = suspendCancellableCoroutine { pending ->
-        if (!pending.isActive) return@suspendCancellableCoroutine
-        continuation = pending
-        dialog.setOnDismissListener { complete(HuddleAlertResult.SECONDARY) }
-        try {
-            dialog.show()
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Color.rgb(0, 122, 255))
-        } catch (_: WindowManager.BadTokenException) {
-            complete(HuddleAlertResult.SECONDARY)
+    suspend fun awaitResult(): HuddleAlertResult =
+        suspendCancellableCoroutine { pending ->
+            if (!pending.isActive) return@suspendCancellableCoroutine
+            continuation = pending
+            dialog.setOnDismissListener { complete(HuddleAlertResult.SECONDARY) }
+            try {
+                dialog.show()
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Color.rgb(0, SYSTEM_BLUE_GREEN, SYSTEM_BLUE_BLUE))
+            } catch (_: WindowManager.BadTokenException) {
+                complete(HuddleAlertResult.SECONDARY)
+            }
         }
-    }
 
     fun close() {
         complete(HuddleAlertResult.SECONDARY)
@@ -122,3 +133,6 @@ private fun Context.alertActivity(): Activity? {
     }
     return null
 }
+
+private const val SYSTEM_BLUE_GREEN = 122
+private const val SYSTEM_BLUE_BLUE = 255

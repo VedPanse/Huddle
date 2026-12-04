@@ -26,20 +26,23 @@ internal class CanvasLatestCadence<T>(
 
     init {
         require(intervalMillis > 0)
-        job = scope.launch {
-            for (ignored in wake) {
-                while (pending.value != null) {
-                    val wait = nextAt - nowMillis()
-                    if (wait > 0) {
-                        withTimeoutOrNull(wait) { wake.receiveCatching() }
-                        continue
+        job =
+            scope.launch {
+                for (ignored in wake) {
+                    while (pending.value != null) {
+                        val wait = nextAt - nowMillis()
+                        if (wait > 0) {
+                            withTimeoutOrNull(wait) { wake.receiveCatching() }
+                        } else {
+                            val value = pending.getAndUpdate { null }
+                            if (value != null) {
+                                nextAt = nowMillis() + intervalMillis
+                                send(value.value)
+                            }
+                        }
                     }
-                    val value = pending.getAndUpdate { null } ?: continue
-                    nextAt = nowMillis() + intervalMillis
-                    send(value.value)
                 }
             }
-        }
     }
 
     fun offer(value: T) {
@@ -57,7 +60,9 @@ internal class CanvasLatestCadence<T>(
         job.cancel()
     }
 
-    private class Pending<T>(val value: T)
+    private class Pending<T>(
+        val value: T,
+    )
 }
 
 internal fun monotonicCanvasMillis(): () -> Long {

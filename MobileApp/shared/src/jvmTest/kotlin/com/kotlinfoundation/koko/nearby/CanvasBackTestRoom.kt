@@ -66,7 +66,8 @@ internal class CanvasBackTestRoom(
         guest.repository.acceptInvitation(assertNotNull(guest.repository.peopleState.value.invitation).id).getOrThrow()
         scope.runCurrent()
         if (holdSnapshot) {
-            network.packetDelivery = { packet -> packet.to != guest.endpoint || (packet.message as? CanvasBlobResponse)?.kind != "document" }
+            network.packetDelivery =
+                { packet -> packet.to != guest.endpoint || (packet.message as? CanvasBlobResponse)?.kind != "document" }
         }
         val element = CanvasElement("accepted-note", host.id, CanvasBounds(0.0, 0.0, 200.0, 100.0), CanvasContent.Note("Keep this"))
         val seed = CanvasDocument("seed-board", elements = listOf(element))
@@ -91,9 +92,20 @@ internal class CanvasBackTestRoom(
 
     fun assertRoomRetained(expectedActivityId: String) {
         assertTrue(state.hasRoom)
-        assertEquals(expectedActivityId, host.repository.peopleState.value.activity?.id)
-        assertEquals(expectedActivityId, guest.repository.peopleState.value.activity?.id)
-        assertTrue(host.repository.state.value.participants.any { it.id == guest.id })
+        assertEquals(
+            expectedActivityId,
+            host.repository.peopleState.value.activity
+                ?.id,
+        )
+        assertEquals(
+            expectedActivityId,
+            guest.repository.peopleState.value.activity
+                ?.id,
+        )
+        assertTrue(
+            host.repository.state.value.participants
+                .any { it.id == guest.id },
+        )
         assertFalse(network.packets.any { it.message is ActivityLeaveRequest || it.message is ActivityEndedResponse })
     }
 

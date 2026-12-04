@@ -61,7 +61,10 @@ class MacNearbyTransport(
         command("start", bytes = endpointInfo, startHelper = true)
     }
 
-    override suspend fun startDiscovery(endpointInfo: ByteArray, generation: Long) {
+    override suspend fun startDiscovery(
+        endpointInfo: ByteArray,
+        generation: Long,
+    ) {
         require(endpointInfo.isNotEmpty() && endpointInfo.size <= NearbyConfiguration.MAX_ENDPOINT_INFO_BYTES)
         requestedGeneration = generation
         command("start", bytes = endpointInfo, startHelper = true, generation = generation)
@@ -91,13 +94,20 @@ class MacNearbyTransport(
         command("send", endpointId, bytes.copyOf())
     }
 
-    override suspend fun send(endpointId: String, bytes: ByteArray, deliveryId: String) {
+    override suspend fun send(
+        endpointId: String,
+        bytes: ByteArray,
+        deliveryId: String,
+    ) {
         require(bytes.size <= NearbyConfiguration.MAX_PAYLOAD_BYTES)
         require(UUID.fromString(deliveryId).toString() == deliveryId)
         command("send", endpointId, bytes.copyOf(), deliveryId = deliveryId)
     }
 
-    override suspend fun cancelSend(endpointId: String, deliveryId: String) {
+    override suspend fun cancelSend(
+        endpointId: String,
+        deliveryId: String,
+    ) {
         val session = running ?: return
         cancelDelivery(session, endpointId, deliveryId)
     }
@@ -115,7 +125,6 @@ class MacNearbyTransport(
         command("refresh-discovery", ignoreMissingHelper = true)
     }
 
-    @Suppress("SwallowedException") // Pipe failure details may contain private native metadata; publish a fixed recovery message.
     private suspend fun command(
         type: String,
         endpointId: String? = null,
@@ -127,59 +136,76 @@ class MacNearbyTransport(
     ) = withContext(dispatcher) {
         if (endpointId != null) requireValidMacNearbyEndpoint(endpointId)
         check(!closed.get()) { "The nearby transport has been closed." }
-        var failure: Pair<MacNearbySession?, String>? = null
-        var activeSession: MacNearbySession? = null
-        var delivered: CompletableDeferred<Unit>? = null
-        val requestId = if (type == "send") deliveryId ?: UUID.randomUUID().toString() else null
-        var written = false
+        val request = MacCommandRequest(type, endpointId, bytes, startHelper, ignoreMissingHelper, generation)
+        val execution = MacCommandExecution(if (type == "send") deliveryId ?: UUID.randomUUID().toString() else null)
         try {
-            commandMutex.withLock {
-                check(!closed.get()) { "The nearby transport has been closed." }
-                val session =
-                    running ?: if (startHelper) {
-                        try {
-                            createSession()
-                        } catch (error: IOException) {
-                            failure = null to (error.message ?: "Could not start the Huddle nearby helper.")
-                            null
-                        }
-                    } else {
-                        null
-                    }
-                if (session == null) {
-                    if (failure == null && !ignoreMissingHelper) failure = null to "Start nearby discovery before connecting."
-                    return@withLock
-                }
-                activeSession = session
-                delivered = requestId?.let { session.deliveries.expect(it, requireNotNull(endpointId)) }
-                writer.write(session.process, MacNearbyLineProtocol.encode(type, endpointId, bytes, requestId, generation)) { message ->
-                    session.terminalFailure = message
-                }
-                written = true
-            }
+            commandMutex.withLock { writeCommand(request, execution) }
             // Pipe ordering stays serialized, but a slow peer cannot own every other peer's delivery lane.
-            delivered?.let { receipt -> withTimeout(deliveryTimeoutMillis) { receipt.await() } }
-        } catch (error: TimeoutCancellationException) {
+            execution.delivered?.let { receipt -> withTimeout(deliveryTimeoutMillis) { receipt.await() } }
+        } catch (_: TimeoutCancellationException) {
             val message = "Bluetooth message delivery took too long. Reconnect to receive the current canvas."
-            if (written && activeSession != null && endpointId != null && requestId != null) {
-                cancelDelivery(requireNotNull(activeSession), endpointId, requestId)
+            if (execution.canCancel(endpointId)) {
+                cancelDelivery(requireNotNull(execution.session), requireNotNull(endpointId), requireNotNull(execution.requestId))
                 throw MacNearbyDeliveryException(message)
             }
-            failure = activeSession to message
+            execution.failure = execution.session to message
         } catch (error: CancellationException) {
-            if (written && activeSession != null && endpointId != null && requestId != null) {
-                cancelDelivery(requireNotNull(activeSession), endpointId, requestId)
+            if (execution.canCancel(endpointId)) {
+                cancelDelivery(requireNotNull(execution.session), requireNotNull(endpointId), requireNotNull(execution.requestId))
             }
             throw error
         } catch (error: MacNearbyDeliveryException) {
             // A terminal failure belongs to this exact payload/peer; retain other healthy channels.
             throw error
-        } catch (error: IOException) {
-            failure = activeSession to
-                (activeSession?.terminalFailure ?: "The Huddle nearby helper stopped accepting commands. Reopen Huddle to retry.")
+        } catch (_: IOException) {
+            execution.failure = execution.session to
+                (execution.session?.terminalFailure ?: "The Huddle nearby helper stopped accepting commands. Reopen Huddle to retry.")
         }
+        reportCommandFailure(request, execution.failure)
+    }
+
+    /** This stage alone owns pipe serialization and reserves the exact native delivery receipt. */
+    private suspend fun writeCommand(
+        request: MacCommandRequest,
+        execution: MacCommandExecution,
+    ) {
+        check(!closed.get()) { "The nearby transport has been closed." }
+        val session = commandSession(request, execution)
+        if (session == null) {
+            if (execution.failure == null && !request.ignoreMissingHelper) {
+                execution.failure = null to "Start nearby discovery before connecting."
+            }
+            return
+        }
+        execution.session = session
+        execution.delivered = execution.requestId?.let { session.deliveries.expect(it, requireNotNull(request.endpointId)) }
+        writer.write(
+            session.process,
+            MacNearbyLineProtocol.encode(request.type, request.endpointId, request.bytes, execution.requestId, request.generation),
+        ) { session.terminalFailure = it }
+        execution.written = true
+    }
+
+    @Suppress("SwallowedException") // Pipe failure details may contain private native metadata; publish a fixed recovery message.
+    private fun commandSession(request: MacCommandRequest, execution: MacCommandExecution): MacNearbySession? =
+        running ?: if (request.startHelper) {
+            try {
+                createSession()
+            } catch (error: IOException) {
+                execution.failure = null to (error.message ?: "Could not start the Huddle nearby helper.")
+                null
+            }
+        } else {
+            null
+        }
+
+    private suspend fun reportCommandFailure(
+        request: MacCommandRequest,
+        failure: Pair<MacNearbySession?, String>?,
+    ) {
         failure?.let { (session, message) ->
             if (session == null) {
+                val generation = request.generation
                 if (generation != null && requestedGeneration == generation) {
                     emit(NearbyTransportEvent.DiscoveryStateChanged(generation, NearbyDiscoveryPhase.FAILED, message))
                 } else {
@@ -188,12 +214,16 @@ class MacNearbyTransport(
             } else {
                 finish(session, message)
             }
-            if (type == "send") throw IOException(message)
+            if (request.type == "send") throw IOException(message)
         }
     }
 
     /** SDK cancellation is endpoint scoped; a failed IPC write still invalidates the owned helper. */
-    private suspend fun cancelDelivery(session: MacNearbySession, endpointId: String, deliveryId: String) {
+    private suspend fun cancelDelivery(
+        session: MacNearbySession,
+        endpointId: String,
+        deliveryId: String,
+    ) {
         withContext(NonCancellable + dispatcher) {
             if (!session.deliveries.cancel(deliveryId, endpointId)) return@withContext
             try {
@@ -299,7 +329,13 @@ class MacNearbyTransport(
             if (!closed.get()) {
                 val generation = requestedGeneration
                 if (generation != null) {
-                    emit(NearbyTransportEvent.DiscoveryStateChanged(generation, NearbyDiscoveryPhase.FAILED, session.terminalFailure ?: message))
+                    emit(
+                        NearbyTransportEvent.DiscoveryStateChanged(
+                            generation,
+                            NearbyDiscoveryPhase.FAILED,
+                            session.terminalFailure ?: message,
+                        ),
+                    )
                 } else {
                     emit(NearbyTransportEvent.Failure(session.terminalFailure ?: message, discoveryStopped = true))
                 }
@@ -331,6 +367,31 @@ class MacNearbyTransport(
     }
 }
 
+/** Immutable command inputs; the caller's existing byte-copy and native endpoint validation remain unchanged. */
+private class MacCommandRequest(
+    val type: String,
+    val endpointId: String?,
+    val bytes: ByteArray?,
+    val startHelper: Boolean,
+    val ignoreMissingHelper: Boolean,
+    val generation: Long?,
+)
+
+/** One invocation retains its write/terminal state after releasing the pipe mutex to await delivery. */
+private class MacCommandExecution(
+    val requestId: String?,
+) {
+    var failure: Pair<MacNearbySession?, String>? = null
+    var session: MacNearbySession? = null
+    var delivered: CompletableDeferred<Unit>? = null
+    var written = false
+
+    fun canCancel(endpointId: String?): Boolean {
+        val boundSession = session != null && endpointId != null
+        return written && boundSession && requestId != null
+    }
+}
+
 private fun isSupportedDesktop(): Boolean = isSupportedMac() || desktopRadioHost() != null
 
 private fun desktopRadioHost(): String? {
@@ -344,12 +405,14 @@ private fun desktopRadioHost(): String? {
 
 private fun findDesktopNearbyHelperPath(): Path {
     val host = desktopRadioHost() ?: return findMacNearbyHelperPath()
-    System.getProperty("huddle.nearby.helper.path")?.takeIf(String::isNotBlank)?.let { return Path.of(it) }
+    val override = System.getProperty("huddle.nearby.helper.path")?.takeIf(String::isNotBlank)
+    return if (override != null) Path.of(override) else packagedDesktopHelper(host)
+}
+
+private fun packagedDesktopHelper(host: String): Path {
     val executable = if (host == "windows") "huddle-nearby-bridge.exe" else "huddle-nearby-bridge"
-    System.getProperty("compose.application.resources.dir")?.let {
-        val packaged = Path.of(it, "nearby", executable)
-        if (Files.isRegularFile(packaged)) return packaged
-    }
+    val packaged = System.getProperty("compose.application.resources.dir")?.let { Path.of(it, "nearby", executable) }
+    if (packaged != null && Files.isRegularFile(packaged)) return packaged
     val workingDirectory = Path.of(System.getProperty("user.dir"))
     val relativePath = "nearby-gatt/build/app-resources/$host/nearby/$executable"
     return listOf(workingDirectory.resolve(relativePath), workingDirectory.resolve("MobileApp").resolve(relativePath))

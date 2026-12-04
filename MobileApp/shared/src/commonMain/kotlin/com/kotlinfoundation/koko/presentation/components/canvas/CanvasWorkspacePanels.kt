@@ -45,10 +45,11 @@ internal fun BoxScope.CanvasWorkspacePanels(
         if (state.shared.messageActivityId != null) CanvasMessagesDialog(state, onEvent)
     } else if (state.panel != CanvasPanel.NONE && state.panel != CanvasPanel.MORE) {
         val anchors = LocalCanvasMenuAnchors.current
-        val anchor = when (state.panel) {
-            CanvasPanel.PHOTO -> anchors[CanvasPanel.PHOTO]
-            else -> anchors[state.panel] ?: anchors[CanvasPanel.MORE]
-        }
+        val anchor =
+            when (state.panel) {
+                CanvasPanel.PHOTO -> anchors[CanvasPanel.PHOTO]
+                else -> anchors[state.panel] ?: anchors[CanvasPanel.MORE]
+            }
         val width = if (state.panel == CanvasPanel.PHOTO || state.panel == CanvasPanel.OFFLINE) 320.dp else 264.dp
         val content: @Composable () -> Unit = {
             CanvasPanelHeader(state, onEvent)
@@ -56,15 +57,20 @@ internal fun BoxScope.CanvasWorkspacePanels(
         }
         if (anchor != null) {
             CanvasAnchoredInspector(
-                anchor, width, preferAbove = state.panel == CanvasPanel.DRAW,
+                anchor,
+                width,
+                preferAbove = state.panel == CanvasPanel.DRAW,
                 onDismiss = { onEvent(CanvasWorkspaceUiEvent.PanelSelected(state.panel)) },
                 content = content,
             )
         } else {
             CanvasInspector(
-                Modifier.align(if (compact) Alignment.BottomCenter else Alignment.TopEnd)
+                Modifier
+                    .align(if (compact) Alignment.BottomCenter else Alignment.TopEnd)
                     .padding(start = 12.dp, end = 12.dp, top = topInset, bottom = 84.dp)
-                    .width(width).heightIn(max = if (compact) 430.dp else 600.dp).testTag("canvas-panel"),
+                    .width(width)
+                    .heightIn(max = if (compact) 430.dp else 600.dp)
+                    .testTag("canvas-panel"),
             ) { content() }
         }
     }
@@ -84,13 +90,19 @@ private fun CanvasExportPanel(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
 ) {
-    CanvasMenuRow(canvasText(CanvasCopy.ExportView), CanvasChromeIcon.FIT, { onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.VIEWPORT)) })
+    CanvasMenuRow(canvasText(CanvasCopy.ExportView), CanvasChromeIcon.FIT, {
+        onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.VIEWPORT))
+    })
     CanvasMenuRow(
-        canvasText(CanvasCopy.ExportSelection), CanvasChromeIcon.SELECT, { onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.SELECTION)) },
+        canvasText(CanvasCopy.ExportSelection),
+        CanvasChromeIcon.SELECT,
+        { onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.SELECTION)) },
         enabled = state.selection.isNotEmpty(),
     )
     CanvasMenuRow(
-        canvasText(CanvasCopy.ExportAll), CanvasChromeIcon.SHARE, { onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.ALL)) },
+        canvasText(CanvasCopy.ExportAll),
+        CanvasChromeIcon.SHARE,
+        { onEvent(CanvasWorkspaceUiEvent.Export(CanvasExportScope.ALL)) },
         enabled = state.elements.isNotEmpty(),
     )
 }
@@ -135,6 +147,7 @@ private fun CanvasPanelHeader(
                     CanvasPanel.DRAW -> CanvasCopy.Draw
                     CanvasPanel.ADD -> CanvasCopy.Add
                     CanvasPanel.SHAPES -> CanvasCopy.Shapes
+                    CanvasPanel.GAMES -> CanvasCopy.Games
                     CanvasPanel.MEDIA -> CanvasCopy.Media
                     CanvasPanel.PEOPLE -> CanvasCopy.People
                     CanvasPanel.EXPORT -> CanvasCopy.Export
@@ -174,6 +187,10 @@ private fun CanvasPanelBody(
             InsertionPanel(state, onEvent, shapeKinds)
         }
 
+        CanvasPanel.GAMES -> {
+            InsertionPanel(state, onEvent, listOf(CanvasAddKind.CONNECT_FOUR, CanvasAddKind.DRAW_GUESS))
+        }
+
         CanvasPanel.MEDIA -> {
             InsertionPanel(state, onEvent, mediaKinds)
         }
@@ -186,7 +203,11 @@ private fun CanvasPanelBody(
             CanvasExportPanel(state, onEvent)
         }
 
-        CanvasPanel.MORE -> Unit // The document menu is anchored to its own trigger in the header.
+        CanvasPanel.MORE -> {
+            Unit
+        }
+
+        // The document menu is anchored to its own trigger in the header.
 
         CanvasPanel.REPLAY -> {
             CanvasReplayPanel(state, onEvent)
@@ -200,7 +221,9 @@ private fun CanvasPanelBody(
             CanvasOfflinePanel(state.offline, onEvent)
         }
 
-        CanvasPanel.NONE, CanvasPanel.MESSAGES -> Unit
+        CanvasPanel.NONE, CanvasPanel.MESSAGES -> {
+            Unit
+        }
     }
 }
 

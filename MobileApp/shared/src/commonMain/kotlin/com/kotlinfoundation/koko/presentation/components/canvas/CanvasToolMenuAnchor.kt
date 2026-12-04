@@ -14,10 +14,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -32,9 +32,10 @@ import androidx.compose.ui.window.PopupProperties
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import kotlin.math.roundToInt
 
-internal val LocalCanvasMenuAnchors = staticCompositionLocalOf<SnapshotStateMap<CanvasPanel, IntRect>> {
-    error("Canvas menu anchors need a canvas scene")
-}
+internal val LocalCanvasMenuAnchors =
+    staticCompositionLocalOf<SnapshotStateMap<CanvasPanel, IntRect>> {
+        error("Canvas menu anchors need a canvas scene")
+    }
 
 @Composable
 internal fun Modifier.canvasMenuAnchor(panel: CanvasPanel): Modifier {
@@ -63,29 +64,39 @@ internal fun CanvasAnchoredInspector(
     // A photo can occupy the entire viewport. In that case overlay its edge so controls stay usable.
     val overlay = maxOf(above, below) < with(density) { 220.dp.roundToPx() }
     val availableHeight = if (overlay) window.height - gap * 2 else maxOf(above, below)
-    val placement = object : PopupPositionProvider {
-        override fun calculatePosition(
-            anchorBounds: IntRect,
-            windowSize: IntSize,
-            layoutDirection: LayoutDirection,
-            popupContentSize: IntSize,
-        ): IntOffset {
-            val showAbove = if (preferAbove) {
-                above >= popupContentSize.height || above > below
-            } else {
-                below < popupContentSize.height && above > below
+    val placement =
+        object : PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize,
+            ): IntOffset {
+                val showAbove =
+                    if (preferAbove) {
+                        above >= popupContentSize.height || above > below
+                    } else {
+                        below < popupContentSize.height && above > below
+                    }
+                val y =
+                    if (overlay) {
+                        anchor.top
+                    } else if (showAbove) {
+                        anchor.top - gap - popupContentSize.height
+                    } else {
+                        anchor.bottom + gap
+                    }
+                val x = if (layoutDirection == LayoutDirection.Ltr) anchor.left else anchor.right - popupContentSize.width
+                return IntOffset(
+                    x.coerceIn(gap, (windowSize.width - popupContentSize.width - gap).coerceAtLeast(gap)),
+                    y.coerceIn(gap, (windowSize.height - popupContentSize.height - gap).coerceAtLeast(gap)),
+                )
             }
-            val y = if (overlay) anchor.top else if (showAbove) anchor.top - gap - popupContentSize.height else anchor.bottom + gap
-            val x = if (layoutDirection == LayoutDirection.Ltr) anchor.left else anchor.right - popupContentSize.width
-            return IntOffset(
-                x.coerceIn(gap, (windowSize.width - popupContentSize.width - gap).coerceAtLeast(gap)),
-                y.coerceIn(gap, (windowSize.height - popupContentSize.height - gap).coerceAtLeast(gap)),
-            )
         }
-    }
     val inspector: @Composable () -> Unit = {
         CanvasInspector(
-            Modifier.width(with(density) { width.coerceAtMost((window.width - gap * 2).coerceAtLeast(1).toDp()) })
+            Modifier
+                .width(with(density) { width.coerceAtMost((window.width - gap * 2).coerceAtLeast(1).toDp()) })
                 .heightIn(max = with(density) { availableHeight.coerceAtLeast(1).toDp().coerceAtMost(620.dp) })
                 .testTag("canvas-panel"),
         ) { content() }
@@ -95,10 +106,11 @@ internal fun CanvasAnchoredInspector(
         var origin by remember { mutableStateOf(IntOffset.Zero) }
         Layout(
             content = inspector,
-            modifier = Modifier.fillMaxSize().onGloballyPositioned {
-                val point = it.positionInWindow()
-                origin = IntOffset(point.x.roundToInt(), point.y.roundToInt())
-            },
+            modifier =
+                Modifier.fillMaxSize().onGloballyPositioned {
+                    val point = it.positionInWindow()
+                    origin = IntOffset(point.x.roundToInt(), point.y.roundToInt())
+                },
         ) { measurables, constraints ->
             val child = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
             val point = placement.calculatePosition(anchor, window, layoutDirection, IntSize(child.width, child.height))

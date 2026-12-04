@@ -60,10 +60,6 @@ internal object NearbyCrashRecoveryCodec {
         return boundedMetadata(wireMetadata.encodeToString(dto))
     }
 
-    private fun boundedMetadata(encoded: String): String = encoded.also {
-        require(it.encodeToByteArray().size <= MAX_METADATA_BYTES) { "The recovery ancestry/game-reset metadata is too large." }
-    }
-
     fun withDocument(
         metadata: String,
         document: CanvasDocument,
@@ -190,3 +186,8 @@ internal object NearbyCrashRecoveryCodec {
 }
 
 private const val MAX_METADATA_BYTES = 64 * 1024
+
+private fun boundedMetadata(encoded: String): String =
+    encoded.also {
+        require(it.encodeToByteArray().size <= MAX_METADATA_BYTES) { "The recovery ancestry/game-reset metadata is too large." }
+    }

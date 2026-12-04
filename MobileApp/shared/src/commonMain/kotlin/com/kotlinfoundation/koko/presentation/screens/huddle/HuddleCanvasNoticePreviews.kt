@@ -28,22 +28,26 @@ private fun HuddleCanvasNoticeDesktopPreview() {
     AppTheme { HuddleScreen(canvasNoticePreview(), {}) }
 }
 
-private fun canvasNoticePreview() = HuddleUiState(
-    stage = HuddleStage.CANVAS,
-    recovery = NearbyCrashRecoveryState(stage = NearbyCrashRecoveryStage.WAITING_FOR_QUORUM, availableVoters = 1, requiredVoters = 2),
-    nearby = NearbyPeopleState(profile = PeerProfile("ved", "Ved"), isLoadingProfile = false),
-    room = DrawingRoomState(
-        status = RoomConnectionStatus.DISCONNECTED,
-        participants = listOf(Participant("ved", "Ved")),
-        participantId = "ved",
-        error = "The Bluetooth connection closed.",
-    ),
-    workspace = CanvasWorkspaceUiState(
-        offline = CanvasOfflineUiState(available = true, canCreate = true),
-        shared = CanvasWorkspaceSharedState(
-            readOnly = true,
-            recoveryMessage = "Reopen this huddle on one more participant’s device to resume drawing.",
-        ),
-        error = "Wait for the huddle's recovery quorum before editing.",
-    ),
-)
+private fun canvasNoticePreview() =
+    HuddleUiState(
+        stage = HuddleStage.CANVAS,
+        recovery = NearbyCrashRecoveryState(stage = NearbyCrashRecoveryStage.WAITING_FOR_QUORUM, availableVoters = 1, requiredVoters = 2),
+        nearby = NearbyPeopleState(profile = PeerProfile("ved", "Ved"), isLoadingProfile = false),
+        room =
+            DrawingRoomState(
+                status = RoomConnectionStatus.DISCONNECTED,
+                participants = listOf(Participant("ved", "Ved")),
+                participantId = "ved",
+                error = "The Bluetooth connection closed.",
+            ),
+        workspace =
+            CanvasWorkspaceUiState(
+                offline = CanvasOfflineUiState(available = true, canCreate = true),
+                shared =
+                    CanvasWorkspaceSharedState(
+                        readOnly = true,
+                        recoveryMessage = "Reopen this huddle on one more participant’s device to resume drawing.",
+                    ),
+                error = "Wait for the huddle's recovery quorum before editing.",
+            ),
+    )

@@ -14,10 +14,11 @@ class NearbyRecoveryWireMetadataTest {
     @Test
     fun `sparse proposal metadata recovers the exact HDL12 checkpoint and still accepts the earlier header`() {
         val compact = NearbyCrashRecoveryCodec.metadata(value)
-        val expanded = """
+        val expanded =
+            """
             {"document":null,"leader_profile_id":"host","operation_id":"stroke","actor_id":"author",
              "ancestors":[],"terminal":null,"document_host_profile_id":"host","pending_sources":[]}
-        """.trimIndent()
+            """.trimIndent()
 
         assertEquals("""{"document":null,"leader_profile_id":"host","operation_id":"stroke","actor_id":"author"}""", compact)
         assertEquals(value, NearbyCrashRecoveryCodec.withDocument(compact, value.document))
@@ -27,10 +28,11 @@ class NearbyRecoveryWireMetadataTest {
 
     @Test
     fun `wire omission retains historical host and ancestors when they differ from defaults`() {
-        val recovered = value.copy(
-            documentHostProfileId = "original-host",
-            ancestors = listOf(CanvasHuddleAncestor("parent", 0, 0, "a".repeat(64))),
-        )
+        val recovered =
+            value.copy(
+                documentHostProfileId = "original-host",
+                ancestors = listOf(CanvasHuddleAncestor("parent", 0, 0, "a".repeat(64))),
+            )
         val metadata = NearbyCrashRecoveryCodec.metadata(recovered)
 
         assertTrue("original-host" in metadata)

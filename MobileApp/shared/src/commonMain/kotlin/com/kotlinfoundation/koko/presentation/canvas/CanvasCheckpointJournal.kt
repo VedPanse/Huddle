@@ -90,9 +90,7 @@ internal class CanvasCheckpointJournal(
                 val work =
                     CanvasSavedWork(
                         id = document.id,
-                        title = document.title.ifEmpty {
-                            saved?.title ?: people.take(2).joinToString(" & ") { it.name }.take(MAX_SAVED_TITLE_LENGTH)
-                        },
+                        title = document.checkpointTitle(saved, people),
                         kind = kind,
                         ownerId = ownerId,
                         participants = people,
@@ -249,3 +247,8 @@ private const val MAX_PENDING_CHECKPOINTS = 100
 private const val MAX_SAVED_TITLE_LENGTH = 160
 private const val MAX_PENDING_CHECKPOINT_BYTES = 32L * 1024 * 1024
 private const val CHECKPOINT_COALESCE_MILLIS = 500L
+
+private fun CanvasDocument.checkpointTitle(
+    saved: CanvasSavedWork?,
+    people: List<Participant>,
+): String = title.ifEmpty { saved?.title ?: people.take(2).joinToString(" & ") { it.name }.take(MAX_SAVED_TITLE_LENGTH) }

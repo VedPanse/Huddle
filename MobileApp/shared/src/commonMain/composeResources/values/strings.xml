@@ -310,6 +310,7 @@
     <string name="canvas_photo_vivid">Vivid</string>
     <string name="canvas_photo_cool">Cool</string>
     <string name="canvas_photo_warm">Warm</string>
+    <string name="canvas_games">Games</string>
     <string name="canvas_connect_four">Connect Four</string>
     <string name="canvas_connect_four_waiting">Waiting for another player</string>
     <string name="canvas_connect_four_your_turn">Your turn</string>

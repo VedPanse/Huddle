@@ -34,9 +34,13 @@ internal class NearbyCanvasSubmission(
                     canvas.beginConfirmed(command)
                 }
             try {
-                val receipt = pending.receipt.awaitNearbyProgress(
-                    CANVAS_CONFIRMATION_TIMEOUT_MILLIS, RECOVERY_TRANSFER_TIMEOUT_MILLIS, nowMillis, lastProgress,
-                )
+                val receipt =
+                    pending.receipt.awaitNearbyProgress(
+                        CANVAS_CONFIRMATION_TIMEOUT_MILLIS,
+                        RECOVERY_TRANSFER_TIMEOUT_MILLIS,
+                        nowMillis,
+                        lastProgress,
+                    )
                 require(receipt.accepted) { receipt.error ?: "The host rejected this edit." }
                 Result.success(receipt.revision)
             } catch (_: TimeoutCancellationException) {

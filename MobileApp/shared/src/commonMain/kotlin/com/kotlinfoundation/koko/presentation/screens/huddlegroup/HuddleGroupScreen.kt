@@ -3,7 +3,6 @@ package com.kotlinfoundation.koko.presentation.screens.huddlegroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import com.kotlinfoundation.koko.presentation.components.huddle.HuddleGlassBackdrop
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +28,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddleGlassBackdrop
 
 /** A group's paged local history; admission, archive loading and navigation stay with the owner. */
 @Composable

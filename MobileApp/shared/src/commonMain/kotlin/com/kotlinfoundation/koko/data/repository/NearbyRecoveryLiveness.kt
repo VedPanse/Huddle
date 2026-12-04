@@ -36,20 +36,9 @@ internal class NearbyRecoveryLiveness(
         when {
             row.status in RECOVERY_TERMINAL_STATUSES -> terminal(context)
             !context.active -> retryPublication(context)
-            ambiguousLeader(context, row) -> repair(context)
+            owner.ambiguousLeader(context, row) -> repair(context)
             else -> monitor(context)
         }
-    }
-
-    private fun ambiguousLeader(
-        context: NearbyCrashRecoveryContext,
-        row: CanvasRecoveryCheckpoint,
-    ): Boolean {
-        val ownLeader = context.leaderProfileId == context.selfId
-        val idleLeader = ownLeader && context.round == null && !context.publishing
-        val missingCommit = idleLeader && row.acceptedSequence != row.committedSequence
-        val missingPublication = idleLeader && context.value?.document != owner.binding.document()
-        return context.needsRepair || missingCommit || missingPublication
     }
 
     private suspend fun repair(context: NearbyCrashRecoveryContext) =
@@ -70,11 +59,12 @@ internal class NearbyRecoveryLiveness(
             if (context.round == null) {
                 val currentTerm = context.acceptedBallot == context.promisedBallot
                 val ready = available >= context.configuration.quorum && currentTerm
-                val message = when {
-                    ready -> null
-                    available < context.configuration.quorum -> missingVotersMessage(context.configuration.quorum - available)
-                    else -> "The devices are checking which canvas edits they last confirmed. Keep this huddle open."
-                }
+                val message =
+                    when {
+                        ready -> null
+                        available < context.configuration.quorum -> missingVotersMessage(context.configuration.quorum - available)
+                        else -> "The devices are checking which canvas edits they last confirmed. Keep this huddle open."
+                    }
                 binding.ready(ready, message)
                 mutable.value =
                     NearbyCrashRecoveryState(
@@ -101,10 +91,14 @@ internal class NearbyRecoveryLiveness(
         val required = context.configuration.quorum
         if (reachable < required) {
             binding.ready(false, missingVotersMessage(required - reachable))
-            mutable.value = NearbyCrashRecoveryState(
-                context.configuration.groupId, NearbyCrashRecoveryStage.WAITING_FOR_QUORUM,
-                context.leaderProfileId, reachable, required,
-            )
+            mutable.value =
+                NearbyCrashRecoveryState(
+                    context.configuration.groupId,
+                    NearbyCrashRecoveryStage.WAITING_FOR_QUORUM,
+                    context.leaderProfileId,
+                    reachable,
+                    required,
+                )
             return@with
         }
         context.election =
@@ -112,22 +106,18 @@ internal class NearbyRecoveryLiveness(
                 try {
                     binding.pauseAndDrain()
                     transitions.withLock {
-                        val necessary = operations.withLock {
-                            !context.retired && active === context && context.row?.let {
-                                it.status !in RECOVERY_TERMINAL_STATUSES &&
-                                    if (retainActivity) ambiguousLeader(context, it) else leaderExpired(context)
-                            } == true
-                        }
+                        val necessary =
+                            operations.withLock {
+                                !context.retired && active === context && context.row?.let {
+                                    it.status !in RECOVERY_TERMINAL_STATUSES &&
+                                        if (retainActivity) ambiguousLeader(context, it) else leaderExpired(context)
+                                } == true
+                            }
                         if (necessary) {
                             election.campaign(context, retainActivity)
                         } else {
                             operations.withLock {
-                                val current = context.active && !context.retired && active === context
-                                val stable = !context.needsRepair && context.promisedBallot == context.acceptedBallot
-                                val published = context.value?.document == binding.document()
-                                val connected = 1 + context.contacts.values.count { nowMillis() - it <= RECOVERY_LEADER_TIMEOUT_MILLIS }
-                                val liveLeader = context.leaderProfileId != context.selfId || connected >= context.configuration.quorum
-                                if (current && stable && published && liveLeader && !leaderExpired(context)) binding.resume()
+                                resumeIfStable(context) { leaderExpired(context) }
                             }
                         }
                     }
@@ -141,7 +131,10 @@ internal class NearbyRecoveryLiveness(
     }
 
     private fun leaderExpired(context: NearbyCrashRecoveryContext): Boolean {
-        val successors = context.configuration.profileIds.sorted().filterNot { it == context.leaderProfileId } + context.leaderProfileId
+        val successors =
+            context.configuration.profileIds
+                .sorted()
+                .filterNot { it == context.leaderProfileId } + context.leaderProfileId
         val rank = successors.indexOf(context.selfId).coerceAtLeast(0)
         val deadline = RECOVERY_LEADER_TIMEOUT_MILLIS + rank * RECOVERY_SUCCESSOR_DELAY_MILLIS
         return owner.nowMillis() - context.lastLeaderContact > deadline
@@ -215,7 +208,34 @@ internal class NearbyRecoveryLiveness(
 }
 
 private fun missingVotersMessage(missing: Int): String =
-    if (missing == 1) "Reopen this huddle on one more participant’s device to resume drawing."
-    else "Reopen this huddle on $missing more participants’ devices to resume drawing."
+    if (missing == 1) {
+        "Reopen this huddle on one more participant’s device to resume drawing."
+    } else {
+        "Reopen this huddle on $missing more participants’ devices to resume drawing."
+    }
 
 private const val RECOVERY_SUCCESSOR_DELAY_MILLIS = 1_500L
+
+private fun NearbyCrashRecovery.ambiguousLeader(
+    context: NearbyCrashRecoveryContext,
+    row: CanvasRecoveryCheckpoint,
+): Boolean {
+    val ownLeader = context.leaderProfileId == context.selfId
+    val idleLeader = ownLeader && context.round == null && !context.publishing
+    val missingCommit = idleLeader && row.acceptedSequence != row.committedSequence
+    val missingPublication = idleLeader && context.value?.document != binding.document()
+    return context.needsRepair || missingCommit || missingPublication
+}
+
+private suspend fun NearbyCrashRecovery.resumeIfStable(
+    context: NearbyCrashRecoveryContext,
+    expired: () -> Boolean,
+) {
+    val current = context.active && !context.retired && active === context
+    val stable = !context.needsRepair && context.promisedBallot == context.acceptedBallot
+    val published = context.value?.document == binding.document()
+    val connected = 1 + context.contacts.values.count { nowMillis() - it <= RECOVERY_LEADER_TIMEOUT_MILLIS }
+    val liveLeader = context.leaderProfileId != context.selfId || connected >= context.configuration.quorum
+    val canResume = current && stable && published
+    if (canResume && liveLeader && !expired()) binding.resume()
+}

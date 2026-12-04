@@ -42,8 +42,11 @@ internal class CanvasRoomReceiver(
     ) {
         when (packet) {
             is CanvasInkReadyRequest -> if (context().isHost) confirmInkSupport(endpoint, packet.streamId, packet.textMessages)
+
             is CanvasTextRequest -> messages.requested(endpoint, packet)
+
             is CanvasTextResponse -> messages.received(endpoint, packet)
+
             is CanvasOperationRequest,
             is CanvasSnapshotRequest,
             is CanvasDeltaResponse,
@@ -179,15 +182,15 @@ internal class CanvasRoomReceiver(
             is CanvasPresenceRequest -> {
                 require(context().isHost)
                 val actor = context().members.getValue(endpoint).id
-                val last = transients.lastPresenceAt(actor)
+                val last = transients.presence.lastPresenceAt(actor)
                 if (last != null && nowMillis() - last < CanvasRoomTransients.PRESENCE_INTERVAL_MILLIS) return
-                transients.acceptPresence(actor, packet)
+                transients.presence.acceptPresence(actor, packet)
                 broadcast(CanvasPresenceResponse(context().activityId, actor, packet), endpoint)
             }
 
             is CanvasPresenceResponse -> {
                 requireHost(endpoint)
-                if (packet.personId != context().selfId) transients.acceptPresence(packet.personId, packet.presence)
+                if (packet.personId != context().selfId) transients.presence.acceptPresence(packet.personId, packet.presence)
             }
 
             else -> {
@@ -286,16 +289,13 @@ internal class CanvasRoomReceiver(
         val actor = context().members.getValue(endpoint).id
         try {
             val ink = packet.ink ?: return
-            if (NearbyProtocol.encode(packet).size > CanvasInkPreviewCodec.MAX_BYTES) return
-            if (!validateInkScope(endpoint, actor, ink)) return
-            validatePreviewActor(actor, packet.gameId, packet.element == null)
-            if (!transients.acceptScopedPreview(actor, packet.element, packet.gameId, ink)) return
-            val encoded = if (packet.element == null) null else transients.previewElement(actor, packet.gameId, ink.gestureId)?.let {
-                CanvasInkPreviewCodec.encode(it, ink.scope.documentId)
+            val withinBudget = NearbyProtocol.encode(packet).size <= CanvasInkPreviewCodec.MAX_BYTES
+            if (withinBudget && validateInkScope(endpoint, actor, ink)) {
+                validatePreviewActor(actor, packet.gameId, packet.element == null)
+                if (transients.previews.acceptScopedPreview(actor, packet.element, packet.gameId, ink)) {
+                    relayPreview(endpoint, actor, packet, ink)
+                }
             }
-            val response = CanvasPreviewResponse(context().activityId, actor, encoded, packet.gameId, ink)
-            val relay = relayInk
-            if (relay == null) broadcast(response, endpoint) else relay(endpoint, response)
         } catch (error: IllegalArgumentException) {
             send(
                 endpoint,
@@ -309,6 +309,25 @@ internal class CanvasRoomReceiver(
         }
     }
 
+    private suspend fun relayPreview(
+        endpoint: String,
+        actor: String,
+        packet: CanvasPreviewRequest,
+        ink: CanvasInkEnvelope,
+    ) {
+        val encoded =
+            if (packet.element == null) {
+                null
+            } else {
+                transients.previews.previewElement(actor, packet.gameId, ink.gestureId)?.let {
+                    CanvasInkPreviewCodec.encode(it, ink.scope.documentId)
+                }
+            }
+        val response = CanvasPreviewResponse(context().activityId, actor, encoded, packet.gameId, ink)
+        val relay = relayInk
+        if (relay == null) broadcast(response, endpoint) else relay(endpoint, response)
+    }
+
     private fun receivePreviewResponse(
         endpoint: String,
         packet: CanvasPreviewResponse,
@@ -317,7 +336,7 @@ internal class CanvasRoomReceiver(
         val ink = packet.ink ?: return
         if (NearbyProtocol.encode(packet).size > CanvasInkPreviewCodec.MAX_BYTES) return
         if (packet.personId != context().selfId && validateInkScope(endpoint, packet.personId, ink)) {
-            transients.acceptScopedPreview(packet.personId, packet.element, packet.gameId, ink)
+            transients.previews.acceptScopedPreview(packet.personId, packet.element, packet.gameId, ink)
         }
     }
 }

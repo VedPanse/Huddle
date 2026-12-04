@@ -19,7 +19,7 @@ data class CanvasReplicatedEdit(
             require(next.elements.takeLast(operationCount).all { it.authorId == actorId && it.content is CanvasContent.Ink })
         }
         val nextRevision =
-            operationCount == 1 && next.revision == previous.revision ||
+            (operationCount == 1 && next.revision == previous.revision) ||
                 next.revision - previous.revision == operationCount.toLong()
         val nextGeneration =
             next.generation == previous.generation ||
@@ -28,6 +28,7 @@ data class CanvasReplicatedEdit(
             "A replicated edit must extend its exact canvas checkpoint."
         }
     }
+
     companion object {
         internal const val MAX_INK_BATCH = 8
     }

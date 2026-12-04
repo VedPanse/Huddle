@@ -28,10 +28,11 @@ class CanvasColorMixerTest {
         runSkikoComposeUiTest(size = Size(820f, 960f)) {
             val events = mutableListOf<CanvasWorkspaceUiEvent>()
             val element = CanvasElement("word", "host", CanvasBounds(0.0, 0.0, 120.0, 40.0), CanvasContent.Text("Word", 0xFF010203))
-            val state = CanvasWorkspaceUiState(
-                shared = CanvasWorkspaceSharedState(document = CanvasDocument(elements = listOf(element)), isConnected = true),
-                selection = setOf(element.id),
-            )
+            val state =
+                CanvasWorkspaceUiState(
+                    shared = CanvasWorkspaceSharedState(document = CanvasDocument(elements = listOf(element)), isConnected = true),
+                    selection = setOf(element.id),
+                )
             setContent { HuddleTheme { CanvasColors(state, events::add, compact = true) } }
             onNodeWithContentDescription("Custom color").performClick()
             onNodeWithContentDescription("Red").performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }

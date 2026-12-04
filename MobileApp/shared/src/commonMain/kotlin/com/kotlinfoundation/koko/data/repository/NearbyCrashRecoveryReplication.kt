@@ -3,8 +3,8 @@ package com.kotlinfoundation.koko.data.repository
 import com.benasher44.uuid.uuid4
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.data.source.nearby.NearbyCrashRecoveryCodec
-import com.kotlinfoundation.koko.data.source.nearby.RecoveryCommit
 import com.kotlinfoundation.koko.data.source.nearby.RecoveryAccepted
+import com.kotlinfoundation.koko.data.source.nearby.RecoveryCommit
 import com.kotlinfoundation.koko.data.source.nearby.RecoveryPropose
 import com.kotlinfoundation.koko.domain.model.CanvasRecoveryAcceptance
 import com.kotlinfoundation.koko.domain.model.CanvasRecoveryAcceptanceKind
@@ -25,20 +25,32 @@ internal class NearbyCrashRecoveryReplication(
     private val owner: NearbyCrashRecovery,
 ) {
     /** A slower voter may accept after the original commit notification; replay only the exact durable decision. */
-    fun learnedByPeer(context: NearbyCrashRecoveryContext, person: NearbyPerson, accepted: RecoveryAccepted) = with(owner) {
+    fun learnedByPeer(
+        context: NearbyCrashRecoveryContext,
+        person: NearbyPerson,
+        accepted: RecoveryAccepted,
+    ) = with(owner) {
         val row = context.row ?: return@with
         val ballot = CanvasRecoveryBallot(accepted.round, accepted.candidateId)
-        if (context.retired || accepted.candidateId != context.selfId || ballot != context.acceptedBallot ||
-            ballot != context.promisedBallot || row.committedSequence != accepted.sequence ||
-            row.committedValueSha256 != accepted.valueSha256 || !context.configuration.hasQuorum(context.committedVoters)
-        ) return@with
-        val decision = RecoveryCommit(
-            context.configuration.groupId, accepted.round, accepted.candidateId, accepted.sequence,
-            accepted.valueSha256, context.committedVoters.toList(),
-        )
-        val ticket = captureRecoveryCommitTicket(context, person.profile.id, decision, directory) {
-            contexts[context.configuration.groupId]
-        } ?: return@with
+        val currentBallot = ballot == context.acceptedBallot && ballot == context.promisedBallot
+        val matchesDecision = row.committedSequence == accepted.sequence && row.committedValueSha256 == accepted.valueSha256
+        if (context.retired || accepted.candidateId != context.selfId || !currentBallot) return@with
+        if (!matchesDecision || !context.configuration.hasQuorum(context.committedVoters)) {
+            return@with
+        }
+        val decision =
+            RecoveryCommit(
+                context.configuration.groupId,
+                accepted.round,
+                accepted.candidateId,
+                accepted.sequence,
+                accepted.valueSha256,
+                context.committedVoters.toList(),
+            )
+        val ticket =
+            captureRecoveryCommitTicket(context, person.profile.id, decision, directory) {
+                contexts[context.configuration.groupId]
+            } ?: return@with
         scope.launch { notifyCommit(context, ticket) }
     }
 
@@ -140,7 +152,10 @@ internal class NearbyCrashRecoveryReplication(
                         if (context.round === round) context.round = null
                         if (!completed && !context.retired) {
                             context.needsRepair = true
-                            binding.ready(false, "The other devices haven’t confirmed the last edit. Keep this canvas open while Huddle checks it.")
+                            binding.ready(
+                                false,
+                                "The other devices haven’t confirmed the last edit. Keep this canvas open while Huddle checks it.",
+                            )
                         }
                     }
                 }
@@ -222,19 +237,21 @@ internal class NearbyCrashRecoveryReplication(
             val voters = awaitQuorum(context, round)
             val status = value.recoveryCommitStatus()
             val committed = checkpoints.committed(context.configuration.groupId, sequence, digest, status).getOrThrow()
-            val notifications = operations.withLock {
-                require(context.round === round && !context.retired)
-                context.install(committed)
-                context.committedVoters = voters
-                context.lastLeaderContact = nowMillis()
-                if (value.terminal != null) context.active = false
-                val decision = RecoveryCommit(context.configuration.groupId, ballot.round, ballot.candidateId, sequence, digest, voters.toList())
-                targets.mapNotNull { id ->
-                    captureRecoveryCommitTicket(context, id, decision, directory) {
-                        contexts[context.configuration.groupId]
+            val notifications =
+                operations.withLock {
+                    require(context.round === round && !context.retired)
+                    context.install(committed)
+                    context.committedVoters = voters
+                    context.lastLeaderContact = nowMillis()
+                    if (value.terminal != null) context.active = false
+                    val decision =
+                        RecoveryCommit(context.configuration.groupId, ballot.round, ballot.candidateId, sequence, digest, voters.toList())
+                    targets.mapNotNull { id ->
+                        captureRecoveryCommitTicket(context, id, decision, directory) {
+                            contexts[context.configuration.groupId]
+                        }
                     }
                 }
-            }
             notifications.forEach { ticket -> scope.launch { notifyCommit(context, ticket) } }
             voters
         }
@@ -245,9 +262,10 @@ internal class NearbyCrashRecoveryReplication(
         ticket: NearbyRecoveryCommitTicket,
     ) = with(owner) {
         try {
-            val delivery = operations.withLock {
-                if (ticket.guard.current()) directory.enqueue(ticket.endpoint, ticket.message, ticket.guard) else null
-            }
+            val delivery =
+                operations.withLock {
+                    if (ticket.guard.current()) directory.enqueue(ticket.endpoint, ticket.message, ticket.guard) else null
+                }
             delivery?.await()
         } catch (error: Exception) {
             if (error is CancellationException) throw error

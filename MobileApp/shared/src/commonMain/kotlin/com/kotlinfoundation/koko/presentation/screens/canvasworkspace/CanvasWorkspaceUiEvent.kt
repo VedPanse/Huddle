@@ -21,7 +21,9 @@ sealed interface CanvasWorkspaceUiEvent {
         val id: String,
     ) : CanvasWorkspaceUiEvent
 
-    data class MessageChanged(val text: String) : CanvasWorkspaceUiEvent
+    data class MessageChanged(
+        val text: String,
+    ) : CanvasWorkspaceUiEvent
 
     data object SendMessage : CanvasWorkspaceUiEvent
 
@@ -47,7 +49,9 @@ sealed interface CanvasWorkspaceUiEvent {
         val anchor: CanvasPoint? = null,
     ) : CanvasWorkspaceUiEvent
 
-    data class RulerPositionChanged(val ruler: CanvasRuler) : CanvasWorkspaceUiEvent
+    data class RulerPositionChanged(
+        val ruler: CanvasRuler,
+    ) : CanvasWorkspaceUiEvent
 
     data class PointerDown(
         val point: CanvasPoint,
@@ -63,10 +67,14 @@ sealed interface CanvasWorkspaceUiEvent {
         val points: List<CanvasPoint>,
     ) : CanvasWorkspaceUiEvent
 
-    data class BeginRotation(val targetIds: Set<String>) : CanvasWorkspaceUiEvent
+    data class BeginRotation(
+        val targetIds: Set<String>,
+    ) : CanvasWorkspaceUiEvent
 
     /** Total twist from finger placement, in clockwise screen degrees. */
-    data class RotationChanged(val degrees: Double) : CanvasWorkspaceUiEvent
+    data class RotationChanged(
+        val degrees: Double,
+    ) : CanvasWorkspaceUiEvent
 
     data object PointerUp : CanvasWorkspaceUiEvent
 
@@ -80,7 +88,9 @@ sealed interface CanvasWorkspaceUiEvent {
         val argb: Long,
     ) : CanvasWorkspaceUiEvent
 
-    data class EraserSizeSelected(val size: CanvasEraserSize) : CanvasWorkspaceUiEvent
+    data class EraserSizeSelected(
+        val size: CanvasEraserSize,
+    ) : CanvasWorkspaceUiEvent
 
     data class WidthSelected(
         val width: Double,
@@ -160,7 +170,10 @@ sealed interface CanvasWorkspaceUiEvent {
         val id: Long,
     ) : CanvasWorkspaceUiEvent
 
-    data class RenameHuddle(val title: String, val expectedTitle: String? = null) : CanvasWorkspaceUiEvent
+    data class RenameHuddle(
+        val title: String,
+        val expectedTitle: String? = null,
+    ) : CanvasWorkspaceUiEvent
 
     data object RequestClear : CanvasWorkspaceUiEvent
 

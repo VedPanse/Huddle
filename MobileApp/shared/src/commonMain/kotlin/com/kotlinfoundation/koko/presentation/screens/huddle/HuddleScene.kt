@@ -40,18 +40,19 @@ internal fun HuddleScene(
     onInvite: () -> Unit,
 ) {
     val workspace = uiState.showsWorkspace()
-    val currentStatus = rememberUpdatedState<@Composable () -> Unit> {
-        HuddleSceneStatus(
-            uiState,
-            onUiEvent,
-            workspace,
-            needsNetworkPermission,
-            onRequestNetworkPermission,
-            onOpenNetworkSettings,
-            onOpenBluetoothSettings,
-            permissionRequiresSettings,
-        )
-    }
+    val currentStatus =
+        rememberUpdatedState<@Composable () -> Unit> {
+            HuddleSceneStatus(
+                uiState,
+                onUiEvent,
+                workspace,
+                needsNetworkPermission,
+                onRequestNetworkPermission,
+                onOpenNetworkSettings,
+                onOpenBluetoothSettings,
+                permissionRequiresSettings,
+            )
+        }
     // Retain the permission episode when the same status moves into or out of the canvas overlay.
     val status = remember { movableContentOf { currentStatus.value() } }
     val notice = if (workspace) CanvasWorkspaceNotice(uiState.hasCanvasNotice(needsNetworkPermission), status) else null

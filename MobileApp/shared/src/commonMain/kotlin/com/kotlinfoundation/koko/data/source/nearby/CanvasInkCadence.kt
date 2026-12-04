@@ -15,8 +15,20 @@ internal class CanvasInkCadence<T : Any>(
     private val seal: (sample: T, finish: T) -> T?,
     private val send: suspend (T) -> Unit,
 ) {
-    private class Entry<T>(val value: T, val terminal: T?, val geometry: Boolean, val cancelled: Boolean, val expiresAt: Long)
-    private data class Queue<T>(val entries: List<Entry<T>> = emptyList(), val sendingSample: T? = null, val finishing: Boolean = false)
+    private class Entry<T>(
+        val value: T,
+        val terminal: T?,
+        val geometry: Boolean,
+        val cancelled: Boolean,
+        val expiresAt: Long,
+    )
+
+    private data class Queue<T>(
+        val entries: List<Entry<T>> = emptyList(),
+        val sendingSample: T? = null,
+        val finishing: Boolean = false,
+    )
+
     private val queue = MutableStateFlow(Queue<T>())
     private val samples = Channel<Unit>(Channel.CONFLATED)
     private val fences = Channel<Unit>(Channel.CONFLATED)
@@ -25,23 +37,34 @@ internal class CanvasInkCadence<T : Any>(
 
     fun update(value: T) {
         edit { state ->
-            state.entries.filter { it.terminal != null } + Entry(value, null, geometry = true, cancelled = false, expiresAt = Long.MAX_VALUE)
+            state.entries.filter { it.terminal != null } +
+                Entry(value, null, geometry = true, cancelled = false, expiresAt = Long.MAX_VALUE)
         }
     }
 
-    fun finish(value: T, cancelled: Boolean = false) {
+    fun finish(
+        value: T,
+        cancelled: Boolean = false,
+    ) {
         val deadline = nowMillis() + CanvasInkLifecycle.FINISHED_HOLD_MILLIS
         edit { state ->
             val entries = state.entries
             val index = entries.indexOfLast { sameGesture(it.value, value) }
             val previous = entries.getOrNull(index)
             when {
-                previous?.cancelled == true || !cancelled && previous?.terminal != null -> entries
-                cancelled -> entries.filterNot { sameGesture(it.value, value) } + Entry(value, value, false, true, deadline)
+                previous?.cancelled == true || (!cancelled && previous?.terminal != null) -> {
+                    entries
+                }
+
+                cancelled -> {
+                    entries.filterNot { sameGesture(it.value, value) } + Entry(value, value, false, true, deadline)
+                }
+
                 previous == null -> {
                     val sample = state.sendingSample?.takeIf { sameGesture(it, value) }?.let { seal(it, value) }
                     entries + Entry(sample ?: value, value, sample != null, false, deadline)
                 }
+
                 else -> {
                     val sealed = seal(previous.value, value)
                     if (sealed == null) {
@@ -81,37 +104,68 @@ internal class CanvasInkCadence<T : Any>(
         fences.trySend(Unit)
     }
 
-    private suspend fun drain(signal: Channel<Unit>, geometry: Boolean) {
+    private class Delivery<T>(
+        val state: Queue<T>,
+        val entry: Entry<T>,
+        val now: Long,
+    )
+
+    private fun nextDelivery(geometry: Boolean): Delivery<T>? {
+        val state = queue.value
+        if (state.finishing || state.entries.isEmpty()) return null
+        val entry = state.entries.firstOrNull { it.cancelled } ?: state.entries.first()
+        val now = nowMillis()
+        val hasGeometry = entry.geometry && (entry.terminal == null || now < entry.expiresAt)
+        return if (geometry == hasGeometry) Delivery(state, entry, now) else null
+    }
+
+    private fun reserve(
+        delivery: Delivery<T>,
+        geometry: Boolean,
+    ): Boolean {
+        val (state, entry) = delivery.state to delivery.entry
+        val next =
+            state.copy(
+                entries = state.entries - entry,
+                sendingSample = if (geometry && entry.terminal == null) entry.value else state.sendingSample,
+                finishing = entry.terminal != null,
+            )
+        return queue.compareAndSet(state, next)
+    }
+
+    private suspend fun deliver(
+        entry: Entry<T>,
+        geometry: Boolean,
+    ) {
+        try {
+            // A metadata-only clear may proceed while an ordinary live UPDATE is in flight.
+            // Completed outlines and terminal fences remain FIFO across the two workers.
+            wake()
+            send(if (geometry) entry.value else requireNotNull(entry.terminal))
+        } finally {
+            if (entry.terminal != null) {
+                queue.update { it.copy(finishing = false) }
+            } else {
+                queue.update { it.copy(sendingSample = null) }
+            }
+            wake()
+        }
+    }
+
+    private suspend fun drain(
+        signal: Channel<Unit>,
+        geometry: Boolean,
+    ) {
         var nextAt = 0L
         for (ignored in signal) {
             while (true) {
-                val state = queue.value
-                if (state.finishing || state.entries.isEmpty()) break
-                val entry = state.entries.firstOrNull { it.cancelled } ?: state.entries.first()
-                val now = nowMillis()
-                val hasGeometry = entry.geometry && (entry.terminal == null || now < entry.expiresAt)
-                if (geometry != hasGeometry) break
-                val wait = nextAt - now
+                val delivery = nextDelivery(geometry) ?: break
+                val wait = nextAt - delivery.now
                 if (geometry && wait > 0) {
                     withTimeoutOrNull(wait) { signal.receiveCatching() }
-                    continue
-                }
-                val next = state.copy(
-                    entries = state.entries - entry,
-                    sendingSample = if (geometry && entry.terminal == null) entry.value else state.sendingSample,
-                    finishing = entry.terminal != null,
-                )
-                if (!queue.compareAndSet(state, next)) continue
-                if (geometry) nextAt = now + CanvasRoomBridge.PREVIEW_INTERVAL_MILLIS
-                try {
-                    // A metadata-only clear may proceed while an ordinary live UPDATE is in flight.
-                    // Completed outlines and terminal fences remain FIFO across the two workers.
-                    wake()
-                    send(if (hasGeometry) entry.value else requireNotNull(entry.terminal))
-                } finally {
-                    if (entry.terminal != null) queue.update { it.copy(finishing = false) }
-                    else queue.update { it.copy(sendingSample = null) }
-                    wake()
+                } else if (reserve(delivery, geometry)) {
+                    if (geometry) nextAt = delivery.now + CanvasRoomBridge.PREVIEW_INTERVAL_MILLIS
+                    deliver(delivery.entry, geometry)
                 }
             }
         }

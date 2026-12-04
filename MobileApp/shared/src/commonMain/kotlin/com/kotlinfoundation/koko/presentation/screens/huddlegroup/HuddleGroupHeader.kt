@@ -34,9 +34,9 @@ import com.kotlinfoundation.koko.generated.resources.group_restart_caption
 import com.kotlinfoundation.koko.generated.resources.group_starting
 import com.kotlinfoundation.koko.generated.resources.group_unavailable
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleAction
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddleCompactPill
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalProfilePhoto
-import com.kotlinfoundation.koko.presentation.components.huddle.HuddleCompactPill
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

@@ -21,8 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -42,18 +42,29 @@ internal val spectrumColors = listOf(Color.Red, Color.Yellow, Color.Green, Color
 
 /** Compact tray swatch. The spectrum rim opens the mixer directly. */
 @Composable
-internal fun CanvasTrayColor(argb: Long, enabled: Boolean, onChoose: (Long) -> Unit) {
+internal fun CanvasTrayColor(
+    argb: Long,
+    enabled: Boolean,
+    onChoose: (Long) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     val label = stringResource(Res.string.canvas_custom_color)
     Box(
-        Modifier.size(44.dp).clip(CircleShape)
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button) { open = true }
-            .huddlePointer(enabled).testTag("canvas-dock-color").semantics { contentDescription = label },
+            .huddlePointer(enabled)
+            .testTag("canvas-dock-color")
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(29.dp).border(2.5.dp, Brush.sweepGradient(spectrumColors), CircleShape)
-                .padding(5.dp).background(Color(argb), CircleShape),
+            Modifier
+                .size(29.dp)
+                .border(2.5.dp, Brush.sweepGradient(spectrumColors), CircleShape)
+                .padding(5.dp)
+                .background(Color(argb), CircleShape),
         )
     }
     if (open && enabled) {
@@ -88,11 +99,7 @@ internal fun CanvasColors(
                 row.forEach { color ->
                     val custom = color == null
                     val chosen = if (custom) initial !in swatches else color == initial
-                    val name = if (color == null) {
-                        stringResource(Res.string.canvas_custom_color)
-                    } else {
-                        "$label #${color.toString(16).takeLast(6)}"
-                    }
+                    val name = swatchName(color, label)
                     val target = if (stacked) Modifier.size(37.dp) else Modifier.weight(1f).height(44.dp)
                     ColorSwatch(color, chosen, name, target, editable) {
                         if (color == null) mixing = true else onEvent(CanvasWorkspaceUiEvent.ColorSelected(color))
@@ -139,11 +146,34 @@ internal fun ColorSwatch(
         contentAlignment = Alignment.Center,
     ) {
         val ring = if (chosen) Modifier.border(2.dp, Color.White, CircleShape) else Modifier
-        val fill = if (argb == null) Modifier.background(Brush.sweepGradient(spectrumColors))
-        else Modifier.background(Color(argb))
+        val fill =
+            if (argb == null) {
+                Modifier.background(Brush.sweepGradient(spectrumColors))
+            } else {
+                Modifier.background(Color(argb))
+            }
         Box(
-            Modifier.size(35.dp).then(ring).padding(4.dp).clip(CircleShape).then(fill)
+            Modifier
+                .size(35.dp)
+                .then(ring)
+                .padding(4.dp)
+                .clip(CircleShape)
+                .then(fill)
                 .border(0.5.dp, Color.White.copy(alpha = 0.28f), CircleShape),
         )
     }
 }
+
+@Composable
+private fun swatchName(
+    color: Long?,
+    label: String,
+): String =
+    if (color == null) {
+        stringResource(Res.string.canvas_custom_color)
+    } else {
+        "$label #${color.toString(HEX_RADIX).takeLast(RGB_HEX_DIGITS)}"
+    }
+
+private const val HEX_RADIX = 16
+private const val RGB_HEX_DIGITS = 6

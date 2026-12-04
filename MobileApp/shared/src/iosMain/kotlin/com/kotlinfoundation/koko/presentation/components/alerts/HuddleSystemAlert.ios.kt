@@ -43,19 +43,20 @@ private class IosHuddleSystemAlertPresenter : HuddleSystemAlertPresenter {
     private val presentations = Mutex()
     private var current: IosAlertSession? = null
 
-    override suspend fun present(alert: HuddleSystemAlert): HuddleAlertResult = withContext(Dispatchers.Main.immediate) {
-        presentations.withLock {
-            val host = awaitAlertPresenter() ?: return@withLock HuddleAlertResult.SECONDARY
-            val session = IosAlertSession(host, alert)
-            current = session
-            try {
-                session.awaitResult()
-            } finally {
-                withContext(NonCancellable) { session.dismiss() }
-                current = null
+    override suspend fun present(alert: HuddleSystemAlert): HuddleAlertResult =
+        withContext(Dispatchers.Main.immediate) {
+            presentations.withLock {
+                val host = awaitAlertPresenter() ?: return@withLock HuddleAlertResult.SECONDARY
+                val session = IosAlertSession(host, alert)
+                current = session
+                try {
+                    session.awaitResult()
+                } finally {
+                    withContext(NonCancellable) { session.dismiss() }
+                    current = null
+                }
             }
         }
-    }
 
     fun close() {
         dispatch_async(dispatch_get_main_queue()) { current?.close() }
@@ -63,28 +64,34 @@ private class IosHuddleSystemAlertPresenter : HuddleSystemAlertPresenter {
 }
 
 /** Compose can request its first alert before UIKit attaches the root view to its foreground window. */
-private suspend fun awaitAlertPresenter(): UIViewController? = withTimeoutOrNull(2_000.milliseconds) {
-    var host = alertPresenter()
-    while (host == null) {
-        delay(16.milliseconds)
-        host = alertPresenter()
+private suspend fun awaitAlertPresenter(): UIViewController? =
+    withTimeoutOrNull(2_000.milliseconds) {
+        var host = alertPresenter()
+        while (host == null) {
+            delay(16.milliseconds)
+            host = alertPresenter()
+        }
+        host
     }
-    host
-}
 
 private fun alertPresenter(): UIViewController? {
-    val window = UIApplication.sharedApplication.connectedScenes
-        .filterIsInstance<UIWindowScene>()
-        .firstOrNull { it.activationState == UISceneActivationStateForegroundActive }
-        ?.keyWindow
+    val window =
+        UIApplication.sharedApplication.connectedScenes
+            .filterIsInstance<UIWindowScene>()
+            .firstOrNull { it.activationState == UISceneActivationStateForegroundActive }
+            ?.keyWindow
     var controller = window?.rootViewController ?: return null
     while (true) controller = controller.presentedViewController ?: break
-    if (controller is UIAlertController || controller.isBeingDismissed() || controller.isBeingPresented()) return null
-    return controller.takeIf { it.viewIfLoaded?.window != null }
+    return controller
+        .takeUnless { it is UIAlertController || it.isBeingDismissed() || it.isBeingPresented() }
+        ?.takeIf { it.viewIfLoaded?.window != null }
 }
 
 /** UIKit owns an alert's presentation delegate; results come from its actions and owner cancellation. */
-internal class IosAlertSession(private val presenter: UIViewController, alert: HuddleSystemAlert) {
+internal class IosAlertSession(
+    private val presenter: UIViewController,
+    alert: HuddleSystemAlert,
+) {
     private val completion = IosAlertCompletion()
     private val controller = UIAlertController.alertControllerWithTitle(alert.title, alert.message, UIAlertControllerStyleAlert)
 
@@ -92,23 +99,27 @@ internal class IosAlertSession(private val presenter: UIViewController, alert: H
         controller.overrideUserInterfaceStyle = UIUserInterfaceStyleDark
         controller.view.tintColor = UIColor.systemBlueColor
         val result = completion
-        val primary = UIAlertAction.actionWithTitle(alert.primaryLabel, UIAlertActionStyleDefault) {
-            result.complete(HuddleAlertResult.PRIMARY)
-        }
+        val primary =
+            UIAlertAction.actionWithTitle(alert.primaryLabel, UIAlertActionStyleDefault) {
+                result.complete(HuddleAlertResult.PRIMARY)
+            }
         controller.addAction(primary)
-        controller.addAction(UIAlertAction.actionWithTitle(alert.secondaryLabel, UIAlertActionStyleCancel) {
-            result.complete(HuddleAlertResult.SECONDARY)
-        })
+        controller.addAction(
+            UIAlertAction.actionWithTitle(alert.secondaryLabel, UIAlertActionStyleCancel) {
+                result.complete(HuddleAlertResult.SECONDARY)
+            },
+        )
         controller.preferredAction = primary
     }
 
-    suspend fun awaitResult(): HuddleAlertResult = suspendCancellableCoroutine { pending ->
-        if (!pending.isActive) return@suspendCancellableCoroutine
-        completion.pending = pending
-        presenter.presentViewController(controller, animated = true) {
-            if (controller.presentingViewController == null) completion.complete(HuddleAlertResult.SECONDARY)
+    suspend fun awaitResult(): HuddleAlertResult =
+        suspendCancellableCoroutine { pending ->
+            if (!pending.isActive) return@suspendCancellableCoroutine
+            completion.pending = pending
+            presenter.presentViewController(controller, animated = true) {
+                if (controller.presentingViewController == null) completion.complete(HuddleAlertResult.SECONDARY)
+            }
         }
-    }
 
     fun close() {
         completion.complete(HuddleAlertResult.SECONDARY)
@@ -137,4 +148,3 @@ private class IosAlertCompletion {
         if (continuation.isActive) continuation.resume(result)
     }
 }
-

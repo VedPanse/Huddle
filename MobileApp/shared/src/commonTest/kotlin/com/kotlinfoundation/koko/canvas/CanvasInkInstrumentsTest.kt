@@ -3,12 +3,12 @@ package com.kotlinfoundation.koko.canvas
 import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.data.source.nearby.CanvasInkPreviewCodec
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkNib
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasEditorController
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasRuler
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
@@ -41,13 +41,14 @@ class CanvasInkInstrumentsTest {
 
     @Test
     fun `drawing tools create their chosen nib`() {
-        val expected = mapOf(
-            CanvasTool.DRAW to CanvasInkNib.PENCIL,
-            CanvasTool.PEN to CanvasInkNib.PEN,
-            CanvasTool.FOUNTAIN_PEN to CanvasInkNib.FOUNTAIN_PEN,
-            CanvasTool.BRUSH to CanvasInkNib.BRUSH,
-            CanvasTool.HIGHLIGHTER to CanvasInkNib.HIGHLIGHTER,
-        )
+        val expected =
+            mapOf(
+                CanvasTool.DRAW to CanvasInkNib.PENCIL,
+                CanvasTool.PEN to CanvasInkNib.PEN,
+                CanvasTool.FOUNTAIN_PEN to CanvasInkNib.FOUNTAIN_PEN,
+                CanvasTool.BRUSH to CanvasInkNib.BRUSH,
+                CanvasTool.HIGHLIGHTER to CanvasInkNib.HIGHLIGHTER,
+            )
         for ((tool, nib) in expected) {
             val effects = mutableListOf<CanvasWorkspaceEffect>()
             val editor = CanvasEditorController(effects::add)
@@ -63,7 +64,12 @@ class CanvasInkInstrumentsTest {
             val vertices = listOf(start, mid, end)
             assertEquals(vertices, draft.points)
             editor.onUiEvent(CanvasWorkspaceUiEvent.PointerUp)
-            val add = effects.filterIsInstance<CanvasWorkspaceEffect.Commit>().map { it.command }.filterIsInstance<CanvasCommand.Add>().single()
+            val add =
+                effects
+                    .filterIsInstance<CanvasWorkspaceEffect.Commit>()
+                    .map { it.command }
+                    .filterIsInstance<CanvasCommand.Add>()
+                    .single()
             val accepted = add.element.content as CanvasContent.Ink
             assertEquals(nib, accepted.nib)
             assertEquals(vertices.size, accepted.points.size)
@@ -79,7 +85,11 @@ class CanvasInkInstrumentsTest {
         editor.onUiEvent(CanvasWorkspaceUiEvent.ToolSelected(CanvasTool.HIGHLIGHTER))
         val viewport = editor.uiState.value.viewport
         val edge = ruler.center.y - CanvasRuler.HALF_WIDTH_DP
-        fun world(x: Double, y: Double) = viewport.worldAt(CanvasPoint(x, y))
+
+        fun world(
+            x: Double,
+            y: Double,
+        ) = viewport.worldAt(CanvasPoint(x, y))
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerDown(world(100.0, edge + 4.0)))
         editor.onUiEvent(CanvasWorkspaceUiEvent.PointerSamples(listOf(world(120.0, edge + 35.0), world(140.0, edge - 10.0))))
         val guided = assertNotNull(editor.uiState.value.inkDraft)

@@ -14,7 +14,10 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkNib
 
 /** Each run has continuous geometry. Singleton runs still leave a visible dab. */
-internal class CanvasInkShape(val path: Path, val dabs: List<Offset>)
+internal class CanvasInkShape(
+    val path: Path,
+    val dabs: List<Offset>,
+)
 
 internal fun CanvasContent.Ink.shapeAt(extent: Size): CanvasInkShape {
     val path = Path()
@@ -34,8 +37,18 @@ internal fun CanvasContent.Ink.shapeAt(extent: Size): CanvasInkShape {
 }
 
 /** All live, preview and exported ink uses this nib in the same local drawing coordinates. */
-internal fun DrawScope.paintCanvasNib(shape: CanvasInkShape, nib: CanvasInkNib, color: Color, width: Float) {
-    fun stroke(widthFraction: Float, opacity: Float = 1f, cap: StrokeCap = StrokeCap.Round, dash: PathEffect? = null) {
+internal fun DrawScope.paintCanvasNib(
+    shape: CanvasInkShape,
+    nib: CanvasInkNib,
+    color: Color,
+    width: Float,
+) {
+    fun stroke(
+        widthFraction: Float,
+        opacity: Float = 1f,
+        cap: StrokeCap = StrokeCap.Round,
+        dash: PathEffect? = null,
+    ) {
         val diameter = width * widthFraction
         val ink = color.copy(alpha = color.alpha * opacity)
         drawPath(shape.path, ink, style = Stroke(diameter, cap = cap, join = StrokeJoin.Round, pathEffect = dash))
@@ -48,23 +61,52 @@ internal fun DrawScope.paintCanvasNib(shape: CanvasInkShape, nib: CanvasInkNib, 
         }
     }
     when (nib) {
-        CanvasInkNib.PEN -> stroke(1f)
-        CanvasInkNib.HIGHLIGHTER -> stroke(1f, cap = StrokeCap.Square)
+        CanvasInkNib.PEN -> {
+            stroke(1f)
+        }
+
+        CanvasInkNib.HIGHLIGHTER -> {
+            stroke(1f, cap = StrokeCap.Square)
+        }
+
         CanvasInkNib.PENCIL -> {
             // A fine graphite core with intermittent, softer edges.
-            stroke(0.64f, 0.88f)
-            stroke(1f, 0.36f, dash = PathEffect.dashPathEffect(floatArrayOf(width * 0.24f, width * 0.62f)))
+            stroke(PENCIL_CORE_WIDTH_SCALE, PENCIL_CORE_ALPHA)
+            stroke(
+                1f,
+                PENCIL_EDGE_ALPHA,
+                dash = PathEffect.dashPathEffect(floatArrayOf(width * PENCIL_DASH_LENGTH_SCALE, width * PENCIL_DASH_GAP_SCALE)),
+            )
         }
+
         CanvasInkNib.FOUNTAIN_PEN -> {
             // Sweeping a fixed oblique nib gives thick downstrokes and thin cross-strokes.
-            for (filament in -2..2) {
-                translate(width * 0.15f * filament, -width * 0.10f * filament) { stroke(0.31f) }
+            for (filament in -FOUNTAIN_FILAMENT_RADIUS..FOUNTAIN_FILAMENT_RADIUS) {
+                translate(width * FOUNTAIN_FILAMENT_X_SCALE * filament, -width * FOUNTAIN_FILAMENT_Y_SCALE * filament) {
+                    stroke(FOUNTAIN_FILAMENT_WIDTH_SCALE)
+                }
             }
         }
+
         CanvasInkNib.BRUSH -> {
-            stroke(1f, 0.22f)
-            stroke(0.78f, 0.52f)
-            stroke(0.49f, 0.82f)
+            stroke(1f, BRUSH_EDGE_ALPHA)
+            stroke(BRUSH_MIDDLE_WIDTH_SCALE, BRUSH_MIDDLE_ALPHA)
+            stroke(BRUSH_CORE_WIDTH_SCALE, BRUSH_CORE_ALPHA)
         }
     }
 }
+
+private const val PENCIL_CORE_WIDTH_SCALE = 0.64f
+private const val PENCIL_CORE_ALPHA = 0.88f
+private const val PENCIL_EDGE_ALPHA = 0.36f
+private const val PENCIL_DASH_LENGTH_SCALE = 0.24f
+private const val PENCIL_DASH_GAP_SCALE = 0.62f
+private const val FOUNTAIN_FILAMENT_RADIUS = 2
+private const val FOUNTAIN_FILAMENT_X_SCALE = 0.15f
+private const val FOUNTAIN_FILAMENT_Y_SCALE = 0.10f
+private const val FOUNTAIN_FILAMENT_WIDTH_SCALE = 0.31f
+private const val BRUSH_EDGE_ALPHA = 0.22f
+private const val BRUSH_MIDDLE_WIDTH_SCALE = 0.78f
+private const val BRUSH_MIDDLE_ALPHA = 0.52f
+private const val BRUSH_CORE_WIDTH_SCALE = 0.49f
+private const val BRUSH_CORE_ALPHA = 0.82f

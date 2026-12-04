@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
 internal enum class CanvasChromeIcon {
+    GAMEPAD,
     ATTACH,
     RECTANGLE,
     ELLIPSE,
@@ -120,9 +121,12 @@ private fun DrawScope.drawChromePrimitives(
 /** Original vectors in the glyph's optical coordinate space; parsing preserves each path command. */
 private val chromePaths =
     mapOf(
+        CanvasChromeIcon.GAMEPAD to
+            "M7 6 Q3 6 2 15 Q1 21 5 18 L8 15 L16 15 L19 18 Q23 21 22 15 Q21 6 17 6 Z M5 10.5 H10 M7.5 8 V13 M16 11 H16.8 M18 9 H18.8",
         CanvasChromeIcon.ATTACH to "M7 14 L14.5 6.5 C17 4 21 8 18.5 10.5 L10 19 C5 24 0 18 4.5 13.5 L14 4 C18.5 -0.5 25 6 20.5 10.5 L11 20",
         CanvasChromeIcon.RECTANGLE to "M4 5.5 H20 V18.5 H4 Z",
-        CanvasChromeIcon.ELLIPSE to "M20.5 12 C20.5 16 16.7 18.5 12 18.5 C7.3 18.5 3.5 16 3.5 12 C3.5 8 7.3 5.5 12 5.5 C16.7 5.5 20.5 8 20.5 12 Z",
+        CanvasChromeIcon.ELLIPSE to
+            "M20.5 12 C20.5 16 16.7 18.5 12 18.5 C7.3 18.5 3.5 16 3.5 12 C3.5 8 7.3 5.5 12 5.5 C16.7 5.5 20.5 8 20.5 12 Z",
         CanvasChromeIcon.LINE to "M4 20 L20 4",
         CanvasChromeIcon.ARROW to "M4 20 L20 4 M10 4 H20 V14",
         CanvasChromeIcon.FRAME to "M8 2 V22 M16 2 V22 M2 8 H22 M2 16 H22",

@@ -3,7 +3,6 @@ package com.kotlinfoundation.koko.presentation.components.huddle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Text
@@ -17,6 +16,7 @@ import com.kotlinfoundation.koko.generated.resources.canvas_saved_more
 import com.kotlinfoundation.koko.generated.resources.orbital_history_more
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiEvent
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleUiState
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Each lazy row reveals a readable tab; the following cover occludes the rest of its predecessor. */
@@ -59,14 +59,26 @@ internal fun LazyGridScope.nearbyHistoryWallet(
 }
 
 /** Keep lazy scrolling and hit testing tied to the exposed tab, rather than a negative spacer. */
-private fun Modifier.walletHistoryReveal(last: Boolean, textScale: Float): Modifier =
-    if (last) this else layout { measurable, constraints ->
-        val cover = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-        val reveal = (76.dp * textScale).roundToPx().coerceAtMost(cover.height)
-        layout(cover.width, reveal) { cover.placeRelative(0, 0) }
+private fun Modifier.walletHistoryReveal(
+    last: Boolean,
+    textScale: Float,
+): Modifier =
+    if (last) {
+        this
+    } else {
+        layout { measurable, constraints ->
+            val cover = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+            val reveal = (76.dp * textScale).roundToPx().coerceAtMost(cover.height)
+            layout(cover.width, reveal) { cover.placeRelative(0, 0) }
+        }
     }
 
-internal fun LazyGridScope.historyPageAction(key: String, label: StringResource, enabled: Boolean, onClick: () -> Unit) {
+internal fun LazyGridScope.historyPageAction(
+    key: String,
+    label: StringResource,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     item(key = key, span = { GridItemSpan(maxLineSpan) }) {
         Box {
             TextButton(

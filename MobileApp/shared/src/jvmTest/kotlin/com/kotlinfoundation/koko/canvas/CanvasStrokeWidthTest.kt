@@ -41,13 +41,14 @@ class CanvasStrokeWidthTest {
                 val state by editor.uiState.collectAsState()
                 CanvasWorkspaceScreen(state, editor::onUiEvent)
             }
-            val tools = mapOf(
-                CanvasTool.DRAW to 1.0,
-                CanvasTool.PEN to 1.0,
-                CanvasTool.FOUNTAIN_PEN to 2.0,
-                CanvasTool.BRUSH to 3.0,
-                CanvasTool.HIGHLIGHTER to 5.0,
-            )
+            val tools =
+                mapOf(
+                    CanvasTool.DRAW to 1.0,
+                    CanvasTool.PEN to 1.0,
+                    CanvasTool.FOUNTAIN_PEN to 2.0,
+                    CanvasTool.BRUSH to 3.0,
+                    CanvasTool.HIGHLIGHTER to 5.0,
+                )
             tools.forEach { (tool, nibScale) ->
                 runOnIdle {
                     editor.onUiEvent(CanvasWorkspaceUiEvent.ToolSelected(tool))
@@ -64,7 +65,13 @@ class CanvasStrokeWidthTest {
                     editor.onUiEvent(CanvasWorkspaceUiEvent.PointerDown(CanvasPoint(100.0, 120.0)))
                     editor.onUiEvent(CanvasWorkspaceUiEvent.PointerMoved(CanvasPoint(180.0, 160.0)))
                     editor.onUiEvent(CanvasWorkspaceUiEvent.PointerUp)
-                    val ink = assertIs<CanvasContent.Ink>(commits.filterIsInstance<CanvasCommand.Add>().single().element.content)
+                    val ink =
+                        assertIs<CanvasContent.Ink>(
+                            commits
+                                .filterIsInstance<CanvasCommand.Add>()
+                                .single()
+                                .element.content,
+                        )
                     assertEquals(16.0 * nibScale, ink.width)
                 }
             }

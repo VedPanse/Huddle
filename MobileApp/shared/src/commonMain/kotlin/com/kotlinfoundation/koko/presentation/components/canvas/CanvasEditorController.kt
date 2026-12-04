@@ -8,10 +8,10 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasIntentRejection
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasTransform
+import com.kotlinfoundation.koko.domain.model.nearby.HuddleTextMessage
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameAction
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasHostHandoffPresentation
-import com.kotlinfoundation.koko.domain.model.nearby.HuddleTextMessage
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasMessageDraft
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiState
@@ -45,13 +45,15 @@ class CanvasEditorController(
             onEffect = onEffect,
         )
 
+    private val view = EditorView(this)
+
     private val objects =
         CanvasObjectEditor(
             currentState = { mutableState.value },
             updateState = { mutableState.value = it },
             commit = ::commit,
             onEffect = onEffect,
-            fitContent = ::fitContent,
+            fitContent = view::fitContent,
         )
 
     private val photos =
@@ -95,16 +97,26 @@ class CanvasEditorController(
     internal fun beginMessage(): CanvasMessageDraft? {
         val state = mutableState.value
         val draft = state.messageDraft
-        if (state.panel != CanvasPanel.MESSAGES || state.shared.messageActivityId == null || draft.sending || draft.text.isBlank()) return null
+        val messageOpen = state.panel == CanvasPanel.MESSAGES && state.shared.messageActivityId != null
+        if (!messageOpen || draft.sending || draft.text.isBlank()) {
+            return null
+        }
         val pending = draft.copy(sending = true, failed = false)
         change { it.copy(messageDraft = pending) }
         return pending
     }
 
-    internal fun finishMessage(pending: CanvasMessageDraft, delivered: Boolean) = change { state ->
-        if (state.messageDraft !== pending) state else state.copy(
-            messageDraft = if (delivered) CanvasMessageDraft() else pending.copy(sending = false, failed = true),
-        )
+    internal fun finishMessage(
+        pending: CanvasMessageDraft,
+        delivered: Boolean,
+    ) = change { state ->
+        if (state.messageDraft !== pending) {
+            state
+        } else {
+            state.copy(
+                messageDraft = if (delivered) CanvasMessageDraft() else pending.copy(sending = false, failed = true),
+            )
+        }
     }
 
     private val events = EditorEvents(this)
@@ -112,6 +124,189 @@ class CanvasEditorController(
     fun onUiEvent(event: CanvasWorkspaceUiEvent) {
         if (!event.preservesPhotoPreview) photos.cancel()
         events.dispatch(event)
+    }
+
+    /** Coordinates local tool, viewport and panel transitions under the editor's state owner. */
+    private class EditorView(
+        private val owner: CanvasEditorController,
+    ) {
+        fun jump(
+            personId: String,
+            follow: Boolean,
+        ) {
+            with(owner) {
+                val presence =
+                    mutableState.value.shared.presence
+                        .firstOrNull { it.personId == personId } ?: return
+                val center = presence.viewport?.center ?: presence.cursor ?: return
+                gestures.cancelGesture()
+                change {
+                    it.copy(
+                        viewport = it.viewport.copy(center = center),
+                        followPersonId = if (follow) personId else null,
+                        panel = if (follow) CanvasPanel.NONE else it.panel,
+                    )
+                }
+            }
+        }
+
+        fun fitContent() {
+            with(owner) {
+                val state = mutableState.value
+                val elements = if (state.selection.isEmpty()) state.elements else state.selectedElements
+                val bounds = unionBounds(elements.map { it.bounds }) ?: CanvasBounds(x = 0.0, y = 0.0, width = 1024.0, height = 768.0)
+                change {
+                    it.copy(
+                        viewport =
+                            it.viewport.copy(
+                                center = bounds.center,
+                                zoom =
+                                    min(
+                                        (it.viewport.width - FIT_HORIZONTAL_INSET).coerceAtLeast(MIN_FIT_VIEWPORT_EXTENT) / bounds.width,
+                                        (it.viewport.height - FIT_VERTICAL_INSET).coerceAtLeast(MIN_FIT_VIEWPORT_EXTENT) / bounds.height,
+                                    ).coerceIn(
+                                        MIN_ZOOM,
+                                        MAX_ZOOM,
+                                    ),
+                            ),
+                        followPersonId = null,
+                    )
+                }
+                presence(null)
+            }
+        }
+
+        fun selectTool(
+            tool: CanvasTool,
+            drawModeEnabled: Boolean,
+        ) {
+            with(owner) {
+                gestures.cancelGesture()
+                if (tool == CanvasTool.RULER) {
+                    change {
+                        val guide = if (it.ruler == null) CanvasRuler(CanvasPoint(it.viewport.width / 2, it.viewport.height / 2)) else null
+                        it.copy(ruler = guide, panel = CanvasPanel.NONE)
+                    }
+                    return
+                }
+                if (tool != CanvasTool.SELECT) objects.releaseSelection()
+                change {
+                    it.copy(
+                        tool = tool,
+                        drawModeEnabled = drawModeEnabled,
+                        eraserMode = if (tool == CanvasTool.ERASER || tool == CanvasTool.PIXEL_ERASER) tool else it.eraserMode,
+                        lastInstrument = if (tool.isTrayInstrument) tool else it.lastInstrument,
+                        selection = if (tool == CanvasTool.SELECT) it.selection else emptySet(),
+                        panel = CanvasPanel.NONE,
+                        followPersonId = null,
+                    )
+                }
+            }
+        }
+
+        fun navigate(event: CanvasWorkspaceUiEvent.Navigate) =
+            with(owner) {
+                gestures.cancelGesture()
+                val state = mutableState.value
+                val old = state.viewport
+                val anchor = event.anchor ?: CanvasPoint(x = old.width / 2, y = old.height / 2)
+                val before = old.worldAt(anchor)
+                val zoom = (old.zoom * event.zoomFactor.coerceIn(MIN_ZOOM_STEP_FACTOR, MAX_ZOOM_STEP_FACTOR)).coerceIn(MIN_ZOOM, MAX_ZOOM)
+                val centered =
+                    old.copy(
+                        zoom = zoom,
+                        center = point(old.center.x - event.panX / old.zoom, old.center.y - event.panY / old.zoom),
+                    )
+                val after = centered.worldAt(anchor)
+                change {
+                    it.copy(
+                        viewport =
+                            centered.copy(
+                                center =
+                                    point(
+                                        centered.center.x + before.x - after.x - event.panX / old.zoom,
+                                        centered.center.y + before.y - after.y - event.panY / old.zoom,
+                                    ),
+                            ),
+                        followPersonId = null,
+                    )
+                }
+                presence(null)
+            }
+
+        fun selectPanel(event: CanvasWorkspaceUiEvent.PanelSelected) {
+            with(owner) {
+                if (!event.panel.canOpenIn(mutableState.value)) return@with
+                if (event.panel == CanvasPanel.REPLAY) {
+                    gestures.cancelGesture()
+                    change {
+                        it.copy(
+                            panel = CanvasPanel.REPLAY,
+                            activeGameId = null,
+                            selection = emptySet(),
+                            replayIndex =
+                                it.shared.replay?.let { replay ->
+                                    replay.frameCount - 1
+                                },
+                        )
+                    }
+                } else {
+                    change { it.copy(panel = if (it.panel == event.panel) CanvasPanel.NONE else event.panel) }
+                }
+            }
+        }
+
+        fun resize(event: CanvasWorkspaceUiEvent.SizeChanged) {
+            with(owner) {
+                val viewport = mutableState.value.viewport
+                val positiveSize = event.width > 0 && event.height > 0
+                if (positiveSize && (event.width != viewport.width || event.height != viewport.height)) {
+                    gestures.cancelGesture()
+                    change {
+                        val guide =
+                            it.ruler?.let { ruler ->
+                                ruler.copy(
+                                    center =
+                                        CanvasPoint(
+                                            ruler.center.x * event.width / viewport.width,
+                                            ruler.center.y * event.height / viewport.height,
+                                        ),
+                                )
+                            }
+                        it.copy(viewport = it.viewport.copy(width = event.width, height = event.height), ruler = guide)
+                    }
+                }
+            }
+        }
+
+        fun moveRuler(event: CanvasWorkspaceUiEvent.RulerPositionChanged) {
+            with(owner) {
+                change {
+                    if (it.ruler != null && it.drawModeEnabled) it.copy(ruler = event.ruler) else it
+                }
+            }
+        }
+
+        fun style(event: CanvasWorkspaceUiEvent) {
+            with(owner) {
+                when (event) {
+                    is CanvasWorkspaceUiEvent.ColorSelected -> {
+                        change { it.copy(colorArgb = event.argb) }
+                        objects.editColor(event.argb)
+                    }
+
+                    is CanvasWorkspaceUiEvent.EraserSizeSelected -> {
+                        change { it.copy(eraserSize = event.size) }
+                    }
+
+                    is CanvasWorkspaceUiEvent.WidthSelected -> {
+                        change { it.copy(strokeWidth = event.width.coerceIn(1.0, MAX_TOOL_STROKE_WIDTH)) }
+                    }
+
+                    else -> {}
+                }
+            }
+        }
     }
 
     /** Cohesive input groups share the controller's private owner; no second mutable state is exposed. */
@@ -124,11 +319,7 @@ class CanvasEditorController(
             when (event) {
                 is CanvasWorkspaceUiEvent.HostHandoff, CanvasWorkspaceUiEvent.SendMessage -> Unit
 
-                is CanvasWorkspaceUiEvent.MessageChanged -> owner.change { state ->
-                    if (state.panel != CanvasPanel.MESSAGES || state.shared.messageActivityId == null ||
-                        state.messageDraft.sending || event.text.length > HuddleTextMessage.MAX_LENGTH
-                    ) state else state.copy(messageDraft = CanvasMessageDraft(text = event.text))
-                }
+                is CanvasWorkspaceUiEvent.MessageChanged -> messageChanged(event)
 
                 // Consumed by Huddle's lifecycle owner.
                 is CanvasOfflineUiEvent -> owner.onEffect(CanvasWorkspaceEffect.Offline(event))
@@ -142,11 +333,13 @@ class CanvasEditorController(
                 CanvasWorkspaceUiEvent.ToggleDrawMode, is CanvasWorkspaceUiEvent.SizeChanged,
                 -> toolMode(event)
 
-                is CanvasWorkspaceUiEvent.BeginRotation, is CanvasWorkspaceUiEvent.RotationChanged, is CanvasWorkspaceUiEvent.RulerPositionChanged,
+                is CanvasWorkspaceUiEvent.BeginRotation, is CanvasWorkspaceUiEvent.RotationChanged,
+                is CanvasWorkspaceUiEvent.RulerPositionChanged,
                 is CanvasWorkspaceUiEvent.Navigate, is CanvasWorkspaceUiEvent.PointerDown,
                 is CanvasWorkspaceUiEvent.PointerMoved, is CanvasWorkspaceUiEvent.PointerSamples, CanvasWorkspaceUiEvent.PointerUp,
                 CanvasWorkspaceUiEvent.CancelGesture, is CanvasWorkspaceUiEvent.Hover,
-                is CanvasWorkspaceUiEvent.ColorSelected, is CanvasWorkspaceUiEvent.WidthSelected, is CanvasWorkspaceUiEvent.EraserSizeSelected,
+                is CanvasWorkspaceUiEvent.ColorSelected, is CanvasWorkspaceUiEvent.WidthSelected,
+                is CanvasWorkspaceUiEvent.EraserSizeSelected,
                 -> pointer(event)
 
                 is CanvasWorkspaceUiEvent.Add, is CanvasWorkspaceUiEvent.AddTemplate,
@@ -181,6 +374,17 @@ class CanvasEditorController(
                 CanvasWorkspaceUiEvent.FitContent, CanvasWorkspaceUiEvent.DismissError,
                 CanvasWorkspaceUiEvent.Undo, CanvasWorkspaceUiEvent.Redo,
                 -> fileNavigation(event)
+            }
+        }
+
+        private fun messageChanged(event: CanvasWorkspaceUiEvent.MessageChanged) {
+            owner.change { state ->
+                val messageOpen = state.panel == CanvasPanel.MESSAGES && state.shared.messageActivityId != null
+                if (!messageOpen || state.messageDraft.sending || event.text.length > HuddleTextMessage.MAX_LENGTH) {
+                    state
+                } else {
+                    state.copy(messageDraft = CanvasMessageDraft(text = event.text))
+                }
             }
         }
 
@@ -226,47 +430,19 @@ class CanvasEditorController(
                         val state = mutableState.value
                         val enable = !state.drawModeEnabled
                         val tool = if (enable && state.canEdit && state.shared.isConnected) state.lastInstrument else CanvasTool.SELECT
-                        selectTool(tool, enable)
+                        view.selectTool(tool, enable)
                     }
 
                     is CanvasWorkspaceUiEvent.ToolSelected -> {
-                        selectTool(event.tool, event.tool.isTrayInstrument || mutableState.value.drawModeEnabled)
+                        view.selectTool(event.tool, event.tool.isTrayInstrument || mutableState.value.drawModeEnabled)
                     }
 
                     is CanvasWorkspaceUiEvent.PanelSelected -> {
-                        if (!event.panel.canOpenIn(mutableState.value)) return@with true
-                        if (event.panel == CanvasPanel.REPLAY) {
-                            gestures.cancelGesture()
-                            change {
-                                it.copy(
-                                    panel = CanvasPanel.REPLAY,
-                                    activeGameId = null,
-                                    selection = emptySet(),
-                                    replayIndex =
-                                        it.shared.replay?.let { replay ->
-                                            replay.frameCount - 1
-                                        },
-                                )
-                            }
-                        } else {
-                            change { it.copy(panel = if (it.panel == event.panel) CanvasPanel.NONE else event.panel) }
-                        }
+                        view.selectPanel(event)
                     }
 
                     is CanvasWorkspaceUiEvent.SizeChanged -> {
-                        val viewport = mutableState.value.viewport
-                        if (event.width > 0 && event.height > 0 && (event.width != viewport.width || event.height != viewport.height)) {
-                            gestures.cancelGesture()
-                            change {
-                                val guide = it.ruler?.let { ruler ->
-                                    ruler.copy(center = CanvasPoint(
-                                        ruler.center.x * event.width / viewport.width,
-                                        ruler.center.y * event.height / viewport.height,
-                                    ))
-                                }
-                                it.copy(viewport = it.viewport.copy(width = event.width, height = event.height), ruler = guide)
-                            }
-                        }
+                        view.resize(event)
                     }
 
                     else -> {
@@ -280,16 +456,20 @@ class CanvasEditorController(
             with(owner) {
                 when (event) {
                     is CanvasWorkspaceUiEvent.Navigate -> {
-                        navigate(event)
+                        view.navigate(event)
                     }
 
-                    is CanvasWorkspaceUiEvent.RulerPositionChanged -> change {
-                        if (it.ruler != null && it.drawModeEnabled) it.copy(ruler = event.ruler) else it
+                    is CanvasWorkspaceUiEvent.RulerPositionChanged -> {
+                        view.moveRuler(event)
                     }
 
-                    is CanvasWorkspaceUiEvent.BeginRotation -> gestures.beginRotation(event.targetIds)
+                    is CanvasWorkspaceUiEvent.BeginRotation -> {
+                        gestures.beginRotation(event.targetIds)
+                    }
 
-                    is CanvasWorkspaceUiEvent.RotationChanged -> gestures.rotateTo(event.degrees)
+                    is CanvasWorkspaceUiEvent.RotationChanged -> {
+                        gestures.rotateTo(event.degrees)
+                    }
 
                     is CanvasWorkspaceUiEvent.PointerDown -> {
                         gestures.pointerDown(event)
@@ -315,15 +495,11 @@ class CanvasEditorController(
                         presence(event.point)
                     }
 
-                    is CanvasWorkspaceUiEvent.ColorSelected -> {
-                        change { it.copy(colorArgb = event.argb) }
-                        objects.editColor(event.argb)
-                    }
-
-                    is CanvasWorkspaceUiEvent.EraserSizeSelected -> change { it.copy(eraserSize = event.size) }
-
-                    is CanvasWorkspaceUiEvent.WidthSelected -> {
-                        change { it.copy(strokeWidth = event.width.coerceIn(1.0, MAX_TOOL_STROKE_WIDTH)) }
+                    is CanvasWorkspaceUiEvent.ColorSelected,
+                    is CanvasWorkspaceUiEvent.EraserSizeSelected,
+                    is CanvasWorkspaceUiEvent.WidthSelected,
+                    -> {
+                        view.style(event)
                     }
 
                     else -> {
@@ -441,13 +617,7 @@ class CanvasEditorController(
             with(owner) {
                 when (event) {
                     is CanvasWorkspaceUiEvent.RenameHuddle -> {
-                        val state = mutableState.value
-                        val title = event.title.trim()
-                        val canRename = state.canEdit && state.activeGameId == null && title != state.document.title
-                        if (canRename && CanvasDocument.isValidTitle(title)) {
-                            commit(CanvasCommand.Rename(event.expectedTitle ?: state.document.title, title))
-                            change { it.copy(panel = CanvasPanel.NONE) }
-                        }
+                        snapshots.rename(event)
                     }
 
                     CanvasWorkspaceUiEvent.RequestClear -> {
@@ -500,14 +670,14 @@ class CanvasEditorController(
             with(owner) {
                 when (event) {
                     is CanvasWorkspaceUiEvent.JumpToPerson -> {
-                        jump(event.personId, false)
+                        view.jump(event.personId, false)
                     }
 
                     is CanvasWorkspaceUiEvent.FollowPerson -> {
                         if (event.personId == null) {
                             change { it.copy(followPersonId = null) }
                         } else {
-                            jump(
+                            view.jump(
                                 event.personId,
                                 true,
                             )
@@ -609,7 +779,7 @@ class CanvasEditorController(
                     }
 
                     CanvasWorkspaceUiEvent.FitContent -> {
-                        fitContent()
+                        view.fitContent()
                     }
 
                     CanvasWorkspaceUiEvent.DismissError -> {
@@ -629,36 +799,6 @@ class CanvasEditorController(
                     }
                 }
                 true
-            }
-
-        private fun navigate(event: CanvasWorkspaceUiEvent.Navigate) =
-            with(owner) {
-                gestures.cancelGesture()
-                val state = mutableState.value
-                val old = state.viewport
-                val anchor = event.anchor ?: CanvasPoint(x = old.width / 2, y = old.height / 2)
-                val before = old.worldAt(anchor)
-                val zoom = (old.zoom * event.zoomFactor.coerceIn(MIN_ZOOM_STEP_FACTOR, MAX_ZOOM_STEP_FACTOR)).coerceIn(MIN_ZOOM, MAX_ZOOM)
-                val centered =
-                    old.copy(
-                        zoom = zoom,
-                        center = point(old.center.x - event.panX / old.zoom, old.center.y - event.panY / old.zoom),
-                    )
-                val after = centered.worldAt(anchor)
-                change {
-                    it.copy(
-                        viewport =
-                            centered.copy(
-                                center =
-                                    point(
-                                        centered.center.x + before.x - after.x - event.panX / old.zoom,
-                                        centered.center.y + before.y - after.y - event.panY / old.zoom,
-                                    ),
-                            ),
-                        followPersonId = null,
-                    )
-                }
-                presence(null)
             }
     }
 
@@ -684,6 +824,18 @@ class CanvasEditorController(
     private class EditorSnapshots(
         private val owner: CanvasEditorController,
     ) {
+        fun rename(event: CanvasWorkspaceUiEvent.RenameHuddle) {
+            with(owner) {
+                val state = mutableState.value
+                val title = event.title.trim()
+                val canRename = state.canEdit && state.activeGameId == null && title != state.document.title
+                if (canRename && CanvasDocument.isValidTitle(title)) {
+                    commit(CanvasCommand.Rename(event.expectedTitle ?: state.document.title, title))
+                    change { it.copy(panel = CanvasPanel.NONE) }
+                }
+            }
+        }
+
         fun export(event: CanvasWorkspaceUiEvent.Export) =
             with(owner) {
                 val state = mutableState.value
@@ -712,77 +864,12 @@ class CanvasEditorController(
             }
     }
 
-    private fun jump(
-        personId: String,
-        follow: Boolean,
-    ) {
-        val presence =
-            mutableState.value.shared.presence
-                .firstOrNull { it.personId == personId } ?: return
-        val center = presence.viewport?.center ?: presence.cursor ?: return
-        gestures.cancelGesture()
-        change {
-            it.copy(
-                viewport = it.viewport.copy(center = center),
-                followPersonId = if (follow) personId else null,
-                panel = if (follow) CanvasPanel.NONE else it.panel,
-            )
-        }
-    }
-
-    private fun fitContent() {
-        val state = mutableState.value
-        val elements = if (state.selection.isEmpty()) state.elements else state.selectedElements
-        val bounds = unionBounds(elements.map { it.bounds }) ?: CanvasBounds(x = 0.0, y = 0.0, width = 1024.0, height = 768.0)
-        change {
-            it.copy(
-                viewport =
-                    it.viewport.copy(
-                        center = bounds.center,
-                        zoom =
-                            min(
-                                (it.viewport.width - FIT_HORIZONTAL_INSET).coerceAtLeast(MIN_FIT_VIEWPORT_EXTENT) / bounds.width,
-                                (it.viewport.height - FIT_VERTICAL_INSET).coerceAtLeast(MIN_FIT_VIEWPORT_EXTENT) / bounds.height,
-                            ).coerceIn(
-                                MIN_ZOOM,
-                                MAX_ZOOM,
-                            ),
-                    ),
-                followPersonId = null,
-            )
-        }
-        presence(null)
-    }
-
     private val canClear: Boolean get() = mutableState.value.let { it.shared.isHost && it.canEdit && it.activeGameId == null }
 
     private fun selectionBounds(): CanvasBounds? = unionBounds(mutableState.value.selectedElements.map { it.bounds })
 
     private fun presence(point: CanvasPoint?) {
         onEffect(CanvasWorkspaceEffect.PresenceChanged(point, mutableState.value.viewport.bounds))
-    }
-
-    private fun selectTool(tool: CanvasTool, drawModeEnabled: Boolean) {
-        gestures.cancelGesture()
-        if (tool == CanvasTool.RULER) {
-            change {
-                val guide = if (it.ruler == null) CanvasRuler(CanvasPoint(it.viewport.width / 2, it.viewport.height / 2)) else null
-                it.copy(ruler = guide, panel = CanvasPanel.NONE)
-            }
-            return
-        }
-        if (tool != CanvasTool.SELECT) objects.releaseSelection()
-        change {
-            it.copy(
-                tool = tool,
-                drawModeEnabled = drawModeEnabled,
-                eraserMode = if (tool == CanvasTool.ERASER || tool == CanvasTool.PIXEL_ERASER) tool else it.eraserMode,
-                lastInstrument = if (tool.isTrayInstrument) tool else it.lastInstrument,
-                selection = if (tool == CanvasTool.SELECT) it.selection else emptySet(),
-                panel = CanvasPanel.NONE,
-                followPersonId = null,
-            )
-        }
     }
 
     private inline fun change(block: (CanvasWorkspaceUiState) -> CanvasWorkspaceUiState) {

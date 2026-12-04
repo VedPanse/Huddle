@@ -1,8 +1,8 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,18 +25,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -71,15 +71,20 @@ internal fun CanvasEraserPicker(
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         EraserControls(
-            mode, size, onMode, onSize,
-            Modifier.focusRequester(focus).onPreviewKeyEvent { event ->
-                if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
-                    onDismiss()
-                    true
-                } else {
-                    false
-                }
-            }.focusable(),
+            mode,
+            size,
+            onMode,
+            onSize,
+            Modifier
+                .focusRequester(focus)
+                .onPreviewKeyEvent { event ->
+                    if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
+                        onDismiss()
+                        true
+                    } else {
+                        false
+                    }
+                }.focusable(),
         )
     }
 }
@@ -94,20 +99,31 @@ private fun EraserControls(
 ) {
     val shape = RoundedCornerShape(28.dp)
     Column(
-        modifier.width(320.dp).clip(shape).background(Color(0xFF222225))
-            .border(1.dp, Color.White.copy(alpha = 0.1f), shape).padding(14.dp),
+        modifier
+            .width(320.dp)
+            .clip(shape)
+            .background(Color(ERASER_PICKER_ARGB))
+            .border(1.dp, Color.White.copy(alpha = 0.1f), shape)
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().selectableGroup()
-                .background(Color(0xFF353538), CircleShape).padding(2.dp),
+            Modifier
+                .fillMaxWidth()
+                .selectableGroup()
+                .background(Color(ERASER_MODE_TRACK_ARGB), CircleShape)
+                .padding(2.dp),
         ) {
             for (tool in listOf(CanvasTool.PIXEL_ERASER, CanvasTool.ERASER)) {
                 val selected = mode == tool
                 Box(
-                    Modifier.weight(1f).height(36.dp).clip(CircleShape)
-                        .background(if (selected) Color(0xFF66666A) else Color.Transparent)
-                        .huddlePointer().selectable(selected, role = Role.RadioButton) { onMode(tool) }
+                    Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) Color(SELECTED_ERASER_MODE_ARGB) else Color.Transparent)
+                        .huddlePointer()
+                        .selectable(selected, role = Role.RadioButton) { onMode(tool) }
                         .testTag("canvas-eraser-mode-${tool.name.lowercase()}"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -125,20 +141,34 @@ private fun EraserControls(
 }
 
 @Composable
-private fun SizeRing(option: CanvasEraserSize, selected: Boolean, onClick: () -> Unit) {
+private fun SizeRing(
+    option: CanvasEraserSize,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
     val label = stringResource(Res.string.canvas_eraser_diameter, option.radiusDp * 2)
     Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(11.dp))
+        Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(11.dp))
             .background(if (selected) Color.White else Color.Transparent)
-            .huddlePointer().selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = label }.testTag("canvas-eraser-size-${option.name.lowercase()}"),
+            .huddlePointer()
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label }
+            .testTag("canvas-eraser-size-${option.name.lowercase()}"),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size((option.radiusDp + 6).dp).border(2.dp, if (selected) Color.Black else Color(0xFF858588), CircleShape))
+        Box(
+            Modifier
+                .size((option.radiusDp + ERASER_PREVIEW_DIAMETER_PADDING_DP).dp)
+                .border(2.dp, if (selected) Color.Black else Color(UNSELECTED_ERASER_PREVIEW_ARGB), CircleShape),
+        )
     }
 }
 
-private class AboveEraserPosition(private val gap: Int) : PopupPositionProvider {
+private class AboveEraserPosition(
+    private val gap: Int,
+) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -161,3 +191,9 @@ private fun EraserControlsPreview() {
         EraserControls(CanvasTool.PIXEL_ERASER, CanvasEraserSize.SMALL, {}, {})
     }
 }
+
+private const val ERASER_PICKER_ARGB = 0xFF222225
+private const val ERASER_MODE_TRACK_ARGB = 0xFF353538
+private const val SELECTED_ERASER_MODE_ARGB = 0xFF66666A
+private const val ERASER_PREVIEW_DIAMETER_PADDING_DP = 6
+private const val UNSELECTED_ERASER_PREVIEW_ARGB = 0xFF858588

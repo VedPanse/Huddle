@@ -24,13 +24,15 @@ internal class CanvasRoomBulkSender(
 
     init {
         scope.launch {
-            for (ignored in wake) mutex.withLock {
-                pending.map(::lane).distinct().filterNot { it in active }.forEach { key ->
-                    val transfer = pending.first { lane(it) == key }
-                    pending.remove(transfer)
-                    val record = Active(transfer)
-                    active[key] = record
-                    record.job = scope.launch { deliver(record) }
+            for (ignored in wake) {
+                mutex.withLock {
+                    pending.map(::lane).distinct().filterNot { it in active }.forEach { key ->
+                        val transfer = pending.first { lane(it) == key }
+                        pending.remove(transfer)
+                        val record = Active(transfer)
+                        active[key] = record
+                        record.job = scope.launch { deliver(record) }
+                    }
                 }
             }
         }
@@ -77,10 +79,14 @@ internal class CanvasRoomBulkSender(
         }
     }
 
-    private class Active(val transfer: CanvasRoomTransfer, var job: Job? = null)
+    private class Active(
+        val transfer: CanvasRoomTransfer,
+        var job: Job? = null,
+    )
 
-    private fun lane(transfer: CanvasRoomTransfer): Pair<String, Boolean> = transfer.endpoint to
-        (transfer.kind in setOf("document", "lineage", "game_document", "game_projection"))
+    private fun lane(transfer: CanvasRoomTransfer): Pair<String, Boolean> =
+        transfer.endpoint to
+            (transfer.kind in setOf("document", "lineage", "game_document", "game_projection"))
 }
 
 private const val MAX_QUEUED_TRANSFERS = 64

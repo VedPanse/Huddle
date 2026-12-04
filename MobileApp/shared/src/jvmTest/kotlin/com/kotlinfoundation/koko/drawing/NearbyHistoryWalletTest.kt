@@ -15,8 +15,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -51,8 +51,11 @@ class NearbyHistoryWalletTest {
         runComposeUiTest(effectContext = NoWalletMotion) {
             val draft = saved(0).copy(kind = CanvasSavedWorkKind.DRAFT)
             setContent { WalletFixture(walletState(listOf(draft, saved(1))), {}) }
-            val marker = onNodeWithContentDescription("Private draft", useUnmergedTree = true)
-                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val marker =
+                onNodeWithContentDescription("Private draft", useUnmergedTree = true)
+                    .assertIsDisplayed()
+                    .fetchSemanticsNode()
+                    .boundsInRoot
             val next = onNodeWithTag("saved-canvas-board-1").fetchSemanticsNode().boundsInRoot
             assertTrue(marker.bottom <= next.top)
         }
@@ -61,12 +64,16 @@ class NearbyHistoryWalletTest {
     fun `a narrow desktop keeps side by side grid cards by default`() =
         runComposeUiTest(effectContext = NoWalletMotion) {
             setContent {
-                AppTheme { HuddleTheme {
-                    OrbitalNearbyScene(
-                        walletState(listOf(saved(0), saved(1))), {}, Modifier.size(390.dp, 844.dp),
-                        grid = rememberLazyGridState(initialFirstVisibleItemIndex = 1),
-                    )
-                } }
+                AppTheme {
+                    HuddleTheme {
+                        OrbitalNearbyScene(
+                            walletState(listOf(saved(0), saved(1))),
+                            {},
+                            Modifier.size(390.dp, 844.dp),
+                            grid = rememberLazyGridState(initialFirstVisibleItemIndex = 1),
+                        )
+                    }
+                }
             }
             val first = onNodeWithTag("saved-canvas-board-0").fetchSemanticsNode().boundsInRoot
             val next = onNodeWithTag("saved-canvas-board-1").fetchSemanticsNode().boundsInRoot
@@ -83,11 +90,14 @@ class NearbyHistoryWalletTest {
             onNodeWithTag("saved-canvas-board-0").performTouchInput { click(Offset(center.x, 28f)) }
             onNodeWithTag("saved-canvas-board-1").performTouchInput { click(Offset(center.x, 28f)) }
             onNodeWithTag("saved-huddle-older").performTouchInput { click(center) }
-            assertEquals(listOf(
-                HuddleUiEvent.SavedCanvasSelected("board-0"),
-                HuddleUiEvent.SavedCanvasSelected("board-1"),
-                HuddleUiEvent.HistorySelected("older"),
-            ), events)
+            assertEquals(
+                listOf(
+                    HuddleUiEvent.SavedCanvasSelected("board-0"),
+                    HuddleUiEvent.SavedCanvasSelected("board-1"),
+                    HuddleUiEvent.HistorySelected("older"),
+                ),
+                events,
+            )
         }
 
     @Test
@@ -122,8 +132,9 @@ class NearbyHistoryWalletTest {
     fun `duplicate legacy records stay excluded and both page actions follow the complete wallet`() =
         runComposeUiTest(effectContext = NoWalletMotion) {
             val events = mutableListOf<HuddleUiEvent>()
-            val state = walletState(listOf(saved(0)), listOf(legacy("board-0"), legacy("older")))
-                .copy(hasMoreCanvases = true, hasMoreHistory = true)
+            val state =
+                walletState(listOf(saved(0)), listOf(legacy("board-0"), legacy("older")))
+                    .copy(hasMoreCanvases = true, hasMoreHistory = true)
             setContent { WalletFixture(state, events::add) }
             onNodeWithTag("saved-huddle-board-0").assertDoesNotExist()
             onNodeWithTag("saved-huddle-older").assertIsDisplayed()
@@ -138,7 +149,11 @@ class NearbyHistoryWalletTest {
             val longTitle = "Everyone from our Wednesday evening sketching huddle"
             val state = walletState(listOf(saved(0).copy(title = longTitle), saved(1)))
             setContent { WalletFixture(state, {}, fontScale = 1.3f) }
-            val title = onNodeWithTag("history-card-title-board-0", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val title =
+                onNodeWithTag(
+                    "history-card-title-board-0",
+                    useUnmergedTree = true,
+                ).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val first = onNodeWithTag("saved-canvas-board-0").fetchSemanticsNode().boundsInRoot
             val next = onNodeWithTag("saved-canvas-board-1").fetchSemanticsNode().boundsInRoot
             assertTrue(title.top >= first.top && title.bottom <= next.top, "A title must fit inside its exposed wallet header.")
@@ -155,26 +170,46 @@ class NearbyHistoryWalletTest {
         history = history,
     )
 
-    private fun saved(index: Int) = CanvasSavedWorkSummary(
-        id = "board-$index", title = "Sketches $index", kind = CanvasSavedWorkKind.HUDDLE, ownerId = "ved",
-        participants = listOf(Participant("ved", "Ved")), elementCount = 0,
-        startedAtEpochMillis = 0, updatedAtEpochMillis = index + 1L, preview = CanvasDocument(),
-    )
+    private fun saved(index: Int) =
+        CanvasSavedWorkSummary(
+            id = "board-$index",
+            title = "Sketches $index",
+            kind = CanvasSavedWorkKind.HUDDLE,
+            ownerId = "ved",
+            participants = listOf(Participant("ved", "Ved")),
+            elementCount = 0,
+            startedAtEpochMillis = 0,
+            updatedAtEpochMillis = index + 1L,
+            preview = CanvasDocument(),
+        )
 
-    private fun legacy(id: String) = HuddleHistorySummary(
-        id = id, title = "Earlier sketches", participants = listOf(Participant("ved", "Ved")),
-        preview = DrawingBoard(), strokeCount = 0, startedAtEpochMillis = 0, updatedAtEpochMillis = 1,
-    )
+    private fun legacy(id: String) =
+        HuddleHistorySummary(
+            id = id,
+            title = "Earlier sketches",
+            participants = listOf(Participant("ved", "Ved")),
+            preview = DrawingBoard(),
+            strokeCount = 0,
+            startedAtEpochMillis = 0,
+            updatedAtEpochMillis = 1,
+        )
 }
 
 @Composable
-private fun WalletFixture(state: HuddleUiState, onEvent: (HuddleUiEvent) -> Unit, fontScale: Float = 1f) {
+private fun WalletFixture(
+    state: HuddleUiState,
+    onEvent: (HuddleUiEvent) -> Unit,
+    fontScale: Float = 1f,
+) {
     CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
         AppTheme {
             HuddleTheme {
                 OrbitalNearbyScene(
-                    state, onEvent, Modifier.size(390.dp, 844.dp),
-                    grid = rememberLazyGridState(initialFirstVisibleItemIndex = 1), walletHistory = true,
+                    state,
+                    onEvent,
+                    Modifier.size(390.dp, 844.dp),
+                    grid = rememberLazyGridState(initialFirstVisibleItemIndex = 1),
+                    walletHistory = true,
                 )
             }
         }

@@ -6,7 +6,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
 /** Clears only the most recent native failure after matching recovery evidence, under repository ownership. */
-internal class NearbyDiscoveryErrors(private val people: MutableStateFlow<NearbyPeopleState>) {
+internal class NearbyDiscoveryErrors(
+    private val people: MutableStateFlow<NearbyPeopleState>,
+) {
     private var failure: NearbyTransportEvent.Failure? = null
 
     fun record(event: NearbyTransportEvent.Failure) {

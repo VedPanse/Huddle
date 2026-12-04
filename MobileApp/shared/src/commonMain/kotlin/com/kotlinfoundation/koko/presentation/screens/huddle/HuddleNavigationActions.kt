@@ -1,7 +1,7 @@
 package com.kotlinfoundation.koko.presentation.screens.huddle
 
-import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import com.kotlinfoundation.koko.data.repository.NearbyRoomRepository
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import com.kotlinfoundation.koko.presentation.canvas.HuddleCanvasRuntime
 import com.kotlinfoundation.koko.presentation.screens.huddlegroup.HuddleGroupCoordinator
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +33,12 @@ internal class HuddleNavigationActions(
             }
 
             HuddleUiEvent.OpenCanvas -> {
-                if (uiState.value.canOpenCanvas || nearby?.peopleState?.value?.activity?.phase == NearbyActivityPhase.CANVAS) {
+                if (uiState.value.canOpenCanvas || nearby
+                        ?.peopleState
+                        ?.value
+                        ?.activity
+                        ?.phase == NearbyActivityPhase.CANVAS
+                ) {
                     canvas.openLive()
                     input.update { it.copy(isPrivateCanvas = false) }
                     changeStage(HuddleStage.CANVAS)

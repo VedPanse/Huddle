@@ -62,9 +62,18 @@ internal class HuddleConnectionActions(
 
     private suspend fun leave(next: HuddleUiEvent.LeaveAndInvite?): Result<Unit> {
         val directory = nearby
+
         fun requireCurrentActivity() {
-            if (next != null) require(directory?.peopleState?.value?.activity?.id == next.activityId) {
-                "The current huddle changed. Choose a person again."
+            if (next != null) {
+                require(
+                    directory
+                        ?.peopleState
+                        ?.value
+                        ?.activity
+                        ?.id == next.activityId,
+                ) {
+                    "The current huddle changed. Choose a person again."
+                }
             }
         }
         requireCurrentActivity()

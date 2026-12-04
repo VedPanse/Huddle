@@ -114,14 +114,14 @@ internal class NearbyGroupStart(
         person: NearbyPerson,
     ) {
         val pending = NearbyInvitations.Pending(uuid4().toString(), person.endpointId, activityId, person)
-        invitations.offer(pending)
+        invitations.outbox.offer(pending)
         directory.send(person.endpointId, ActivityInviteRequest(pending.id, activityId))
-        invitations.sent(pending.id)
+        invitations.outbox.sent(pending.id)
     }
 
     internal suspend fun rollback(activityId: String) =
         withContext(NonCancellable) {
-            val pending = invitations.outgoing.filter { it.activityId == activityId }
+            val pending = invitations.outbox.pending.filter { it.activityId == activityId }
             try {
                 withTimeoutOrNull(ROLLBACK_DEADLINE_MILLIS.milliseconds) {
                     pending.forEach { invitation ->
@@ -132,7 +132,7 @@ internal class NearbyGroupStart(
                     }
                 }
             } finally {
-                pending.forEach { invitations.removeOutgoing(it.id) }
+                pending.forEach { invitations.outbox.remove(it.id) }
                 canvas.discardUnopened()
             }
         }

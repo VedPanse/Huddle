@@ -19,11 +19,15 @@ dependencies {
 // Keep its build outside shared compilation so headless tests never need Swift or Bluetooth.
 val hostIsMac = System.getProperty("os.name").lowercase().contains("mac")
 val nativeHelperDirectory = rootProject.layout.projectDirectory.dir("nearby-macos")
-val macSigningIdentity = providers.environmentVariable("HUDDLE_MAC_SIGNING_IDENTITY").orElse(
-    providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.map { text ->
-        Properties().apply { load(text.reader()) }.getProperty("huddle.macSigningIdentity", "")
-    },
-).getOrElse("").trim()
+val macSigningIdentity =
+    providers
+        .environmentVariable("HUDDLE_MAC_SIGNING_IDENTITY")
+        .orElse(
+            providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.map { text ->
+                Properties().apply { load(text.reader()) }.getProperty("huddle.macSigningIdentity", "")
+            },
+        ).getOrElse("")
+        .trim()
 val buildNearbyMacHelper by tasks.registering(Exec::class) {
     group = "compose desktop"
     description = "Builds and signs Huddle's local macOS Bluetooth helper."
@@ -114,8 +118,15 @@ tasks.matching { it.name in setOf("createDistributable", "createReleaseDistribut
                         "HuddleNearbyHelper.app/Contents/MacOS/huddle-nearby-bridge",
                 ).get()
                 .asFile
-        val appBundle = layout.buildDirectory.dir("compose/binaries/$distribution/app/Huddle.app").get().asFile
-        val developmentSigner = rootProject.layout.projectDirectory.file("scripts/sign_macos_dev.sh").asFile
+        val appBundle =
+            layout.buildDirectory
+                .dir("compose/binaries/$distribution/app/Huddle.app")
+                .get()
+                .asFile
+        val developmentSigner =
+            rootProject.layout.projectDirectory
+                .file("scripts/sign_macos_dev.sh")
+                .asFile
         val developmentIdentity = macSigningIdentity
         inputs.property("macSigningIdentity", developmentIdentity)
         inputs.file(developmentSigner)
@@ -126,8 +137,10 @@ tasks.matching { it.name in setOf("createDistributable", "createReleaseDistribut
                 "Could not make the bundled Huddle nearby helper executable."
             }
             if (developmentIdentity.isNotEmpty()) {
-                val signing = ProcessBuilder("/bin/bash", developmentSigner.absolutePath, appBundle.absolutePath, developmentIdentity)
-                    .inheritIO().start()
+                val signing =
+                    ProcessBuilder("/bin/bash", developmentSigner.absolutePath, appBundle.absolutePath, developmentIdentity)
+                        .inheritIO()
+                        .start()
                 check(signing.waitFor() == 0) { "Could not sign Huddle with the configured development identity." }
             }
         }

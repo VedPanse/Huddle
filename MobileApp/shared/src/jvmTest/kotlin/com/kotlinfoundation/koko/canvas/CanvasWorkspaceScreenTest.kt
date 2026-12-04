@@ -7,19 +7,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -34,7 +34,6 @@ import com.kotlinfoundation.koko.presentation.components.canvas.CanvasWidgetCard
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasZoomCard
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleTheme
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasEditAction
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameAction
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
@@ -44,6 +43,7 @@ import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWork
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceScreen
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceSharedState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,12 +58,13 @@ class CanvasWorkspaceScreenTest {
         runComposeUiTest {
             val events = mutableListOf<CanvasWorkspaceUiEvent>()
             val element = CanvasElement("art", "host", CanvasBounds(-1024.0, -1024.0, 4096.0, 4096.0), CanvasContent.Text("Artwork"))
-            val state = CanvasWorkspaceUiState(
-                shared = CanvasWorkspaceSharedState(document = CanvasDocument(elements = listOf(element)), isConnected = true),
-                viewport = CanvasViewport(width = 390.0, height = 844.0),
-                tool = CanvasTool.SELECT,
-                selection = setOf(element.id),
-            )
+            val state =
+                CanvasWorkspaceUiState(
+                    shared = CanvasWorkspaceSharedState(document = CanvasDocument(elements = listOf(element)), isConnected = true),
+                    viewport = CanvasViewport(width = 390.0, height = 844.0),
+                    tool = CanvasTool.SELECT,
+                    selection = setOf(element.id),
+                )
             setContent { CanvasWorkspaceScreen(state, events::add, Modifier.size(390.dp, 844.dp)) }
             onNodeWithText("Size").performScrollTo().performClick()
             onNodeWithText("Larger").assertIsDisplayed().performClick()
@@ -262,8 +263,11 @@ class CanvasWorkspaceScreenTest {
                 CanvasWorkspaceScreen(state, editor::onUiEvent)
             }
             mainClock.advanceTimeBy(250)
-            fun top(tool: String) = onNodeWithTag("canvas-instrument-art-$tool", useUnmergedTree = true)
-                .fetchSemanticsNode().boundsInRoot.top
+
+            fun top(tool: String) =
+                onNodeWithTag("canvas-instrument-art-$tool", useUnmergedTree = true)
+                    .fetchSemanticsNode()
+                    .boundsInRoot.top
             val raised = top("draw")
             val resting = top("pen")
             assertTrue(raised < resting)

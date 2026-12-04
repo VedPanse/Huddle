@@ -1,6 +1,5 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
-import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
@@ -64,8 +64,10 @@ internal fun CanvasEditableTitle(
     if (editing != null) {
         InlineTitleInput(title, onFinish = { input ->
             original = null
-            if (input != null && input != editing && (editing.isNotEmpty() || input != title) && CanvasDocument.isValidTitle(input)) {
-                onEvent(CanvasWorkspaceUiEvent.RenameHuddle(input, expectedTitle = editing))
+            if (input != null && input != editing) {
+                if ((editing.isNotEmpty() || input != title) && CanvasDocument.isValidTitle(input)) {
+                    onEvent(CanvasWorkspaceUiEvent.RenameHuddle(input, expectedTitle = editing))
+                }
             }
         })
         return
@@ -85,10 +87,12 @@ internal fun CanvasEditableTitle(
             }
         }
         var anchor by remember { mutableStateOf(IntRect.Zero) }
-        Box(Modifier.onGloballyPositioned {
-            val bounds = it.boundsInWindow()
-            anchor = IntRect(bounds.left.roundToInt(), bounds.top.roundToInt(), bounds.right.roundToInt(), bounds.bottom.roundToInt())
-        }) {
+        Box(
+            Modifier.onGloballyPositioned {
+                val bounds = it.boundsInWindow()
+                anchor = IntRect(bounds.left.roundToInt(), bounds.top.roundToInt(), bounds.right.roundToInt(), bounds.bottom.roundToInt())
+            },
+        ) {
             CanvasChromeTapTarget(
                 "$title, $more",
                 { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MORE)) },
@@ -96,7 +100,7 @@ internal fun CanvasEditableTitle(
                 enabled = !state.shared.isOpening,
                 selected = state.panel == CanvasPanel.MORE,
             ) {
-                Box(Modifier.size(20.dp).background(Color(0xFF29292C), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(20.dp).background(Color(TITLE_MENU_INDICATOR_ARGB), CircleShape), contentAlignment = Alignment.Center) {
                     CanvasChromeGlyph(CanvasChromeIcon.CHEVRON_DOWN, Color.LightGray, Modifier.size(12.dp))
                 }
             }
@@ -109,11 +113,15 @@ internal fun CanvasEditableTitle(
 }
 
 @Composable
-private fun InlineTitleInput(title: String, onFinish: (String?) -> Unit) {
+private fun InlineTitleInput(
+    title: String,
+    onFinish: (String?) -> Unit,
+) {
     var value by remember { mutableStateOf(TextFieldValue(title, TextRange(0, title.length))) }
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
+
     fun finish(save: Boolean) {
         if (finished) return
         finished = true
@@ -123,15 +131,23 @@ private fun InlineTitleInput(title: String, onFinish: (String?) -> Unit) {
         BasicTextField(
             value = value,
             onValueChange = { if (it.text.length <= CanvasDocument.MAX_TITLE_LENGTH) value = it },
-            modifier = Modifier.widthIn(max = 126.dp).weight(1f, fill = false).focusRequester(focus).onFocusChanged {
-                if (focused && !it.isFocused) finish(true)
-                focused = it.isFocused
-            }.onPreviewKeyEvent {
-                if (it.type == KeyEventType.KeyDown && (it.key == Key.Enter || it.key == Key.Escape)) {
-                    finish(it.key == Key.Enter)
-                    true
-                } else false
-            }.onKeyEvent { true }.testTag("canvas-name-input"),
+            modifier =
+                Modifier
+                    .widthIn(max = 126.dp)
+                    .weight(1f, fill = false)
+                    .focusRequester(focus)
+                    .onFocusChanged {
+                        if (focused && !it.isFocused) finish(true)
+                        focused = it.isFocused
+                    }.onPreviewKeyEvent {
+                        if (it.type == KeyEventType.KeyDown && (it.key == Key.Enter || it.key == Key.Escape)) {
+                            finish(it.key == Key.Enter)
+                            true
+                        } else {
+                            false
+                        }
+                    }.onKeyEvent { true }
+                    .testTag("canvas-name-input"),
             singleLine = true,
             textStyle = titleStyle,
             cursorBrush = SolidColor(Color.White),
@@ -142,3 +158,5 @@ private fun InlineTitleInput(title: String, onFinish: (String?) -> Unit) {
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
+
+private const val TITLE_MENU_INDICATOR_ARGB = 0xFF29292C

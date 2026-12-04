@@ -23,6 +23,13 @@ internal object CompactInkOperationPacket {
     fun encode(message: NearbyMessage): ByteArray? {
         if (message !is CanvasOperationRequest || !message.compactInk) return null
         val scope = message.submittedInk
+        val output = header(message)
+        val encoded = output.writeInkId(message.activityId) && output.writeScope(scope) && output.writeOperation(message)
+        return if (encoded) output.readByteArray() else null
+    }
+
+    private fun header(message: CanvasOperationRequest): Buffer {
+        val scope = message.submittedInk
         var flags = if (message.requestAck) ACK else 0
         if (scope != null) flags = flags or SCOPED
         if (scope?.withdrawn == true) flags = flags or WITHDRAWN
@@ -31,22 +38,38 @@ internal object CompactInkOperationPacket {
         output.writeByte(MAGIC.toByte())
         output.writeByte(VERSION.toByte())
         output.writeByte(flags.toByte())
-        if (!output.writeInkId(message.activityId)) return null
+        return output
+    }
+
+    private fun Buffer.writeScope(scope: CanvasSubmittedInkScope?): Boolean {
         if (scope != null) {
-            if (!output.writeInkId(scope.documentId) || !output.writeInkId(scope.authorId) || !output.writeInkId(scope.streamId)) return null
-            output.writeLong(scope.generation)
+            if (!writeInkId(scope.documentId) || !writeInkId(scope.authorId) ||
+                !writeInkId(scope.streamId)
+            ) {
+                return false
+            }
+            writeLong(scope.generation)
         }
-        if (scope?.withdrawn == true) {
-            if (!output.writeInkId(message.operation)) return null
-        } else {
-            if (message.operation.length !in 1..CanvasLimits.MAX_OPERATION_BYTES) return null
-            val operation = CanvasDocumentCodec.decodeOperation(message.operation)
-            val element = (operation.command as? CanvasCommand.Add)?.element ?: return null
-            if (element.content !is CanvasContent.Ink || !output.writeInkId(operation.id) || !output.writeInkId(element.id)) return null
-            output.writeLong(operation.generation)
-            if (!output.writeInkGeometry(element, exact = true)) return null
-        }
-        return output.readByteArray()
+        return true
+    }
+
+    private fun Buffer.writeOperation(message: CanvasOperationRequest): Boolean {
+        if (message.submittedInk?.withdrawn == true) return writeInkId(message.operation)
+        val operation = message.inkOperation()
+        return if (operation == null) false else writeInkAdd(operation)
+    }
+
+    private fun Buffer.writeInkAdd(operation: CanvasOperation): Boolean {
+        val element = (operation.command as CanvasCommand.Add).element
+        if (!writeInkId(operation.id) || !writeInkId(element.id)) return false
+        writeLong(operation.generation)
+        return writeInkGeometry(element, exact = true)
+    }
+
+    private fun CanvasOperationRequest.inkOperation(): CanvasOperation? {
+        if (operation.length !in 1..CanvasLimits.MAX_OPERATION_BYTES) return null
+        val decoded = CanvasDocumentCodec.decodeOperation(operation)
+        return decoded.takeIf { (it.command as? CanvasCommand.Add)?.element?.content is CanvasContent.Ink }
     }
 
     fun decode(bytes: ByteArray): CanvasOperationRequest {
@@ -57,18 +80,29 @@ internal object CompactInkOperationPacket {
         require(flags in 0..(ACK or SCOPED or WITHDRAWN or ORIGIN))
         require(flags and SCOPED != 0 || flags and (WITHDRAWN or ORIGIN) == 0)
         val activity = requireNotNull(input.readInkId())
-        val scope = if (flags and SCOPED == 0) null else CanvasSubmittedInkScope(
-            documentId = requireNotNull(input.readInkId()), authorId = requireNotNull(input.readInkId()),
-            streamId = requireNotNull(input.readInkId()), generation = input.readLong(),
-            withdrawn = flags and WITHDRAWN != 0, origin = flags and ORIGIN != 0,
-        )
+        val scope =
+            if (flags and SCOPED == 0) {
+                null
+            } else {
+                CanvasSubmittedInkScope(
+                    documentId = requireNotNull(input.readInkId()),
+                    authorId = requireNotNull(input.readInkId()),
+                    streamId = requireNotNull(input.readInkId()),
+                    generation = input.readLong(),
+                    withdrawn = flags and WITHDRAWN != 0,
+                    origin = flags and ORIGIN != 0,
+                )
+            }
         val operationId = requireNotNull(input.readInkId())
-        val encoded = if (scope?.withdrawn == true) operationId else {
-            val elementId = requireNotNull(input.readInkId())
-            val generation = input.readLong()
-            val element = input.readInkGeometry(elementId, exact = true)
-            CanvasDocumentCodec.encodeOperation(CanvasOperation(operationId, generation, CanvasCommand.Add(element)))
-        }
+        val encoded =
+            if (scope?.withdrawn == true) {
+                operationId
+            } else {
+                val elementId = requireNotNull(input.readInkId())
+                val generation = input.readLong()
+                val element = input.readInkGeometry(elementId, exact = true)
+                CanvasDocumentCodec.encodeOperation(CanvasOperation(operationId, generation, CanvasCommand.Add(element)))
+            }
         require(input.exhausted()) { "Unexpected data in ink operation." }
         return CanvasOperationRequest(activity, encoded, requestAck = flags and ACK != 0, submittedInk = scope)
     }

@@ -6,11 +6,9 @@ import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddKind
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTextEditor
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameScoreUiState
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameUiState
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasRuler
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPersonUiState
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasRuler
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTextEditor
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasTool
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasViewport
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceScreen
@@ -121,7 +119,7 @@ private fun CanvasRulerPreview() {
     CanvasWorkspaceScreen(
         state.copy(
             viewport = state.viewport.copy(width = 820.0, height = 600.0),
-            ruler = CanvasRuler(center = CanvasPoint(410.0, 340.0), angleDegrees = 11.0),
+            ruler = CanvasRuler(center = CanvasPoint(PREVIEW_RULER_CENTER_X, PREVIEW_RULER_CENTER_Y), angleDegrees = 11.0),
             drawModeEnabled = true,
         ),
         {},
@@ -152,49 +150,5 @@ private fun CanvasWorkspaceEmptyDesktopPreview() {
     CanvasWorkspaceScreen(state.copy(shared = state.shared.copy(document = CanvasDocument())), {})
 }
 
-internal fun canvasWorkspaceGamePreviewState(): CanvasWorkspaceUiState {
-    val state = canvasWorkspacePreviewState(true)
-    val game =
-        CanvasGameUiState(
-            "game",
-            document =
-                CanvasDocument(
-                    "game",
-                    revision = 1,
-                    elements =
-                        listOf(
-                            state.shared.document.elements
-                                .first { it.id == "ink" },
-                        ),
-                ),
-            artistId = "alex",
-            secretWord = "mountain",
-            turn = 1,
-            joinedPersonIds =
-                setOf(
-                    "alex",
-                    "mia",
-                    "sam",
-                ),
-            isStarted = true,
-            scores =
-                listOf(
-                    CanvasGameScoreUiState(
-                        "alex",
-                        "Alex",
-                        100,
-                    ),
-                    CanvasGameScoreUiState(
-                        "mia",
-                        "Mia",
-                        80,
-                    ),
-                    CanvasGameScoreUiState(
-                        "sam",
-                        "Sam",
-                        60,
-                    ),
-                ),
-        )
-    return state.copy(shared = state.shared.copy(games = listOf(game)), activeGameId = "game")
-}
+private const val PREVIEW_RULER_CENTER_X = 410.0
+private const val PREVIEW_RULER_CENTER_Y = 340.0

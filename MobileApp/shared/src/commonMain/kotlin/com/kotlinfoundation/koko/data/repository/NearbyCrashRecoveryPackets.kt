@@ -168,21 +168,7 @@ internal class NearbyCrashRecoveryPackets(
             }
 
             incoming != null && !incoming.persisting -> {
-                val parts = requireNotNull(incoming.parts)
-                val before = parts.receivedParts
-                val encoded = parts.accept(message)
-                val ballot = CanvasRecoveryBallot(incoming.message.round, incoming.message.candidateId)
-                if (parts.receivedParts > before && ballot == context.promisedBallot) {
-                    if (incoming.message.adoption) context.remoteCampaign.progress(ballot, nowMillis())
-                    if (person.profile.id == context.leaderProfileId) {
-                        context.lastLeaderContact = nowMillis()
-                        context.lastProposalProgress = nowMillis()
-                    }
-                }
-                encoded?.let {
-                    incoming.persisting = true
-                    launchRecovery { acceptor.payload(context, incoming, it) }
-                }
+                acceptProposalPart(context, person, incoming, message)
             }
 
             fetch != null -> {
@@ -190,6 +176,29 @@ internal class NearbyCrashRecoveryPackets(
                 if (fetch.parts == null) fetch.parts = NearbyCrashRecoveryParts(null, fetch.sha256)
                 fetch.parts?.accept(message)?.let { fetch.complete.complete(it) }
             }
+        }
+    }
+
+    private fun acceptProposalPart(
+        context: NearbyCrashRecoveryContext,
+        person: NearbyPerson,
+        incoming: NearbyCrashRecoveryIncoming,
+        message: RecoveryPart,
+    ) = with(owner) {
+        val parts = requireNotNull(incoming.parts)
+        val before = parts.receivedParts
+        val encoded = parts.accept(message)
+        val ballot = CanvasRecoveryBallot(incoming.message.round, incoming.message.candidateId)
+        if (parts.receivedParts > before && ballot == context.promisedBallot) {
+            if (incoming.message.adoption) context.remoteCampaign.progress(ballot, nowMillis())
+            if (person.profile.id == context.leaderProfileId) {
+                context.lastLeaderContact = nowMillis()
+                context.lastProposalProgress = nowMillis()
+            }
+        }
+        encoded?.let {
+            incoming.persisting = true
+            launchRecovery { acceptor.payload(context, incoming, it) }
         }
     }
 
@@ -249,7 +258,10 @@ internal class NearbyCrashRecoveryPackets(
             val ballot = context.promisedBallot?.takeIf { it.candidateId == person.profile.id }
             launchRecovery {
                 sendParts(
-                    context, person.profile.id, message.requestId, row.acceptedValueJson,
+                    context,
+                    person.profile.id,
+                    message.requestId,
+                    row.acceptedValueJson,
                     onProgress = { ballot?.let { context.remoteCampaign.progress(it, nowMillis()) } },
                 )
             }

@@ -52,7 +52,10 @@ internal object MacNearbyLineProtocol {
         }
     }
 
-    fun decode(line: ByteArray, onDelivered: (String, String?) -> Unit = { _, _ -> }): NearbyTransportEvent? {
+    fun decode(
+        line: ByteArray,
+        onDelivered: (String, String?) -> Unit = { _, _ -> },
+    ): NearbyTransportEvent? {
         require(line.size <= MAX_LINE_BYTES)
         val text =
             Charsets.UTF_8
@@ -62,41 +65,59 @@ internal object MacNearbyLineProtocol {
                 .decode(ByteBuffer.wrap(line))
                 .toString()
         val response = json.decodeFromString<NativeBridgeResponse>(text)
-        if (response.type == "ready") {
-            require(response.mode == "ble" && response.revision == SDK_REVISION && response.deliveryAck == true) {
-                "Incompatible nearby helper."
+        return when (response.type) {
+            "ready" -> {
+                require(response.mode == "ble" && response.revision == SDK_REVISION && response.deliveryAck == true) {
+                    "Incompatible nearby helper."
+                }
+                null
             }
-            return null
+
+            "send-result" -> {
+                val requestId = requireNotNull(response.requestId)
+                require(requestId.length == UUID_TEXT_LENGTH && UUID.fromString(requestId).toString() == requestId)
+                onDelivered(requestId, response.message?.take(MAX_ERROR_CHARACTERS))
+                null
+            }
+
+            else -> {
+                decodeEvent(response)
+            }
         }
-        if (response.type == "send-result") {
-            val requestId = requireNotNull(response.requestId)
-            require(requestId.length == 36 && UUID.fromString(requestId).toString() == requestId)
-            onDelivered(requestId, response.message?.take(MAX_ERROR_CHARACTERS))
-            return null
-        }
-        return decodeEvent(response)
     }
 
-    private fun decodeEvent(response: NativeBridgeResponse): NearbyTransportEvent {
-        if (response.type == "discovery-ready") return NearbyTransportEvent.DiscoveryReady
-        if (response.type == "discovery-state") {
-            return NearbyTransportEvent.DiscoveryStateChanged(
-                requireNotNull(response.generation),
-                NearbyDiscoveryPhase.valueOf(requireNotNull(response.phase)),
-                response.message?.take(MAX_ERROR_CHARACTERS),
-                response.discoveryRetryable,
-            )
+    private fun decodeEvent(response: NativeBridgeResponse): NearbyTransportEvent =
+        when (response.type) {
+            "discovery-ready" -> {
+                NearbyTransportEvent.DiscoveryReady
+            }
+
+            "discovery-state" -> {
+                NearbyTransportEvent.DiscoveryStateChanged(
+                    requireNotNull(response.generation),
+                    NearbyDiscoveryPhase.valueOf(requireNotNull(response.phase)),
+                    response.message?.take(MAX_ERROR_CHARACTERS),
+                    response.discoveryRetryable,
+                )
+            }
+
+            "failure" -> {
+                NearbyTransportEvent.Failure(
+                    response.message?.take(MAX_ERROR_CHARACTERS)?.takeIf(String::isNotBlank) ?: "Nearby Bluetooth failed.",
+                    response.endpoint?.also(::requireValidMacNearbyEndpoint),
+                    response.discoveryStopped,
+                    response.discoveryRetryable,
+                    safeMacNearbyErrorDomain(response.nativeDomain),
+                    response.nativeCode,
+                )
+            }
+
+            else -> {
+                decodeEndpointEvent(response)
+            }
         }
-        if (response.type == "failure") {
-            return NearbyTransportEvent.Failure(
-                response.message?.take(MAX_ERROR_CHARACTERS)?.takeIf(String::isNotBlank) ?: "Nearby Bluetooth failed.",
-                response.endpoint?.also(::requireValidMacNearbyEndpoint),
-                response.discoveryStopped,
-                response.discoveryRetryable,
-                safeMacNearbyErrorDomain(response.nativeDomain),
-                response.nativeCode,
-            )
-        }
+
+    private fun decodeEndpointEvent(response: NativeBridgeResponse): NearbyTransportEvent {
         val endpoint = requireNotNull(response.endpoint).also(::requireValidMacNearbyEndpoint)
         return when (response.type) {
             "found" -> {
@@ -173,21 +194,26 @@ private data class NativeBridgeResponse(
 )
 
 /** Only fixed OS/SDK namespaces may enter diagnostics; unknown domain text is never retained. */
-internal fun safeMacNearbyErrorDomain(domain: String?): String? = domain?.takeIf {
-    it.length <= 64 && it in MAC_NEARBY_ERROR_DOMAINS
-}
+internal fun safeMacNearbyErrorDomain(domain: String?): String? =
+    domain?.takeIf {
+        it.length <= MAX_ERROR_DOMAIN_LENGTH && it in MAC_NEARBY_ERROR_DOMAINS
+    }
 
-private val MAC_NEARBY_ERROR_DOMAINS = setOf(
-    "com.google.nearby.connections.error",
-    "com.google.nearby.ble.error",
-    "CBErrorDomain",
-    "CBATTErrorDomain",
-    "NSCocoaErrorDomain",
-    "NSPOSIXErrorDomain",
-)
+private val MAC_NEARBY_ERROR_DOMAINS =
+    setOf(
+        "com.google.nearby.connections.error",
+        "com.google.nearby.ble.error",
+        "CBErrorDomain",
+        "CBATTErrorDomain",
+        "NSCocoaErrorDomain",
+        "NSPOSIXErrorDomain",
+    )
 
 private const val MAX_ENDPOINT_BYTES = 128
 private const val INITIAL_LINE_CAPACITY = 1_024
 private const val MAX_ERROR_CHARACTERS = 512
 private const val BASE64_INPUT_BLOCK_BYTES = 3
 private const val BASE64_OUTPUT_BLOCK_CHARACTERS = 4
+
+private const val UUID_TEXT_LENGTH = 36
+private const val MAX_ERROR_DOMAIN_LENGTH = 64

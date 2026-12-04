@@ -1,6 +1,5 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
-import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kotlinfoundation.koko.domain.model.PeerProfile
+import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyInvitationStatus
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.nearby_connect_person
@@ -159,8 +159,9 @@ private fun canInvokeInvitationAction(
     action: HuddleUiEvent?,
 ): Boolean {
     if (state.isWorking || action == null) return false
-    if (state.nearby?.activity?.phase == NearbyActivityPhase.CANVAS) return !person.pending
-    return if (action is HuddleUiEvent.RemoveWaitingInvitee) {
+    return if (state.nearby?.activity?.phase == NearbyActivityPhase.CANVAS) {
+        !person.pending
+    } else if (action is HuddleUiEvent.RemoveWaitingInvitee) {
         person.status != NearbyInvitationStatus.SENDING
     } else {
         !person.pending && !person.joined && (!state.hasRoom || state.room.isHost)

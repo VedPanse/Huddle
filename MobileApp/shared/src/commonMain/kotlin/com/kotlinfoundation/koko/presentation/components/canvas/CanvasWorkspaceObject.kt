@@ -27,9 +27,9 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasViewport
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
-import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasViewport
 import kotlin.math.roundToInt
 
 @Composable
@@ -44,7 +44,10 @@ internal fun CanvasObject(
             CanvasStaticObject(element, state.viewport, density)
             return
         }
-        else -> Unit
+
+        else -> {
+            Unit
+        }
     }
     val camera = state.viewport
     val position = camera.screenAt(CanvasPoint(x = element.bounds.x, y = element.bounds.y))
@@ -62,6 +65,18 @@ internal fun CanvasObject(
                 .size(width.coerceIn(0.01, 100_000.0).dp, height.coerceIn(0.01, 100_000.0).dp)
                 .graphicsLayer { rotationZ = element.rotationDegrees.toFloat() }
         }
+    CanvasInteractiveObject(element, state, onEvent, density, modifier)
+}
+
+@Composable
+private fun CanvasInteractiveObject(
+    element: CanvasElement,
+    state: CanvasWorkspaceUiState,
+    onEvent: (CanvasWorkspaceUiEvent) -> Unit,
+    density: Float,
+    modifier: Modifier,
+) {
+    val camera = state.viewport
     when (val content = element.content) {
         is CanvasContent.Ink -> {
             CanvasCachedInk(element.id, content, (camera.zoom * density).toFloat(), modifier)
@@ -85,7 +100,14 @@ internal fun CanvasObject(
 
         is CanvasContent.Photo -> {
             val local = state.photoPreview?.takeIf { it.matches(state, element) }?.adjustments
-            val anchor = if (state.panel == CanvasPanel.PHOTO && element.id in state.selection) modifier.canvasMenuAnchor(CanvasPanel.PHOTO) else modifier
+            val anchor =
+                if (state.panel == CanvasPanel.PHOTO &&
+                    element.id in state.selection
+                ) {
+                    modifier.canvasMenuAnchor(CanvasPanel.PHOTO)
+                } else {
+                    modifier
+                }
             CanvasPhotoObject(if (local == null) content else content.copy(adjustments = local), anchor, camera.zoom, state)
         }
 
@@ -115,18 +137,26 @@ internal fun CanvasObject(
 
 /** Unrelated ink/cursor/chrome state never enters the accepted-object composition boundary. */
 @Composable
-private fun CanvasStaticObject(element: CanvasElement, camera: CanvasViewport, density: Float) {
+private fun CanvasStaticObject(
+    element: CanvasElement,
+    camera: CanvasViewport,
+    density: Float,
+) {
     val position = camera.screenAt(CanvasPoint(element.bounds.x, element.bounds.y))
     val width = element.bounds.width * camera.zoom
     val height = element.bounds.height * camera.zoom
     if (outsideLeadingEdge(position, width, height) ||
         position.x > camera.width + OBJECT_CULLING_MARGIN || position.y > camera.height + OBJECT_CULLING_MARGIN
-    ) return
-    val modifier = remember(position, width, height, density, element.rotationDegrees) {
-        Modifier.offset { IntOffset((position.x * density).roundToInt(), (position.y * density).roundToInt()) }
-            .size(width.coerceIn(0.01, 100_000.0).dp, height.coerceIn(0.01, 100_000.0).dp)
-            .graphicsLayer { rotationZ = element.rotationDegrees.toFloat() }
+    ) {
+        return
     }
+    val modifier =
+        remember(position, width, height, density, element.rotationDegrees) {
+            Modifier
+                .offset { IntOffset((position.x * density).roundToInt(), (position.y * density).roundToInt()) }
+                .size(width.coerceIn(0.01, 100_000.0).dp, height.coerceIn(0.01, 100_000.0).dp)
+                .graphicsLayer { rotationZ = element.rotationDegrees.toFloat() }
+        }
     when (val content = element.content) {
         is CanvasContent.Ink -> CanvasCachedInk(element.id, content, (camera.zoom * density).toFloat(), modifier)
         is CanvasContent.Shape -> Canvas(modifier) { drawCanvasShape(content, size, (camera.zoom * density).toFloat()) }

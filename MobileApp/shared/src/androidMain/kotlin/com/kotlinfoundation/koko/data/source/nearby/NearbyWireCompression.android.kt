@@ -22,7 +22,10 @@ internal actual fun compressNearbyWireBytes(raw: ByteArray): ByteArray? {
     }
 }
 
-internal actual fun decompressNearbyWireBytes(compressed: ByteArray, expectedBytes: Int): ByteArray {
+internal actual fun decompressNearbyWireBytes(
+    compressed: ByteArray,
+    expectedBytes: Int,
+): ByteArray {
     val inflater = Inflater()
     try {
         inflater.setInput(compressed)

@@ -19,11 +19,17 @@ class CompactInkPacketTest {
     private val actor = "76e6607d-ef45-43c6-8083-7fead9eb5492"
     private val scope = CanvasInkScope(documentId, 1, "b188ec234fa2429d91cdf66b3c4aa679", "199a5d935ef14ab5aff6849b34b89c91", 12)
     private val ink = CanvasInkEnvelope(scope, strokeId, 99, 3333, "update")
-    private val element = CanvasElement(
-        strokeId, actor, CanvasBounds(-123.456789, 321.987654, 812.3456789, 456.7891234),
-        CanvasContent.Ink(List(48) { CanvasPoint(it / 47.0, 1 - it / 47.0) }, 0x55A9F4C5, 12.3456789, CanvasInkNib.BRUSH),
-        rotationDegrees = 31.25, zIndex = 198, version = 3, groupId = "group-id",
-    )
+    private val element =
+        CanvasElement(
+            strokeId,
+            actor,
+            CanvasBounds(-123.456789, 321.987654, 812.3456789, 456.7891234),
+            CanvasContent.Ink(List(48) { CanvasPoint(it / 47.0, 1 - it / 47.0) }, 0x55A9F4C5, 12.3456789, CanvasInkNib.BRUSH),
+            rotationDegrees = 31.25,
+            zIndex = 198,
+            version = 3,
+            groupId = "group-id",
+        )
     private val geometry = assertNotNull(CanvasInkPreviewCodec.encode(element, documentId))
 
     @Test
@@ -63,7 +69,8 @@ class CompactInkPacketTest {
 
     @Test
     fun unusuallyLongIdentifiersKeepTheExistingWireRepresentation() {
-        val legacy = CanvasPreviewRequest("a".repeat(128), geometry, "b".repeat(128), ink.copy(scope = scope.copy(authorityToken = "c".repeat(128))))
+        val legacy =
+            CanvasPreviewRequest("a".repeat(128), geometry, "b".repeat(128), ink.copy(scope = scope.copy(authorityToken = "c".repeat(128))))
         val bytes = NearbyProtocol.encode(legacy)
         assertFalse(CompactInkPacket.matches(bytes))
         assertEquals(legacy, NearbyProtocol.decode(bytes))

@@ -21,16 +21,17 @@ internal fun CanvasZoomMenu(
     onDismiss: () -> Unit,
 ) {
     val current = (state.viewport.zoom * 100).roundToInt()
-    DropdownMenu(expanded = true, onDismissRequest = onDismiss, shape = RoundedCornerShape(16.dp), containerColor = Color(0xFF232325)) {
+    DropdownMenu(expanded = true, onDismissRequest = onDismiss, shape = RoundedCornerShape(16.dp), containerColor = Color(ZOOM_MENU_ARGB)) {
         Column(Modifier.width(190.dp)) {
             CanvasMenuRow(canvasText(CanvasCopy.Fit), CanvasChromeIcon.FIT, {
                 onDismiss()
                 onEvent(CanvasWorkspaceUiEvent.FitContent)
             })
             CanvasMenuDivider()
-            for (percent in listOf(50, 75, 100, 200)) {
+            for (percent in listOf(HALF_ZOOM_PERCENT, THREE_QUARTERS_ZOOM_PERCENT, ORIGINAL_ZOOM_PERCENT, DOUBLE_ZOOM_PERCENT)) {
                 CanvasMenuRow(
-                    canvasText(CanvasCopy.ZoomPercent, percent), if (percent == current) CanvasChromeIcon.CHECK else CanvasChromeIcon.FIT,
+                    canvasText(CanvasCopy.ZoomPercent, percent),
+                    if (percent == current) CanvasChromeIcon.CHECK else CanvasChromeIcon.FIT,
                     {
                         onDismiss()
                         onEvent(CanvasWorkspaceUiEvent.Navigate(zoomFactor = percent / (100.0 * state.viewport.zoom)))
@@ -41,3 +42,9 @@ internal fun CanvasZoomMenu(
         }
     }
 }
+
+private const val ZOOM_MENU_ARGB = 0xFF232325
+private const val HALF_ZOOM_PERCENT = 50
+private const val THREE_QUARTERS_ZOOM_PERCENT = 75
+private const val ORIGINAL_ZOOM_PERCENT = 100
+private const val DOUBLE_ZOOM_PERCENT = 200

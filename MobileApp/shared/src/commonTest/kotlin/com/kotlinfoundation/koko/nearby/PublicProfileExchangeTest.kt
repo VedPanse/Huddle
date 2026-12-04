@@ -4,8 +4,8 @@ import com.kotlinfoundation.koko.data.repository.PublicProfileExchange
 import com.kotlinfoundation.koko.data.repository.PublicProfilePhotos
 import com.kotlinfoundation.koko.data.source.nearby.NearbyProtocol
 import com.kotlinfoundation.koko.data.source.nearby.ProfileMetadataResponse
-import com.kotlinfoundation.koko.data.source.nearby.ProfilePhotoRequest
 import com.kotlinfoundation.koko.data.source.nearby.ProfilePhotoChunk
+import com.kotlinfoundation.koko.data.source.nearby.ProfilePhotoRequest
 import com.kotlinfoundation.koko.data.source.nearby.ProfilePing
 import com.kotlinfoundation.koko.data.source.nearby.ProfilePong
 import com.kotlinfoundation.koko.data.source.nearby.PublicProfileLimits
@@ -49,7 +49,14 @@ class PublicProfileExchangeTest {
         now = 14_999
         assertTrue(exchange.maintain(owner).expired.isEmpty())
         now = 15_000
-        assertEquals(3L, exchange.maintain(owner).expired.single().connectionId)
+        assertEquals(
+            3L,
+            exchange
+                .maintain(owner)
+                .expired
+                .single()
+                .connectionId,
+        )
         assertTrue(exchange.maintain(owner).expired.isEmpty(), "Expiry is emitted once per incarnation.")
         assertTrue(assertNotNull(exchange.receive("peer", metadata("other"), owner)).ready.isEmpty())
     }
@@ -63,9 +70,23 @@ class PublicProfileExchangeTest {
         exchange.receive("slow", metadata("slow-person"), owner)
         val fast = exchange.open("fast", 2, "fast-person", owner).outgoing.single()
         exchange.receive("fast", metadata("fast-person"), owner)
-        assertEquals("fast", exchange.complete(fast, null).ready.single().endpointId)
+        assertEquals(
+            "fast",
+            exchange
+                .complete(fast, null)
+                .ready
+                .single()
+                .endpointId,
+        )
         now = 15_000
-        assertEquals("slow", exchange.maintain(owner).expired.single().endpointId)
+        assertEquals(
+            "slow",
+            exchange
+                .maintain(owner)
+                .expired
+                .single()
+                .endpointId,
+        )
         assertFalse(exchange.workCurrent(slow))
     }
 
@@ -79,7 +100,14 @@ class PublicProfileExchangeTest {
         exchange.receive("peer", metadata("other"), owner)
         assertTrue(exchange.complete(old, null).ready.isEmpty())
         assertFalse(exchange.workCurrent(old))
-        assertEquals("other", exchange.complete(current, null).ready.single().profile.id)
+        assertEquals(
+            "other",
+            exchange
+                .complete(current, null)
+                .ready
+                .single()
+                .profile.id,
+        )
     }
 
     @Test
@@ -100,7 +128,14 @@ class PublicProfileExchangeTest {
         exchange.receive("peer", ProfilePong("stale-nonce"), owner)
         assertTrue(exchange.maintain(owner).expired.isEmpty())
         now = 25_000
-        assertEquals("peer", exchange.maintain(owner).expired.single().endpointId)
+        assertEquals(
+            "peer",
+            exchange
+                .maintain(owner)
+                .expired
+                .single()
+                .endpointId,
+        )
     }
 
     @Test
@@ -120,7 +155,15 @@ class PublicProfileExchangeTest {
         now = 25_000
         assertTrue(exchange.maintain(owner).expired.isEmpty())
         now = 34_000
-        assertTrue(assertIs<ProfilePing>(exchange.maintain(owner).outgoing.single().message).nonce != nonce)
+        assertTrue(
+            assertIs<ProfilePing>(
+                exchange
+                    .maintain(owner)
+                    .outgoing
+                    .single()
+                    .message,
+            ).nonce != nonce,
+        )
     }
 
     @Test
@@ -179,7 +222,14 @@ class PublicProfileExchangeTest {
         now = 250
         exchange.receive("peer", metadata("other"), owner)
         now = 350
-        assertEquals(250L, exchange.complete(first, null).ready.single().elapsedMillis)
+        assertEquals(
+            250L,
+            exchange
+                .complete(first, null)
+                .ready
+                .single()
+                .elapsedMillis,
+        )
         assertTrue(exchange.complete(first, null).ready.isEmpty())
         now = 400
         val change = assertNotNull(exchange.receive("peer", metadata("other", revision = 2).copy(displayName = "New name"), owner))
@@ -191,7 +241,14 @@ class PublicProfileExchangeTest {
     fun `maximum profile photo never enters the identity metadata frame`() {
         val owner = PeerProfile("owner", "名".repeat(48), profilePhoto(16 * 1024), OrbColor.GLACIER)
         val exchange = PublicProfileExchange { 0 }
-        val message = assertIs<ProfileMetadataResponse>(exchange.open("peer", 1, "other", owner).outgoing.single().message)
+        val message =
+            assertIs<ProfileMetadataResponse>(
+                exchange
+                    .open("peer", 1, "other", owner)
+                    .outgoing
+                    .single()
+                    .message,
+            )
         assertTrue(NearbyProtocol.encode(message).size <= PublicProfileLimits.METADATA_BYTES)
         assertEquals(16 * 1024, message.photoSize)
         assertEquals(canvasSha256(owner.photoBytes.toByteArray()), message.photoSha256)
@@ -208,14 +265,33 @@ class PublicProfileExchangeTest {
         val initial = exchange.open("peer", 1, "other", owner).outgoing.single()
         exchange.receive("peer", description, owner)
         val first = exchange.complete(initial, null).outgoing.single()
-        val firstChunk = assertIs<ProfilePhotoChunk>(sender.request("peer", 1, assertIs<ProfilePhotoRequest>(first.message)).outgoing.single().message)
+        val firstChunk =
+            assertIs<ProfilePhotoChunk>(
+                sender
+                    .request("peer", 1, assertIs<ProfilePhotoRequest>(first.message))
+                    .outgoing
+                    .single()
+                    .message,
+            )
         val next = assertNotNull(exchange.receive("peer", firstChunk, owner)).outgoing.single()
         assertFalse(exchange.workCurrent(first))
         assertTrue(exchange.workCurrent(next))
         assertTrue(exchange.complete(first, IllegalStateException("Late receipt failure")).expired.isEmpty())
-        val finalChunk = assertIs<ProfilePhotoChunk>(sender.request("peer", 1, assertIs<ProfilePhotoRequest>(next.message)).outgoing.single().message)
+        val finalChunk =
+            assertIs<ProfilePhotoChunk>(
+                sender
+                    .request("peer", 1, assertIs<ProfilePhotoRequest>(next.message))
+                    .outgoing
+                    .single()
+                    .message,
+            )
         val complete = assertNotNull(exchange.receive("peer", finalChunk, owner))
-        assertEquals(photo, complete.changed.single().profile.photoBytes)
+        assertEquals(
+            photo,
+            complete.changed
+                .single()
+                .profile.photoBytes,
+        )
         assertTrue(complete.ready.isEmpty(), "Optional photo completion cannot replay identity-ready effects.")
     }
 
@@ -227,7 +303,10 @@ class PublicProfileExchangeTest {
         val initialMetadata = assertIs<ProfileMetadataResponse>(initial.message)
         exchange.receive("peer", metadata("other"), owner)
         exchange.complete(initial, null)
-        val response = assertNotNull(exchange.receive("peer", ProfilePhotoRequest("photo-request", 1, assertNotNull(initialMetadata.photoSha256), 0), owner)).outgoing.single()
+        val response =
+            assertNotNull(
+                exchange.receive("peer", ProfilePhotoRequest("photo-request", 1, assertNotNull(initialMetadata.photoSha256), 0), owner),
+            ).outgoing.single()
         assertIs<ProfilePhotoChunk>(response.message)
         val update = exchange.updateOwn(owner.copy(photoBytes = emptyList()))
         assertFalse(exchange.workCurrent(response))
@@ -237,11 +316,30 @@ class PublicProfileExchangeTest {
     }
 }
 
-internal fun profilePhoto(size: Int, seed: Byte = 1, width: Int = 192): List<Byte> {
+internal fun profilePhoto(
+    size: Int,
+    seed: Byte = 1,
+    width: Int = 192,
+): List<Byte> {
     val header = jpegHeader(width, 192)
     require(size >= header.size)
     return header.dropLast(2) + List(size - header.size) { seed } + header.takeLast(2)
 }
 
-internal fun metadata(id: String, photo: List<Byte> = emptyList(), revision: Long = 1): ProfileMetadataResponse =
-    ProfileMetadataResponse(id, "Other", OrbColor.VIOLET.id, revision, photo.takeIf { it.isNotEmpty() }?.toByteArray()?.let(::canvasSha256), photo.size)
+internal fun metadata(
+    id: String,
+    photo: List<Byte> = emptyList(),
+    revision: Long = 1,
+): ProfileMetadataResponse =
+    ProfileMetadataResponse(
+        id,
+        "Other",
+        OrbColor.VIOLET.id,
+        revision,
+        photo
+            .takeIf {
+                it.isNotEmpty()
+            }?.toByteArray()
+            ?.let(::canvasSha256),
+        photo.size,
+    )

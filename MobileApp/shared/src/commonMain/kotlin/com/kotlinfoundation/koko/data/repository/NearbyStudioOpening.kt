@@ -46,27 +46,32 @@ internal class NearbyStudioOpening(
         }
     }
 
-    private suspend fun notifyOpening(host: NearbyHostedActivity): List<String> = coroutineScope {
-        val message = ActivityPhaseResponse(host.id, NearbyActivityPhase.CANVAS.asWireValue())
-        // At most seven independent recipients; a slow delivery never spends another guest's deadline.
-        // Repository ownership is retained while these children only frame/send immutable phase control.
-        host.endpoints.toList().map { endpoint ->
-            async {
-                // Defer cleanup until every phase send completes, preserving phase-before-canvas ordering.
-                @Suppress("TooGenericExceptionCaught")
-                try {
-                    val delivered = withTimeoutOrNull(PHASE_HANDOFF_MILLIS.milliseconds) {
-                        directory.send(endpoint, message)
-                        true
-                    } ?: false
-                    endpoint.takeUnless { delivered }
-                } catch (error: Exception) {
-                    if (error is CancellationException) throw error
-                    endpoint
-                }
-            }
-        }.awaitAll().filterNotNull()
-    }
+    private suspend fun notifyOpening(host: NearbyHostedActivity): List<String> =
+        coroutineScope {
+            val message = ActivityPhaseResponse(host.id, NearbyActivityPhase.CANVAS.asWireValue())
+            // At most seven independent recipients; a slow delivery never spends another guest's deadline.
+            // Repository ownership is retained while these children only frame/send immutable phase control.
+            host.endpoints
+                .toList()
+                .map { endpoint ->
+                    async {
+                        // Defer cleanup until every phase send completes, preserving phase-before-canvas ordering.
+                        @Suppress("TooGenericExceptionCaught")
+                        try {
+                            val delivered =
+                                withTimeoutOrNull(PHASE_HANDOFF_MILLIS.milliseconds) {
+                                    directory.send(endpoint, message)
+                                    true
+                                } ?: false
+                            endpoint.takeUnless { delivered }
+                        } catch (error: Exception) {
+                            if (error is CancellationException) throw error
+                            endpoint
+                        }
+                    }
+                }.awaitAll()
+                .filterNotNull()
+        }
 }
 
 private const val PHASE_HANDOFF_MILLIS = 20_000L

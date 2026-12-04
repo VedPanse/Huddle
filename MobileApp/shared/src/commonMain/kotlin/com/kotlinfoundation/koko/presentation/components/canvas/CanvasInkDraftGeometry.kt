@@ -1,8 +1,8 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
-import com.kotlinfoundation.koko.domain.model.canvas.sampleInkOutline
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
+import com.kotlinfoundation.koko.domain.model.canvas.sampleInkOutline
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasInkDraft
 
 /** Full precision is normalized once for acceptance; disposable projections have a constant point budget. */

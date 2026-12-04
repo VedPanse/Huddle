@@ -1,8 +1,8 @@
 package com.kotlinfoundation.koko.canvas
 
 import androidx.compose.ui.geometry.Offset
-import com.kotlinfoundation.koko.presentation.components.canvas.previewTangent
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasInkTailReveal
+import com.kotlinfoundation.koko.presentation.components.canvas.previewTangent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

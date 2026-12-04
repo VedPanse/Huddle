@@ -137,7 +137,9 @@ internal class CanvasRoomMedia(
         automaticPhoto: Boolean = false,
     ) {
         if (!automaticPhoto) {
-            val hasFileCard = state.value.document.elements.any { (it.content as? CanvasContent.FileCard)?.assetId == id }
+            val hasFileCard =
+                state.value.document.elements
+                    .any { (it.content as? CanvasContent.FileCard)?.assetId == id }
             if (hasFileCard) {
                 files.request(id)
                 return

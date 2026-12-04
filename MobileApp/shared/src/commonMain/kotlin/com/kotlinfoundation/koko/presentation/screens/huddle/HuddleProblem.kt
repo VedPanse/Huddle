@@ -12,13 +12,26 @@ internal enum class HuddleProblem {
 internal fun huddleProblem(message: String): HuddleProblem {
     val detail = message.lowercase()
     return when {
-        "turn on bluetooth" in detail || "powered off" in detail -> HuddleProblem.BLUETOOTH_OFF
-        "bluetooth" in detail && listOf("denied", "unauthorized", "allow", "access").any { it in detail } ->
+        "turn on bluetooth" in detail || "powered off" in detail -> {
+            HuddleProblem.BLUETOOTH_OFF
+        }
+
+        "bluetooth" in detail && listOf("denied", "unauthorized", "allow", "access").any { it in detail } -> {
             HuddleProblem.BLUETOOTH_PERMISSION
-        listOf("bluetooth", "nearby", "helper", "connection", "discovery").any { it in detail } -> HuddleProblem.NEARBY
+        }
+
+        listOf("bluetooth", "nearby", "helper", "connection", "discovery").any { it in detail } -> {
+            HuddleProblem.NEARBY
+        }
+
         listOf("the canvas", "select ", "choose ", "enter ", "make a ", "you ", "accept ", "wait ").any {
             detail.startsWith(it)
-        } && !detail.contains("exception") && '\n' !in detail -> HuddleProblem.EXPLAINED
-        else -> HuddleProblem.OTHER
+        } && !detail.contains("exception") && '\n' !in detail -> {
+            HuddleProblem.EXPLAINED
+        }
+
+        else -> {
+            HuddleProblem.OTHER
+        }
     }
 }

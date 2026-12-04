@@ -23,9 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.kotlinfoundation.koko.generated.resources.Res
-import com.kotlinfoundation.koko.generated.resources.canvas_menu_filters
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,10 +38,13 @@ import coil3.compose.AsyncImage
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPhotoAdjustments
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPhotoFilter
+import com.kotlinfoundation.koko.generated.resources.Res
+import com.kotlinfoundation.koko.generated.resources.canvas_menu_filters
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
+import org.jetbrains.compose.resources.stringResource
 
 /** Photo controls emit private previews and explicit commit boundaries; pixels and transport stay outside the UI. */
 @Composable
@@ -188,7 +188,7 @@ private fun PhotoAdjustmentSlider(
         Slider(
             value.toFloat(),
             { onValue(it.toDouble()) },
-            modifier = Modifier.weight(1.3f).huddlePointer(enabled).semantics { contentDescription = label },
+            modifier = Modifier.weight(PHOTO_ADJUSTMENT_SLIDER_WEIGHT).huddlePointer(enabled).semantics { contentDescription = label },
             enabled = enabled,
             valueRange = range,
             onValueChangeFinished = onFinished,
@@ -206,3 +206,5 @@ private fun CanvasPhotoFilter.copy(): CanvasCopy =
         CanvasPhotoFilter.COOL -> CanvasCopy.PhotoCool
         CanvasPhotoFilter.WARM -> CanvasCopy.PhotoWarm
     }
+
+private const val PHOTO_ADJUSTMENT_SLIDER_WEIGHT = 1.3f

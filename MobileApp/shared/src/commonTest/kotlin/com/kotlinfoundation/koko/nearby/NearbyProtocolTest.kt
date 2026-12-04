@@ -59,7 +59,15 @@ class NearbyProtocolTest {
     fun `public metadata and announcements preserve exact identity without embedding photo bytes`() {
         val profile = PeerProfile("abc-123", "Ved", jpegHeader(100, 100), OrbColor.VIOLET)
         assertEquals(profile.id, NearbyProtocol.announcedProfileId(NearbyProtocol.announcement(profile.id)))
-        val metadata = ProfileMetadataResponse(profile.id, profile.displayName, profile.orbColor.id, 1, canvasSha256(profile.photoBytes.toByteArray()), profile.photoBytes.size)
+        val metadata =
+            ProfileMetadataResponse(
+                profile.id,
+                profile.displayName,
+                profile.orbColor.id,
+                1,
+                canvasSha256(profile.photoBytes.toByteArray()),
+                profile.photoBytes.size,
+            )
         val message = NearbyProtocol.decode(NearbyProtocol.encode(metadata)) as ProfileMetadataResponse
         assertEquals(metadata, message)
         assertEquals(profile.copy(photoBytes = emptyList()), message.asPublicProfile())

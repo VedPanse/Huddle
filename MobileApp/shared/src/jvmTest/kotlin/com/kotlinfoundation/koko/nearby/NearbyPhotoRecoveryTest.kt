@@ -48,8 +48,11 @@ class NearbyPhotoRecoveryTest {
                         photoDelivery.await()
                     }
                 }
-                room.host.repository.registerCanvasAsset(asset).getOrThrow()
-                val element = CanvasElement("photo-object", room.host.id, CanvasBounds(0.0, 0.0, 256.0, 256.0), CanvasContent.Photo(asset.id))
+                room.host.repository
+                    .registerCanvasAsset(asset)
+                    .getOrThrow()
+                val element =
+                    CanvasElement("photo-object", room.host.id, CanvasBounds(0.0, 0.0, 256.0, 256.0), CanvasContent.Photo(asset.id))
                 val share = async { room.host.repository.submitCanvasConfirmed(CanvasCommand.Add(element)) }
                 room.settle(100)
                 share.await().getOrThrow()
@@ -65,7 +68,10 @@ class NearbyPhotoRecoveryTest {
                 runCurrent()
                 room.settle(100)
                 concurrent.await().getOrThrow()
-                assertTrue(guest.repository.canvasState.value.document.elements.any { it.id == "during-photo" })
+                assertTrue(
+                    guest.repository.canvasState.value.document.elements
+                        .any { it.id == "during-photo" },
+                )
 
                 photoDelivery.complete(Unit)
                 room.settle(200)
@@ -89,10 +95,11 @@ private fun recoveryPhoto(): CanvasAsset {
     for (y in 0 until image.height) {
         for (x in 0 until image.width) image.setRGB(x, y, random.nextInt())
     }
-    val bytes = ByteArrayOutputStream().use { output ->
-        check(ImageIO.write(image, "jpeg", output))
-        output.toByteArray()
-    }
+    val bytes =
+        ByteArrayOutputStream().use { output ->
+            check(ImageIO.write(image, "jpeg", output))
+            output.toByteArray()
+        }
     assertTrue(bytes.size > CanvasBlobAssembler.CHUNK_BYTES)
     return CanvasAsset("recovery-photo", "shared.jpg", "image/jpeg", image.width, image.height, canvasSha256(bytes), bytes.toList())
 }

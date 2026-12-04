@@ -1,11 +1,11 @@
 package com.kotlinfoundation.koko.data.source.nearby
 
-import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
+import com.kotlinfoundation.koko.domain.model.drawing.Participant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -72,13 +72,13 @@ class CanvasSubmittedInkTest {
     fun compactInkRequiresCurrentPeerOptInAndAnOfferingHost() {
         val session = CanvasInkSession()
         val members = mapOf("endpoint" to Participant("writer", "Artist"))
-        session.host(members, mapOf("endpoint" to 1L))
-        val (authority, connection) = session.metadata("endpoint")
-        assertNull(session.submissionStream("endpoint"))
-        session.confirmSupport("endpoint", "stale")
-        assertNull(session.submissionStream("endpoint"))
-        session.confirmSupport("endpoint", connection)
-        assertEquals(connection, session.submissionStream("endpoint"))
+        session.peers.host(members, mapOf("endpoint" to 1L))
+        val (authority, connection) = session.peers.metadata("endpoint")
+        assertNull(session.peers.submissionStream("endpoint"))
+        session.peers.confirmSupport("endpoint", "stale")
+        assertNull(session.peers.submissionStream("endpoint"))
+        session.peers.confirmSupport("endpoint", connection)
+        assertEquals(connection, session.peers.submissionStream("endpoint"))
 
         val client = CanvasInkSession()
         client.accept(CanvasSnapshotMetadataResponse(inkAuthority = authority.replaceRange(12, 13, "4"), inkConnection = connection))
@@ -86,13 +86,16 @@ class CanvasSubmittedInkTest {
         client.accept(CanvasSnapshotMetadataResponse(inkAuthority = authority, inkConnection = connection))
         assertEquals(connection, client.clientSubmissionStream())
 
-        session.host(members, mapOf("endpoint" to 2L))
-        session.confirmSupport("endpoint", connection)
-        assertNull(session.submissionStream("endpoint"))
+        session.peers.host(members, mapOf("endpoint" to 2L))
+        session.peers.confirmSupport("endpoint", connection)
+        assertNull(session.peers.submissionStream("endpoint"))
     }
 
-    private fun stroke(id: String) = CanvasElement(
-        id, "author", CanvasBounds(4.0, 4.0, 8.0, 8.0),
-        CanvasContent.Ink(listOf(CanvasPoint(0.0, 0.0), CanvasPoint(1.0, 1.0)), 0xFFFFFFFF, 2.0),
-    )
+    private fun stroke(id: String) =
+        CanvasElement(
+            id,
+            "author",
+            CanvasBounds(4.0, 4.0, 8.0, 8.0),
+            CanvasContent.Ink(listOf(CanvasPoint(0.0, 0.0), CanvasPoint(1.0, 1.0)), 0xFFFFFFFF, 2.0),
+        )
 }

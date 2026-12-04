@@ -55,17 +55,37 @@ internal class NearbyPeerDirectory(
 
     fun connectionId(endpointId: String): Long? = connectionIds[endpointId]
 
-    fun connectionCurrent(endpointId: String, connectionId: Long): Boolean = connectionIds[endpointId] == connectionId
+    fun connectionCurrent(
+        endpointId: String,
+        connectionId: Long,
+    ): Boolean = connectionIds[endpointId] == connectionId
 
-    fun publicWorkCurrent(work: PublicProfileWork): Boolean = connectionCurrent(work.endpointId, work.connectionId) && publicProfiles.workCurrent(work)
+    fun publicWorkCurrent(work: PublicProfileWork): Boolean =
+        connectionCurrent(work.endpointId, work.connectionId) && publicProfiles.workCurrent(work)
 
-    fun beginPublicProfile(endpointId: String, ownProfile: PeerProfile): PublicProfileEffects =
-        applyPublicEffects(publicProfiles.open(endpointId, requireNotNull(connectionIds[endpointId]), requireNotNull(announcements[endpointId]), ownProfile))
+    fun beginPublicProfile(
+        endpointId: String,
+        ownProfile: PeerProfile,
+    ): PublicProfileEffects =
+        applyPublicEffects(
+            publicProfiles.open(
+                endpointId,
+                requireNotNull(connectionIds[endpointId]),
+                requireNotNull(announcements[endpointId]),
+                ownProfile,
+            ),
+        )
 
-    fun receivePublicProfile(endpointId: String, message: NearbyMessage, ownProfile: PeerProfile): PublicProfileEffects? =
-        publicProfiles.receive(endpointId, message, ownProfile)?.let(::applyPublicEffects)
+    fun receivePublicProfile(
+        endpointId: String,
+        message: NearbyMessage,
+        ownProfile: PeerProfile,
+    ): PublicProfileEffects? = publicProfiles.receive(endpointId, message, ownProfile)?.let(::applyPublicEffects)
 
-    fun completePublicWork(work: PublicProfileWork, error: Throwable? = null): PublicProfileEffects = applyPublicEffects(publicProfiles.complete(work, error))
+    fun completePublicWork(
+        work: PublicProfileWork,
+        error: Throwable? = null,
+    ): PublicProfileEffects = applyPublicEffects(publicProfiles.complete(work, error))
 
     fun maintainPublicProfiles(ownProfile: PeerProfile): PublicProfileEffects = applyPublicEffects(publicProfiles.maintain(ownProfile))
 
@@ -86,7 +106,10 @@ internal class NearbyPeerDirectory(
     }
 
     /** Late failure/success belongs only to this command's still-current native attempt. */
-    fun completePublicCommand(work: PublicConnectionWork, error: Throwable? = null) {
+    fun completePublicCommand(
+        work: PublicConnectionWork,
+        error: Throwable? = null,
+    ) {
         if (!nativeCommands.completed(work, error == null)) return
         if (error != null && (work.command == PublicConnectionCommand.CONNECT || work.command == PublicConnectionCommand.APPROVE)) {
             connecting.remove(work.endpointId)
@@ -112,16 +135,27 @@ internal class NearbyPeerDirectory(
         val profileId = NearbyProtocol.announcedProfileId(info)
         if (profileId == ownProfile.id) return
         require(endpointId.length in 1..MAX_ENDPOINT_LENGTH && endpointId.none { it < ' ' }) { "Invalid nearby endpoint." }
-        if (endpointId !in announcements && announcements.size >= NearbyLimits.MAX_PEOPLE) return
-        if ((endpointId in connected || endpointId in connecting) && announcements[endpointId]?.let { it != profileId } == true) return
+        if (!canRememberAnnouncement(endpointId, profileId)) return
         announcements[endpointId] = profileId
         visible += endpointId
         attempts.getOrPut(endpointId) {
             ConnectionAttempt(retryAt = clock() + if (ownProfile.id < profileId) 0 else FALLBACK_GRACE_MILLIS)
         }
-        if (endpointId !in connected && endpointId !in connecting && ownProfile.id < profileId && isDue(endpointId)) {
+        val needsConnection = endpointId !in connected && endpointId !in connecting
+        if (needsConnection && ownProfile.id < profileId && isDue(endpointId)) {
             connect(endpointId, ownProfile)
         }
+    }
+
+    private fun canRememberAnnouncement(
+        endpointId: String,
+        profileId: String,
+    ): Boolean {
+        val known = announcements[endpointId]
+        val withinCapacity = known != null || announcements.size < NearbyLimits.MAX_PEOPLE
+        val bound = endpointId in connected || endpointId in connecting
+        val changedIdentity = bound && known != null && known != profileId
+        return withinCapacity && !changedIdentity
     }
 
     /** Native discovery may suppress duplicate Found callbacks after a failed public-profile connection. */
@@ -181,29 +215,44 @@ internal class NearbyPeerDirectory(
         ownProfile: PeerProfile?,
     ) {
         val announced = runCatching { NearbyProtocol.announcedProfileId(info) }.getOrNull()
-        val invalidSession = (!discovering && endpointId !in connected) || ownProfile == null
-        val changedIdentity = (endpointId in connected || endpointId in connecting) && announcements[endpointId]?.let { it != announced } == true
-        val invalidIdentity = announced == null || announced == ownProfile?.id || changedIdentity
-        val newPeerAtCapacity = announcements.size >= NearbyLimits.MAX_PEOPLE && endpointId !in announcements
-        val invalidEndpoint = endpointId.length !in 1..MAX_ENDPOINT_LENGTH || endpointId.any { it < ' ' } || newPeerAtCapacity
-        if (invalidSession || invalidIdentity || invalidEndpoint) {
+        if (!canApproveRequest(endpointId, announced, discovering, ownProfile)) {
             val dispatch = publicCommandEffects
             if (dispatch == null) transport.reject(endpointId) else dispatch(nativeCommands.cleanup(endpointId, reject = true))
             return
         }
         if (!nativeCommands.available(endpointId)) return
-        announcements[endpointId] = announced
+        announcements[endpointId] = requireNotNull(announced)
         if (endpointId !in connected) {
             connecting += endpointId
             val previous = attempts[endpointId]
             attempts[endpointId] = ConnectionAttempt(previous?.count ?: 1, clock(), previous?.pendingSince ?: clock())
         }
-        publicCommandEffects?.let { dispatch ->
+        val dispatch = publicCommandEffects
+        if (dispatch == null) {
+            approveImmediately(endpointId)
+        } else {
             dispatch(nativeCommands.approve(endpointId))
-            return
         }
-        // Approval can fail before a native result arrives. Never strand this endpoint as pending.
-        @Suppress("TooGenericExceptionCaught")
+    }
+
+    private fun canApproveRequest(
+        endpointId: String,
+        announced: String?,
+        discovering: Boolean,
+        ownProfile: PeerProfile?,
+    ): Boolean {
+        val invalidSession = (!discovering && endpointId !in connected) || ownProfile == null
+        val changedIdentity =
+            (endpointId in connected || endpointId in connecting) && announcements[endpointId]?.let { it != announced } == true
+        val invalidIdentity = announced == null || announced == ownProfile?.id || changedIdentity
+        val newPeerAtCapacity = announcements.size >= NearbyLimits.MAX_PEOPLE && endpointId !in announcements
+        val invalidEndpoint = endpointId.length !in 1..MAX_ENDPOINT_LENGTH || endpointId.any { it < ' ' } || newPeerAtCapacity
+        return !invalidSession && !invalidIdentity && !invalidEndpoint
+    }
+
+    // Approval can fail before a native result arrives. Never strand this endpoint as pending.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun approveImmediately(endpointId: String) {
         try {
             transport.approve(endpointId)
         } catch (error: Exception) {
@@ -273,7 +322,10 @@ internal class NearbyPeerDirectory(
         putPublicProfile(endpointId, profile)
     }
 
-    private fun putPublicProfile(endpointId: String, profile: PeerProfile) {
+    private fun putPublicProfile(
+        endpointId: String,
+        profile: PeerProfile,
+    ) {
         require(announcements[endpointId] == profile.id) { "The nearby profile does not match its announcement." }
         require(peers.none { it.key != endpointId && it.value.profile.id == profile.id }) {
             "This person already has a nearby connection."
@@ -328,7 +380,11 @@ internal class NearbyPeerDirectory(
     }
 
     /** Await only outside the repository operation lock; captures the current native incarnation. */
-    suspend fun sendDelivered(endpointId: String, message: NearbyMessage, expectedConnectionId: Long? = null) {
+    suspend fun sendDelivered(
+        endpointId: String,
+        message: NearbyMessage,
+        expectedConnectionId: Long? = null,
+    ) {
         val id = expectedConnectionId ?: requireNotNull(connectionIds[endpointId]) { "This person is no longer connected." }
         val scheduler = outbound
         if (scheduler != null) {
@@ -354,7 +410,10 @@ internal class NearbyPeerDirectory(
         }
     }
 
-    private suspend fun sendDirect(endpointId: String, message: NearbyMessage) {
+    private suspend fun sendDirect(
+        endpointId: String,
+        message: NearbyMessage,
+    ) {
         val frames = framer.split(NearbyProtocol.encode(message))
         val delivered =
             withTimeoutOrNull(FRAMED_SEND_TIMEOUT_MILLIS.milliseconds) {

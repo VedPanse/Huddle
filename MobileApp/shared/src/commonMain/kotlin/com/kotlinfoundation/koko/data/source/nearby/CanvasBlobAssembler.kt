@@ -116,8 +116,12 @@ class CanvasBlobAssembler(
         private const val MAX_BUFFERED_BYTES = 16L * 1024 * 1024
         private val KINDS = setOf("document", "lineage", "asset", "game_document", "game_projection", "file_chunk")
 
-        fun split(activityId: String, kind: String, metadata: String, bytes: ByteArray): List<CanvasBlobResponse> =
-            pages(activityId, kind, metadata, bytes).toList()
+        fun split(
+            activityId: String,
+            kind: String,
+            metadata: String,
+            bytes: ByteArray,
+        ): List<CanvasBlobResponse> = pages(activityId, kind, metadata, bytes).toList()
 
         fun pages(
             activityId: String,

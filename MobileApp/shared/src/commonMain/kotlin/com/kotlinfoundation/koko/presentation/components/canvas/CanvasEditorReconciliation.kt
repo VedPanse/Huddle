@@ -38,25 +38,13 @@ internal fun reconcileCanvasShared(
             shared.games.firstOrNull { it.id == game.id }?.document
         } ?: shared.document
     val acceptedChanged = changedDocument || acceptedDocument !== beforeCancellation.document
-    val remaining = if (acceptedChanged) {
-        remainingOptimisticElements(changedDocument, current, acceptedDocument.elements.associateBy { it.id })
-    } else {
-        current.optimistic
-    }
-    val sameMessageActivity = shared.messageActivityId != null && shared.messageActivityId == current.shared.messageActivityId
-    var next =
-        current.copy(
-            shared = shared,
-            optimistic = remaining,
-            ruler = if (changedDocument) null else current.ruler,
-            selection = if (changedDocument) emptySet() else beforeCancellation.selection,
-            replayIndex = if (changedDocument) null else beforeCancellation.replayIndex,
-            galleryRoundIndex = if (changedDocument) null else beforeCancellation.galleryRoundIndex,
-            editor = if (changedDocument) null else beforeCancellation.editor,
-            activeGameId = if (changedDocument) null else beforeCancellation.activeGameId,
-            panel = if (changedDocument || (current.panel == CanvasPanel.MESSAGES && !sameMessageActivity)) CanvasPanel.NONE else beforeCancellation.panel,
-            messageDraft = if (sameMessageActivity) current.messageDraft else CanvasMessageDraft(),
-        )
+    val remaining =
+        if (acceptedChanged) {
+            remainingOptimisticElements(changedDocument, current, acceptedDocument.elements.associateBy { it.id })
+        } else {
+            current.optimistic
+        }
+    var next = reconcileCanvasFocus(beforeCancellation, current, shared, changedDocument, remaining)
     val following = shared.presence.firstOrNull { it.personId == next.followPersonId }?.viewport
     if (following != null) {
         next =
@@ -74,6 +62,35 @@ internal fun reconcileCanvasShared(
         next = next.copy(activeGameId = null, selection = emptySet(), optimistic = emptyMap())
     }
     return if (acceptedChanged || shared.readOnly != beforeCancellation.shared.readOnly) reconcilePhotoState(next) else next
+}
+
+private fun reconcileCanvasFocus(
+    beforeCancellation: CanvasWorkspaceUiState,
+    current: CanvasWorkspaceUiState,
+    shared: CanvasWorkspaceSharedState,
+    changedDocument: Boolean,
+    remaining: Map<String, CanvasElement?>,
+): CanvasWorkspaceUiState {
+    val sameMessageActivity = shared.messageActivityId != null && shared.messageActivityId == current.shared.messageActivityId
+    return current.copy(
+        shared = shared,
+        optimistic = remaining,
+        ruler = if (changedDocument) null else current.ruler,
+        selection = if (changedDocument) emptySet() else beforeCancellation.selection,
+        replayIndex = if (changedDocument) null else beforeCancellation.replayIndex,
+        galleryRoundIndex = if (changedDocument) null else beforeCancellation.galleryRoundIndex,
+        editor = if (changedDocument) null else beforeCancellation.editor,
+        activeGameId = if (changedDocument) null else beforeCancellation.activeGameId,
+        panel =
+            if (changedDocument ||
+                (current.panel == CanvasPanel.MESSAGES && !sameMessageActivity)
+            ) {
+                CanvasPanel.NONE
+            } else {
+                beforeCancellation.panel
+            },
+        messageDraft = if (sameMessageActivity) current.messageDraft else CanvasMessageDraft(),
+    )
 }
 
 private fun reconcilePhotoState(state: CanvasWorkspaceUiState): CanvasWorkspaceUiState {

@@ -169,11 +169,36 @@ class HuddleViewModel private constructor(
                 .withStudioState()
         }.stateIn(viewModelScope, SharingStarted.Eagerly, input.value)
 
-    private val profileActions = HuddleProfileActions(input, nearby, photoLoader, ::runAction)
-    private val historyActions = HuddleHistoryActions(input, uiState, historyRepository, canvas, historyLimit, canvasLimit, ::runAction)
+    private val actions =
+        HuddleActionRunner(
+            viewModelScope,
+            input,
+            {
+                groups
+                    ?.state
+                    ?.value
+                    ?.page
+                    ?.isStarting == true
+            },
+            strokes::discardDraft,
+            ::showError,
+        )
+    private val savedWork = HuddleSavedWorkObserver(viewModelScope, input, historyLimit, canvasLimit, ::showError)
+
+    private val profileActions = HuddleProfileActions(input, nearby, photoLoader, actions::runAction)
+    private val historyActions =
+        HuddleHistoryActions(
+            input,
+            uiState,
+            historyRepository,
+            canvas,
+            historyLimit,
+            canvasLimit,
+            actions::runAction,
+        )
 
     private val peopleActions =
-        HuddlePeopleActions(input, uiState, nearby, canvas, viewModelScope, ::runAction, ::showError, ::changeStage, ::handleGroup)
+        HuddlePeopleActions(input, uiState, nearby, canvas, viewModelScope, actions::runAction, ::showError, ::changeStage, ::handleGroup)
     private val navigationActions =
         HuddleNavigationActions(
             input,
@@ -182,11 +207,21 @@ class HuddleViewModel private constructor(
             groups,
             canvas,
             peopleActions::awaitInvitations,
-            ::runAction,
+            actions::runAction,
             ::changeStage,
             ::goBack,
         )
-    private val connectionActions = HuddleConnectionActions(input, uiState, repository, invitations, nearby, canvas, homeStage, ::runAction)
+    private val connectionActions =
+        HuddleConnectionActions(
+            input,
+            uiState,
+            repository,
+            invitations,
+            nearby,
+            canvas,
+            homeStage,
+            actions::runAction,
+        )
     private val handoffActions =
         nearby?.let {
             HuddleHostHandoffActions(
@@ -215,8 +250,8 @@ class HuddleViewModel private constructor(
                 if (showProfileOnLaunch) onUiEvent(HuddleUiEvent.EditProfile)
             }
         }
-        historyRepository?.let(::observeSavedHuddles)
-        storage?.let(::observeCanvases)
+        historyRepository?.let(savedWork::observeSavedHuddles)
+        storage?.let(savedWork::observeCanvases)
         viewModelScope.launch {
             @Suppress("CanBeVal") // Updated after every room emission in the collection callback below.
             var previousStatus = repository.state.value.status
@@ -331,16 +366,7 @@ class HuddleViewModel private constructor(
             }
 
             is HuddleUiEvent.Workspace -> {
-                val workspaceEvent = event.event
-                if (workspaceEvent == CanvasWorkspaceUiEvent.OpenHistory) {
-                    browseFromCanvas()
-                } else if (workspaceEvent == CanvasWorkspaceUiEvent.Leave) {
-                    onUiEvent(HuddleUiEvent.Leave)
-                } else if (workspaceEvent is CanvasWorkspaceUiEvent.HostHandoff) {
-                    handoffActions?.handle(workspaceEvent.event)
-                } else {
-                    canvas.onUiEvent(workspaceEvent)
-                }
+                handleWorkspaceEvent(event.event)
                 true
             }
 
@@ -360,7 +386,7 @@ class HuddleViewModel private constructor(
             }
 
             HuddleUiEvent.ClearBoard -> {
-                if (repository.state.value.isHost) runAction { repository.clearBoard() }
+                if (repository.state.value.isHost) actions.runAction { repository.clearBoard() }
                 true
             }
 
@@ -368,6 +394,18 @@ class HuddleViewModel private constructor(
                 false
             }
         }
+
+    private fun handleWorkspaceEvent(workspaceEvent: CanvasWorkspaceUiEvent) {
+        if (workspaceEvent == CanvasWorkspaceUiEvent.OpenHistory) {
+            browseFromCanvas()
+        } else if (workspaceEvent == CanvasWorkspaceUiEvent.Leave) {
+            onUiEvent(HuddleUiEvent.Leave)
+        } else if (workspaceEvent is CanvasWorkspaceUiEvent.HostHandoff) {
+            handoffActions?.handle(workspaceEvent.event)
+        } else {
+            canvas.onUiEvent(workspaceEvent)
+        }
+    }
 
     private fun changeStage(stage: HuddleStage) {
         if (input.value.isWorking) return
@@ -430,10 +468,12 @@ class HuddleViewModel private constructor(
                 changeStage(HuddleStage.NEARBY)
             }
 
-            uiState.value.showsWorkspace() -> browseFromCanvas()
+            uiState.value.showsWorkspace() -> {
+                browseFromCanvas()
+            }
 
             input.value.isPrivateCanvas && uiState.value.stage in setOf(HuddleStage.CANVAS, HuddleStage.HISTORY) -> {
-                runAction {
+                actions.runAction {
                     canvas.flush().getOrThrow()
                     canvas.openLive()
                     input.update { it.copy(stage = homeStage, isPrivateCanvas = false, selectedHistory = null) }
@@ -448,7 +488,7 @@ class HuddleViewModel private constructor(
     }
 
     private fun browseFromCanvas() {
-        runAction {
+        actions.runAction {
             input.update { it.copy(isBrowsingCanvas = true) }
             try {
                 canvas.prepareToBrowse().onSuccess { returnFromCanvas() }
@@ -470,68 +510,15 @@ class HuddleViewModel private constructor(
         val next = previousStage(stage = uiState.value.stage, hasRoom = uiState.value.hasRoom, hasNearby = nearby != null)
         if (next != null) {
             if (next == HuddleStage.ENTRY && repository.state.value.status == RoomConnectionStatus.DISCONNECTED && !uiState.value.hasRoom) {
-                runAction { repository.leave().onSuccess { input.update { it.copy(stage = next) } } }
+                actions.runAction { repository.leave().onSuccess { input.update { it.copy(stage = next) } } }
             } else {
                 changeStage(next)
             }
         }
     }
 
-    // Navigation effects cross repository/platform boundaries; always clear busy state and rethrow cancellation.
-    @Suppress("TooGenericExceptionCaught")
-    private fun runAction(action: suspend () -> Result<Unit>) {
-        if (input.value.isWorking || groups
-                ?.state
-                ?.value
-                ?.page
-                ?.isStarting == true
-        ) {
-            return
-        }
-        strokes.discardDraft()
-        input.update { it.copy(isWorking = true, actionError = null) }
-        viewModelScope.launch {
-            try {
-                action().onFailure(::showError)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                showError(error)
-            } finally {
-                input.update { it.copy(isWorking = false) }
-            }
-        }
-    }
-
     private fun showError(error: Throwable) {
         input.update { it.copy(actionError = error.message ?: error::class.simpleName) }
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun observeSavedHuddles(history: HuddleHistoryRepository) {
-        input.update { it.copy(isLoadingHistory = true) }
-        viewModelScope.launch {
-            historyLimit
-                .flatMapLatest { limit ->
-                    history.observeHistory(limit + 1).map { saved -> saved to limit }
-                }.catch { error ->
-                    showError(error)
-                    input.update { it.copy(isLoadingHistory = false) }
-                }.collect { (saved, limit) ->
-                    input.update { it.copy(history = saved.take(limit), hasMoreHistory = saved.size > limit, isLoadingHistory = false) }
-                }
-        }
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun observeCanvases(storage: CanvasStorageRepository) {
-        viewModelScope.launch {
-            canvasLimit
-                .flatMapLatest { limit -> storage.observeSaved(limit + 1).map { saved -> saved to limit } }
-                .catch { showError(it) }
-                .collect { (saved, limit) ->
-                    input.update { it.copy(savedCanvases = saved.take(limit), hasMoreCanvases = saved.size > limit) }
-                }
-        }
     }
 
     override fun onCleared() {

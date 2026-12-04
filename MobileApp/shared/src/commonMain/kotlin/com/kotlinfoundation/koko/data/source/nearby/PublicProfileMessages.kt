@@ -55,11 +55,15 @@ data class ProfilePhotoChunk(
 /** A nonce proves that this current public channel can still receive and answer control messages. */
 @Serializable
 @SerialName("profile_ping")
-data class ProfilePing(@SerialName("nonce") val nonce: String) : NearbyMessage
+data class ProfilePing(
+    @SerialName("nonce") val nonce: String,
+) : NearbyMessage
 
 @Serializable
 @SerialName("profile_pong")
-data class ProfilePong(@SerialName("nonce") val nonce: String) : NearbyMessage
+data class ProfilePong(
+    @SerialName("nonce") val nonce: String,
+) : NearbyMessage
 
 internal object PublicProfileLimits {
     const val METADATA_BYTES = 1024
@@ -76,10 +80,13 @@ internal object PublicProfileLimits {
 }
 
 internal fun requireProfileDigest(value: String) {
-    require(value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' }) { "Invalid public thumbnail digest." }
+    require(value.length == PROFILE_DIGEST_LENGTH && value.all { it in '0'..'9' || it in 'a'..'f' }) { "Invalid public thumbnail digest." }
 }
 
 internal fun requireProfileNonce(value: String) {
     requireValidDrawingId(value)
-    require(value.length <= 48) { "Invalid public profile request." }
+    require(value.length <= MAX_PROFILE_NONCE_LENGTH) { "Invalid public profile request." }
 }
+
+private const val PROFILE_DIGEST_LENGTH = 64
+private const val MAX_PROFILE_NONCE_LENGTH = 48

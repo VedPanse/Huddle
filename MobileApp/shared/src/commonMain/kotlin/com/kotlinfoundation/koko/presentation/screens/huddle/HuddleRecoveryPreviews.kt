@@ -60,19 +60,28 @@ private fun BlockingPreview() {
     AppTheme {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             HuddleBlockingAlertContent(
-                HuddleSystemAlert("permission", "Allow Bluetooth for Huddle", "Allow Huddle to use Bluetooth in Settings, then try again.", "Open settings", "Not now"),
-                {}, {},
+                HuddleSystemAlert(
+                    "permission",
+                    "Allow Bluetooth for Huddle",
+                    "Allow Huddle to use Bluetooth in Settings, then try again.",
+                    "Open settings",
+                    "Not now",
+                ),
+                {},
+                {},
             )
         }
     }
 }
 
-private fun recoveryPreviewState() = HuddleUiState(
-    stage = HuddleStage.NEARBY,
-    nearby = NearbyPeopleState(
-        profile = PeerProfile("preview-ved", "Ved"),
-        isLoadingProfile = false,
-        isRestartingDiscovery = true,
-        error = "Nearby discovery stopped.",
-    ),
-)
+private fun recoveryPreviewState() =
+    HuddleUiState(
+        stage = HuddleStage.NEARBY,
+        nearby =
+            NearbyPeopleState(
+                profile = PeerProfile("preview-ved", "Ved"),
+                isLoadingProfile = false,
+                isRestartingDiscovery = true,
+                error = "Nearby discovery stopped.",
+            ),
+    )

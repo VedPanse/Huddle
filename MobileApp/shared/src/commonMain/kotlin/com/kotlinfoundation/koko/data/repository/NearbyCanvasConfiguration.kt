@@ -13,7 +13,7 @@ internal class NearbyCanvasConfiguration(
     private val canvas: CanvasRoomBridge,
 ) {
     suspend fun configureHost(activity: NearbyHostedActivity): DrawingRoomState {
-        val room = activity.asRoomState()
+        val room = activity.roomState
         if (activity.studio.phase == NearbyActivityPhase.CANVAS) {
             canvas.configureHost(
                 activity.id,
@@ -23,7 +23,11 @@ internal class NearbyCanvasConfiguration(
                     Participant(profile.id, profile.displayName)
                 },
                 CanvasDocument.fromLegacy(room.board, activity.id),
-                connectionIds = activity.endpoints.mapNotNull { endpoint -> directory.connectionId(endpoint)?.let { endpoint to it } }.toMap(),
+                connectionIds =
+                    activity.endpoints
+                        .mapNotNull { endpoint ->
+                            directory.connectionId(endpoint)?.let { endpoint to it }
+                        }.toMap(),
             )
         }
         return room

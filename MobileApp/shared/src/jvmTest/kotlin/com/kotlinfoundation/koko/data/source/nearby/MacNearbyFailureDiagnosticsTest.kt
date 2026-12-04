@@ -10,11 +10,13 @@ import kotlin.test.assertNull
 class MacNearbyFailureDiagnosticsTest {
     @Test
     fun `CONNECT status parses separately from its unchanged user-facing message`() {
-        val event = assertIs<NearbyTransportEvent.Failure>(
-            MacNearbyLineProtocol.decode(
-                """{"type":"failure","endpoint":"peer","message":"Bluetooth connection failed. Try again.","native_domain":"com.google.nearby.connections.error","native_code":8}""".encodeToByteArray(),
-            ),
-        )
+        val event =
+            assertIs<NearbyTransportEvent.Failure>(
+                MacNearbyLineProtocol.decode(
+                    """{"type":"failure","endpoint":"peer","message":"Bluetooth connection failed. Try again.","native_domain":"com.google.nearby.connections.error","native_code":8}"""
+                        .encodeToByteArray(),
+                ),
+            )
         assertEquals("Bluetooth connection failed. Try again.", event.message)
         assertEquals("com.google.nearby.connections.error", event.nativeDomain)
         assertEquals(8L, event.nativeCode)
@@ -23,12 +25,13 @@ class MacNearbyFailureDiagnosticsTest {
 
     @Test
     fun `diagnostic formatter discards endpoint and every part of free-form native error text`() {
-        val event = NearbyTransportEvent.Failure(
-            message = "private-profile-name resume-credential payload-bytes (com.google.nearby.ble.error error 999)",
-            endpointId = "private-endpoint-id",
-            nativeDomain = "CBErrorDomain",
-            nativeCode = -7,
-        )
+        val event =
+            NearbyTransportEvent.Failure(
+                message = "private-profile-name resume-credential payload-bytes (com.google.nearby.ble.error error 999)",
+                endpointId = "private-endpoint-id",
+                nativeDomain = "CBErrorDomain",
+                nativeCode = -7,
+            )
         val diagnostic = macNearbyFailureDiagnostic(event)
         assertEquals("native_failure domain=CBErrorDomain code=-7", diagnostic)
         listOf("private-profile-name", "resume-credential", "payload-bytes", "private-endpoint-id", "999").forEach {
@@ -39,11 +42,12 @@ class MacNearbyFailureDiagnosticsTest {
     @Test
     fun `unknown or oversized domains cannot smuggle arbitrary text into diagnostics`() {
         listOf("private-profile-id", "name and endpoint", "CBErrorDomain-private-profile", "a".repeat(1000)).forEach { domain ->
-            val event = assertIs<NearbyTransportEvent.Failure>(
-                MacNearbyLineProtocol.decode(
-                    """{"type":"failure","message":"Generic failure.","native_domain":"$domain","native_code":9}""".encodeToByteArray(),
-                ),
-            )
+            val event =
+                assertIs<NearbyTransportEvent.Failure>(
+                    MacNearbyLineProtocol.decode(
+                        """{"type":"failure","message":"Generic failure.","native_domain":"$domain","native_code":9}""".encodeToByteArray(),
+                    ),
+                )
             assertNull(event.nativeDomain)
             assertEquals("native_failure domain=unclassified code=9", macNearbyFailureDiagnostic(event))
         }
@@ -53,11 +57,12 @@ class MacNearbyFailureDiagnosticsTest {
 
     @Test
     fun `legacy failure lines remain supported without scraping numbers from their messages`() {
-        val event = assertIs<NearbyTransportEvent.Failure>(
-            MacNearbyLineProtocol.decode(
-                """{"type":"failure","message":"Connection failed (CBErrorDomain error 42)."}""".encodeToByteArray(),
-            ),
-        )
+        val event =
+            assertIs<NearbyTransportEvent.Failure>(
+                MacNearbyLineProtocol.decode(
+                    """{"type":"failure","message":"Connection failed (CBErrorDomain error 42)."}""".encodeToByteArray(),
+                ),
+            )
         assertNull(event.nativeDomain)
         assertNull(event.nativeCode)
         assertEquals("native_failure domain=unclassified code=unknown", macNearbyFailureDiagnostic(event))

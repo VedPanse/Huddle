@@ -109,63 +109,79 @@ internal class CanvasReplicatedCommits(
         val first = requests.first()
         val batch = stageInk(requests) ?: return null
         val edit = batch.edit
-        val receipts = requests.mapIndexed { index, request ->
-            val next = batch.documents[index + 1]
-            CanvasOperationReceipt(request.operation.id, next.generation, next.revision)
-        }
-        val outcome = requireNotNull(replication)(edit) {
-            mutex.withLock {
-                val context = read()
-                check(context.epoch == first.epoch && context.room.activityId == first.activityId &&
-                    context.authority === batch.original && context.authority.document == edit.previous)
-                batch.proposed.updateParticipants(context.room.members.values.map { it.id }.toSet() + context.room.selfId)
-                publishHost(batch.proposed)
-                requests.forEachIndexed { index, request ->
-                    // Lease subscribers need one final lease map; per-operation deltas retain consecutive revisions.
-                    val leases = if (index == requests.lastIndex) batch.previousLeases else read().leases
-                    val step = CanvasReplicatedEdit(request.operation.id, first.actorId, batch.documents[index], batch.documents[index + 1])
-                    publishCommitted(CanvasStagedEdit(request, batch.original, batch.proposed, step, leases))
-                }
-                receipts.last()
+        val receipts =
+            requests.mapIndexed { index, request ->
+                val next = batch.documents[index + 1]
+                CanvasOperationReceipt(request.operation.id, next.generation, next.revision)
             }
-        }
+        val outcome =
+            requireNotNull(replication)(edit) {
+                mutex.withLock {
+                    val context = read()
+                    check(
+                        context.epoch == first.epoch && context.room.activityId == first.activityId &&
+                            context.authority === batch.original && context.authority.document == edit.previous,
+                    )
+                    batch.proposed.updateParticipants(
+                        context.room.members.values
+                            .map { it.id }
+                            .toSet() + context.room.selfId,
+                    )
+                    publishHost(batch.proposed)
+                    requests.forEachIndexed { index, request ->
+                        // Lease subscribers need one final lease map; per-operation deltas retain consecutive revisions.
+                        val leases = if (index == requests.lastIndex) batch.previousLeases else read().leases
+                        val step =
+                            CanvasReplicatedEdit(request.operation.id, first.actorId, batch.documents[index], batch.documents[index + 1])
+                        publishCommitted(CanvasStagedEdit(request, batch.original, batch.proposed, step, leases))
+                    }
+                    receipts.last()
+                }
+            }
         check(outcome == receipts.last()) { "Recover the accepted huddle checkpoint before drawing again." }
         return receipts
     }
 
     /** Everything here is reversible; any staging conflict reruns standalone validation in queue order. */
-    private suspend fun stageInk(requests: List<CanvasQueuedEdit>): StagedInkBatch? = mutex.withLock {
-        val first = requests.first()
-        val context = read()
-        if (context.epoch != first.epoch || context.room.activityId != first.activityId || context.frozen || !context.ready) {
-            return@withLock null
-        }
-        if (first.endpoint != null && context.room.members[first.endpoint]?.id != first.actorId) return@withLock null
-        val original = context.authority ?: return@withLock null
-        try {
-            val proposed = original.fork()
-            val documents = mutableListOf(original.document)
-            for (request in requests) {
-                val next = proposed.applyValidated(request.operation, request.actorId, nowMillis())
-                // Duplicate IDs still get an individual idempotent receipt.
-                if (next.revision == documents.last().revision) return@withLock null
-                documents += next
+    private suspend fun stageInk(requests: List<CanvasQueuedEdit>): StagedInkBatch? =
+        mutex.withLock {
+            val first = requests.first()
+            val context = read()
+            val currentActivity = context.epoch == first.epoch && context.room.activityId == first.activityId
+            if (!currentActivity || context.frozen || !context.ready) {
+                return@withLock null
             }
-            val edit = CanvasReplicatedEdit(
-                requests.last().operation.id, first.actorId, documents.first(), documents.last(), requests.size,
-            )
-            // Only group small additions. Large ink follows the already bounded single-edit recovery path.
-            val delta = edit.next.copy(elements = edit.next.elements.takeLast(requests.size))
-            if (CanvasDocumentCodec.encode(delta).encodeToByteArray().size > MAX_BATCH_DELTA_BYTES) return@withLock null
-            StagedInkBatch(original, proposed, documents, context.leases, edit)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: IllegalArgumentException) {
-            null
-        } catch (_: IllegalStateException) {
-            null
+            if (first.endpoint != null && context.room.members[first.endpoint]?.id != first.actorId) return@withLock null
+            val original = context.authority ?: return@withLock null
+            try {
+                val proposed = original.fork()
+                val documents = mutableListOf(original.document)
+                for (request in requests) {
+                    val next = proposed.applyValidated(request.operation, request.actorId, nowMillis())
+                    // Duplicate IDs still get an individual idempotent receipt.
+                    if (next.revision == documents.last().revision) return@withLock null
+                    documents += next
+                }
+                val edit =
+                    CanvasReplicatedEdit(
+                        requests.last().operation.id,
+                        first.actorId,
+                        documents.first(),
+                        documents.last(),
+                        requests.size,
+                    )
+                // Only group small additions. Large ink follows the already bounded single-edit recovery path.
+                val delta = edit.next.copy(elements = edit.next.elements.takeLast(requests.size))
+                if (CanvasDocumentCodec.encode(delta).encodeToByteArray().size > MAX_BATCH_DELTA_BYTES) return@withLock null
+                StagedInkBatch(original, proposed, documents, context.leases, edit)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: IllegalArgumentException) {
+                null
+            } catch (_: IllegalStateException) {
+                null
+            }
         }
-    }
 
     private data class StagedInkBatch(
         val original: CanvasHost,

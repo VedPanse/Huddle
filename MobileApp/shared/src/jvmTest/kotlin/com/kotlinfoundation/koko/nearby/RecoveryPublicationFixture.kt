@@ -35,9 +35,10 @@ internal class RecoveryPublicationFixture(
 ) {
     val operations = Mutex()
     private val dispatcher = StandardTestDispatcher(scope.testScheduler)
-    val checkpoints = CanvasRecoveryCheckpointRepository(CrashRecoveryVoteDao(), BackgroundExecutor(dispatcher, reportError = {})) {
-        scope.testScheduler.currentTime
-    }
+    val checkpoints =
+        CanvasRecoveryCheckpointRepository(CrashRecoveryVoteDao(), BackgroundExecutor(dispatcher, reportError = {})) {
+            scope.testScheduler.currentTime
+        }
     var document = CanvasDocument("publication-board")
     var ready = true
     val errors = mutableListOf<Throwable>()
@@ -87,7 +88,17 @@ internal class RecoveryPublicationFixture(
         val digest = canvasSha256(encoded.encodeToByteArray())
         val row =
             CanvasRecoveryCheckpoint(
-                config.groupId, "host", configJson, configHash, 0, "host", 0, "host", 0, encoded, digest,
+                config.groupId,
+                "host",
+                configJson,
+                configHash,
+                0,
+                "host",
+                0,
+                "host",
+                0,
+                encoded,
+                digest,
                 updatedAtEpochMillis = 0,
             )
         checkpoints.create(row).getOrThrow()

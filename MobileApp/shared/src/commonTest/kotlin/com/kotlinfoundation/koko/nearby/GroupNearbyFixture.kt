@@ -29,13 +29,21 @@ internal class GroupNearbyFixture(
     )? = null,
 ) {
     private val clockOrigin = TimeSource.Monotonic.markNow()
+
     private fun nowMillis(): Long = (dispatcher as? TestDispatcher)?.scheduler?.currentTime ?: clockOrigin.elapsedNow().inWholeMilliseconds
+
     private val nodes = mutableMapOf<String, Node>()
     private val announcements = mutableMapOf<String, ByteArray>()
     private val connections = mutableSetOf<Set<String>>()
     private val partitions = mutableSetOf<Set<String>>()
     private val inspector = NearbyFramer()
-    private data class BufferedRoute(val from: String, val to: String, val transfer: List<Byte>)
+
+    private data class BufferedRoute(
+        val from: String,
+        val to: String,
+        val transfer: List<Byte>,
+    )
+
     private val filteredFrames = mutableMapOf<BufferedRoute, MutableList<ByteArray>>()
     val packets = mutableListOf<Packet>()
     val discoveryRefreshes = mutableListOf<String>()
@@ -157,9 +165,12 @@ internal class GroupNearbyFixture(
         val route = BufferedRoute(from, to, bytes.slice(4 until 20))
         val abort = bytes.size == NearbyFramer.HEADER_BYTES
         val filter = packetDelivery
-        val buffered = if (filter != null || route in filteredFrames) {
-            filteredFrames.getOrPut(route) { mutableListOf() }.also { it += bytes.copyOf() }
-        } else null
+        val buffered =
+            if (filter != null || route in filteredFrames) {
+                filteredFrames.getOrPut(route) { mutableListOf() }.also { it += bytes.copyOf() }
+            } else {
+                null
+            }
         if (abort) filteredFrames.remove(route)
         val packet = message?.let { Packet(from, to, it) }
         if (packet != null) packets += packet

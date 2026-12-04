@@ -69,7 +69,12 @@ class NearbyPeerDiscoveryMaintenanceTest {
             assertEquals(ENDPOINT, fixture.directory.announcedEndpoint("person-z"))
             assertNull(fixture.directory.announcedEndpoint("person-q"))
             fixture.directory.publicProfile(ENDPOINT, PeerProfile("person-z", "Nearby"), fixture.owner.id)
-            assertEquals("person-z", fixture.directory.people.single().profile.id)
+            assertEquals(
+                "person-z",
+                fixture.directory.people
+                    .single()
+                    .profile.id,
+            )
         }
 
     @Test
@@ -178,7 +183,9 @@ class NearbyPeerDiscoveryMaintenanceTest {
             assertTrue(fixture.errors.isEmpty())
         }
 
-    private class Fixture(id: String) {
+    private class Fixture(
+        id: String,
+    ) {
         var now = 0L
         val owner = PeerProfile(id, "Owner")
         val transport = Transport()
@@ -202,7 +209,10 @@ class NearbyPeerDiscoveryMaintenanceTest {
 
         override suspend fun start(endpointInfo: ByteArray) = Unit
 
-        override suspend fun connect(endpointId: String, endpointInfo: ByteArray) {
+        override suspend fun connect(
+            endpointId: String,
+            endpointInfo: ByteArray,
+        ) {
             requests += endpointId
             if (cancelConnect) throw CancellationException("Cancelled connection")
             check(!failConnect) { "Connection failed" }
@@ -215,7 +225,10 @@ class NearbyPeerDiscoveryMaintenanceTest {
 
         override suspend fun reject(endpointId: String) = Unit
 
-        override suspend fun send(endpointId: String, bytes: ByteArray) = Unit
+        override suspend fun send(
+            endpointId: String,
+            bytes: ByteArray,
+        ) = Unit
 
         override suspend fun disconnect(endpointId: String) {
             disconnections += endpointId

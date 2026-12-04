@@ -42,7 +42,9 @@ internal class NearbyCrashRecoveryContext(
     private val proposalProgress = MutableStateFlow(0L)
     var lastProposalProgress: Long
         get() = proposalProgress.value
-        set(value) { proposalProgress.value = value }
+        set(value) {
+            proposalProgress.value = value
+        }
     var highestObservedBallot: CanvasRecoveryBallot? = null
     val remoteCampaign = NearbyRecoveryCampaignProgress()
     var election: Job? = null
@@ -109,7 +111,9 @@ internal sealed interface NearbyCrashRecoveryRound {
         private val progress = MutableStateFlow(lastProgress)
         var lastProgress: Long
             get() = progress.value
-            set(value) { progress.value = value }
+            set(value) {
+                progress.value = value
+            }
     }
 }
 
@@ -173,11 +177,13 @@ internal const val RECOVERING_EDITS_MESSAGE =
     "The devices are checking which canvas edits they last confirmed. Editing will resume when they agree."
 
 internal fun NearbyCrashRecoveryContext.hasClientAdmission(
-        client: NearbyClientActivity,
-        value: NearbyCrashRecoveryValue,
-    ): Boolean {
-        val sameActivity = client.id == value.document.id && client.hostProfileId == value.leaderProfileId
-        val currentLink = client.hostEndpoint == bindings[value.leaderProfileId] && value.leaderProfileId in liveBindings
-        val joined = client.credential.isNotEmpty() && !client.awaitingSnapshot && client.phase == com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase.CANVAS
-        return sameActivity && currentLink && joined
-    }
+    client: NearbyClientActivity,
+    value: NearbyCrashRecoveryValue,
+): Boolean {
+    val sameActivity = client.id == value.document.id && client.hostProfileId == value.leaderProfileId
+    val currentLink = client.hostEndpoint == bindings[value.leaderProfileId] && value.leaderProfileId in liveBindings
+    val joined =
+        client.credential.isNotEmpty() && !client.awaitingSnapshot &&
+            client.phase == com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase.CANVAS
+    return sameActivity && currentLink && joined
+}

@@ -39,7 +39,7 @@ internal class CanvasTextMessages(
         val available =
             context().let { room ->
                 if (room.isHost) {
-                    room.members.keys.any { session.messagingStream(it) != null }
+                    room.members.keys.any { session.peers.messagingStream(it) != null }
                 } else {
                     session.clientMessagingStream() != null
                 }
@@ -72,7 +72,7 @@ internal class CanvasTextMessages(
         request: CanvasTextRequest,
     ) {
         val room = context()
-        if (!room.isHost || !state.value.ready || request.connection != session.messagingStream(endpoint)) return
+        if (!room.isHost || !state.value.ready || request.connection != session.peers.messagingStream(endpoint)) return
         publish(room.members.getValue(endpoint), request.id, checkedText(request.text))
     }
 
@@ -81,9 +81,8 @@ internal class CanvasTextMessages(
         response: CanvasTextResponse,
     ) {
         val room = context()
-        if (room.isHost || endpoint != room.hostEndpoint || !state.value.ready ||
-            response.connection != session.clientMessagingStream()
-        ) {
+        val fromHost = !room.isHost && endpoint == room.hostEndpoint
+        if (!fromHost || !state.value.ready || response.connection != session.clientMessagingStream()) {
             return
         }
         append(Participant(response.authorId, response.authorName), response.id, checkedText(response.text))
@@ -97,7 +96,7 @@ internal class CanvasTextMessages(
         if (!append(author, id, text)) return
         val room = context()
         for (endpoint in room.members.keys) {
-            val stream = session.messagingStream(endpoint) ?: continue
+            val stream = session.peers.messagingStream(endpoint) ?: continue
             send(endpoint, CanvasTextResponse(room.activityId, stream, id, author.id, author.name, text))
         }
     }

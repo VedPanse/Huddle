@@ -6,10 +6,25 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 
 /** Holds queued ink for display until canonical publication. Observers may receive a sampled outline. */
 internal class CanvasSubmittedInk {
-    private data class Scope(val id: String, val generation: Long)
-    private data class Receipt(val actor: String, val operationId: String)
+    private data class Scope(
+        val id: String,
+        val generation: Long,
+    )
 
-    private data class Pending(val element: CanvasElement, val expiresAt: Long?)
+    private data class Receipt(
+        val actor: String,
+        val operationId: String,
+    )
+
+    private data class Pending(
+        val element: CanvasElement,
+        val expiresAt: Long?,
+    ) {
+        fun acceptsFullAdd(
+            replacement: CanvasElement,
+            deadline: Long?,
+        ): Boolean = deadline == null && expiresAt != null && element.id == replacement.id
+    }
 
     private val pending = linkedMapOf<Receipt, Pending>()
     val nextExpiryAtMillis: Long? get() = pending.values.mapNotNull { it.expiresAt }.minOrNull()
@@ -24,6 +39,7 @@ internal class CanvasSubmittedInk {
             }
         }
     }
+
     private val retired = linkedSetOf<Receipt>()
     private var scope: Scope? = null
 
@@ -59,16 +75,16 @@ internal class CanvasSubmittedInk {
         var changed = false
         for (entry in pending.entries) {
             val current = entry.value
-            val exact = byId[current.element.id] ?: continue
-            val ink = exact.content as? CanvasContent.Ink ?: continue
-            if (exact.authorId != entry.key.actor || exact.version != current.element.version ||
-                ink.breaks.isNotEmpty() || exact == current.element
-            ) continue
-            val total = points + ink.points.size - (current.element.content as CanvasContent.Ink).points.size
-            if (total > MAX_POINTS) continue
-            entry.setValue(current.copy(element = exact))
-            points = total
-            changed = true
+            val exact = byId[current.element.id]
+            if (exact != null && exact.refinesSubmitted(current.element, entry.key.actor)) {
+                val ink = exact.content as CanvasContent.Ink
+                val total = points + ink.points.size - (current.element.content as CanvasContent.Ink).points.size
+                if (total <= MAX_POINTS) {
+                    entry.setValue(current.copy(element = exact))
+                    points = total
+                    changed = true
+                }
+            }
         }
         return changed
     }
@@ -80,32 +96,42 @@ internal class CanvasSubmittedInk {
         expiresAt: Long? = null,
     ): Boolean {
         reconcile(document)
-        val ink = element.content as? CanvasContent.Ink ?: return false
-        if (ink.breaks.isNotEmpty()) return false
+        val ink = element.content as? CanvasContent.Ink
         val receipt = Receipt(element.authorId, operationId)
-        if (receipt in retired || document.elements.any { it.id == element.id }) return false
+        val unavailable = receipt in retired || document.elements.any { it.id == element.id }
         val previous = pending[receipt]
-        if (previous != null) {
-            // Only a validated, queued full Add may replace the early outline. Retries never extend its deadline.
-            if (expiresAt != null || previous.expiresAt == null || previous.element.id != element.id) return false
-        } else if (pending.size >= MAX_PENDING || pending.values.any { it.element.id == element.id }) {
-            return false
+        val canReplace =
+            if (previous != null) {
+                // Only a validated, queued full Add may replace the early outline. Retries never extend its deadline.
+                previous.acceptsFullAdd(element, expiresAt)
+            } else {
+                pending.size < MAX_PENDING && pending.values.none { it.element.id == element.id }
+            }
+        val validInk = ink != null && ink.breaks.isEmpty()
+        return if (!validInk || unavailable || !canReplace) {
+            false
+        } else {
+            val existingPoints = pending.values.sumOf { (it.element.content as CanvasContent.Ink).points.size }
+            val replacedPoints = (previous?.element?.content as? CanvasContent.Ink)?.points?.size ?: 0
+            val fits = existingPoints - replacedPoints + requireNotNull(ink).points.size <= MAX_POINTS
+            if (fits) pending[receipt] = Pending(element, expiresAt)
+            fits
         }
-        val existingPoints = pending.values.sumOf { (it.element.content as CanvasContent.Ink).points.size }
-        val replacedPoints = (previous?.element?.content as? CanvasContent.Ink)?.points?.size ?: 0
-        if (existingPoints - replacedPoints + ink.points.size > MAX_POINTS) return false
-        pending[receipt] = Pending(element, expiresAt)
-        return true
     }
 
-    fun withdraw(operationId: String, actor: String): CanvasElement? {
+    fun withdraw(
+        operationId: String,
+        actor: String,
+    ): CanvasElement? {
         val receipt = Receipt(actor, operationId)
         retire(receipt)
         return pending.remove(receipt)?.element
     }
 
-    fun outline(operationId: String, actor: String): CanvasElement? =
-        pending[Receipt(actor, operationId)]?.takeIf { it.expiresAt != null }?.element
+    fun outline(
+        operationId: String,
+        actor: String,
+    ): CanvasElement? = pending[Receipt(actor, operationId)]?.takeIf { it.expiresAt != null }?.element
 
     fun submittedBy(actor: String): List<String> = pending.keys.filter { it.actor == actor }.map { it.operationId }
 
@@ -130,4 +156,13 @@ internal class CanvasSubmittedInk {
         const val MAX_POINTS = 32 * 1024
         const val MAX_RETIRED = 128
     }
+}
+
+private fun CanvasElement.refinesSubmitted(
+    current: CanvasElement,
+    actor: String,
+): Boolean {
+    val ink = content as? CanvasContent.Ink ?: return false
+    val sameRevision = authorId == actor && version == current.version
+    return sameRevision && ink.breaks.isEmpty() && this != current
 }
