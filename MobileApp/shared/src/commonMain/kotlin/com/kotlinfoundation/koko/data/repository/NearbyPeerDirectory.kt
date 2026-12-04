@@ -379,22 +379,6 @@ internal class NearbyPeerDirectory(
         sendDirect(endpointId, message)
     }
 
-    /** Await only outside the repository operation lock; captures the current native incarnation. */
-    suspend fun sendDelivered(
-        endpointId: String,
-        message: NearbyMessage,
-        expectedConnectionId: Long? = null,
-    ) {
-        val id = expectedConnectionId ?: requireNotNull(connectionIds[endpointId]) { "This person is no longer connected." }
-        val scheduler = outbound
-        if (scheduler != null) {
-            scheduler.enqueue(endpointId, id, message).await()
-            return
-        }
-        require(connectionCurrent(endpointId, id)) { "This nearby connection has changed." }
-        sendDirect(endpointId, message)
-    }
-
     /** Capture this ticket while state is locked and await it only after releasing the lock. */
     suspend fun enqueue(
         endpointId: String,

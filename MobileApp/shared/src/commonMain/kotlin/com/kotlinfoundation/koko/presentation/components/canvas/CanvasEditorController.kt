@@ -114,6 +114,7 @@ class CanvasEditorController(
             state
         } else {
             state.copy(
+                messageSentRevision = if (delivered) state.messageSentRevision + 1 else state.messageSentRevision,
                 messageDraft = if (delivered) CanvasMessageDraft() else pending.copy(sending = false, failed = true),
             )
         }
@@ -255,7 +256,16 @@ class CanvasEditorController(
                         val panel = if (state.panel == event.panel) CanvasPanel.NONE else event.panel
                         state.copy(
                             panel = panel,
-                            lastReadMessageId = if (panel == CanvasPanel.MESSAGES) state.shared.messages.lastOrNull()?.id else state.lastReadMessageId,
+                            lastReadMessageId =
+                                if (panel ==
+                                    CanvasPanel.MESSAGES
+                                ) {
+                                    state.shared.messages
+                                        .lastOrNull()
+                                        ?.id
+                                } else {
+                                    state.lastReadMessageId
+                                },
                         )
                     }
                 }

@@ -14,7 +14,6 @@ import com.kotlinfoundation.koko.data.source.nearby.NearbyProtocol
 import com.kotlinfoundation.koko.data.source.nearby.NearbyTransport
 import com.kotlinfoundation.koko.data.source.nearby.NearbyWireCompression
 import com.kotlinfoundation.koko.data.source.nearby.RecoveryBootstrap
-import com.kotlinfoundation.koko.data.source.nearby.replaceable
 import com.kotlinfoundation.koko.data.source.nearby.sameGesture
 import com.kotlinfoundation.koko.data.source.nearby.scopedInk
 import com.kotlinfoundation.koko.data.source.nearby.withFinishedOutline

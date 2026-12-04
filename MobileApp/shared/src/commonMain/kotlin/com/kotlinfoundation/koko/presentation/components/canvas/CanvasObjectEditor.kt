@@ -214,7 +214,12 @@ internal class CanvasObjectEditor(
                     }
 
                     CanvasAddKind.NOTE -> {
-                        operations.addElement(content, width = STICKY_NOTE_WIDTH, height = STICKY_NOTE_HEIGHT, center = editor.insertionCenter)
+                        operations.addElement(
+                            content,
+                            width = STICKY_NOTE_WIDTH,
+                            height = STICKY_NOTE_HEIGHT,
+                            center = editor.insertionCenter,
+                        )
                     }
 
                     else -> {

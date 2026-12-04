@@ -1,8 +1,6 @@
 package com.kotlinfoundation.koko.data.repository
 
-import com.benasher44.uuid.uuid4
 import com.kotlinfoundation.koko.data.BackgroundExecutor
-import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.data.source.nearby.ActivityAdmissionPendingResponse
 import com.kotlinfoundation.koko.data.source.nearby.ActivityAnswerRequest
 import com.kotlinfoundation.koko.data.source.nearby.ActivityEndedResponse
@@ -20,7 +18,6 @@ import com.kotlinfoundation.koko.data.source.nearby.CanvasTextRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasWireMessage
 import com.kotlinfoundation.koko.data.source.nearby.InvitationCancelledResponse
 import com.kotlinfoundation.koko.data.source.nearby.NearbyCrashRecoveryCodec
-import com.kotlinfoundation.koko.data.source.nearby.NearbyCrashRecoveryMessage
 import com.kotlinfoundation.koko.data.source.nearby.NearbyHostedActivity
 import com.kotlinfoundation.koko.data.source.nearby.NearbyMessage
 import com.kotlinfoundation.koko.data.source.nearby.NearbyTransport
@@ -33,13 +30,10 @@ import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.domain.model.PeerProfile
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasCommand
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasInkEmission
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasOperation
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
-import com.kotlinfoundation.koko.domain.model.drawing.DrawingBoard
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingStroke
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
@@ -53,18 +47,13 @@ import com.kotlinfoundation.koko.domain.model.nearby.NearbyPerson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 /**

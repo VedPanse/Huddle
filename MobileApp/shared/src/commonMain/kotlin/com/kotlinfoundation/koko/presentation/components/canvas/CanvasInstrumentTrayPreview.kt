@@ -11,6 +11,7 @@ import androidx.compose.ui.tooling.preview.Preview
 
 @Preview(device = "spec:width=820dp,height=140dp,dpi=320")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun DrawingInstrumentTrayPreview() {
     CanvasGlassScene {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
@@ -21,6 +22,7 @@ private fun DrawingInstrumentTrayPreview() {
 
 @Preview(device = "spec:width=390dp,height=112dp,dpi=320")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CompactDrawingInstrumentTrayPreview() {
     CanvasGlassScene {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {

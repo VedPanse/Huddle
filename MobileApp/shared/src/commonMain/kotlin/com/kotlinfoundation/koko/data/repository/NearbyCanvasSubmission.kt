@@ -11,8 +11,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Separates the bounded host-confirmation wait from serialized admission and canvas mutation.

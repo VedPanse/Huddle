@@ -4,7 +4,6 @@ import com.benasher44.uuid.uuid4
 import com.kotlinfoundation.koko.data.repository.CanvasAssetRepository
 import com.kotlinfoundation.koko.data.repository.CanvasHuddleLineageRepository
 import com.kotlinfoundation.koko.data.repository.CanvasTransferCheckpointRepository
-import com.kotlinfoundation.koko.data.source.local.canvas.CanvasDocumentCodec
 import com.kotlinfoundation.koko.domain.canvas.CanvasHost
 import com.kotlinfoundation.koko.domain.model.CanvasAsset
 import com.kotlinfoundation.koko.domain.model.CanvasHuddleAncestor
@@ -26,7 +25,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock

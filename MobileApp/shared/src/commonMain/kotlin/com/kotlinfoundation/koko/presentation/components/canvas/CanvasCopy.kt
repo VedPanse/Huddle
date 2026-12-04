@@ -25,7 +25,6 @@ import com.kotlinfoundation.koko.generated.resources.canvas_draw_surface
 import com.kotlinfoundation.koko.generated.resources.canvas_duplicate
 import com.kotlinfoundation.koko.generated.resources.canvas_edit
 import com.kotlinfoundation.koko.generated.resources.canvas_ellipse
-import com.kotlinfoundation.koko.generated.resources.canvas_eraser
 import com.kotlinfoundation.koko.generated.resources.canvas_eraser_options
 import com.kotlinfoundation.koko.generated.resources.canvas_error_close
 import com.kotlinfoundation.koko.generated.resources.canvas_export
@@ -70,9 +69,7 @@ import com.kotlinfoundation.koko.generated.resources.canvas_line
 import com.kotlinfoundation.koko.generated.resources.canvas_media
 import com.kotlinfoundation.koko.generated.resources.canvas_menu_arrange
 import com.kotlinfoundation.koko.generated.resources.canvas_menu_done
-import com.kotlinfoundation.koko.generated.resources.canvas_menu_huddle_name
 import com.kotlinfoundation.koko.generated.resources.canvas_menu_rename
-import com.kotlinfoundation.koko.generated.resources.canvas_menu_rotate
 import com.kotlinfoundation.koko.generated.resources.canvas_menu_size
 import com.kotlinfoundation.koko.generated.resources.canvas_more
 import com.kotlinfoundation.koko.generated.resources.canvas_note
@@ -106,8 +103,6 @@ import com.kotlinfoundation.koko.generated.resources.canvas_replay_exit
 import com.kotlinfoundation.koko.generated.resources.canvas_replay_position
 import com.kotlinfoundation.koko.generated.resources.canvas_reset_timer
 import com.kotlinfoundation.koko.generated.resources.canvas_roll
-import com.kotlinfoundation.koko.generated.resources.canvas_rotate_left
-import com.kotlinfoundation.koko.generated.resources.canvas_rotate_right
 import com.kotlinfoundation.koko.generated.resources.canvas_ruler
 import com.kotlinfoundation.koko.generated.resources.canvas_save
 import com.kotlinfoundation.koko.generated.resources.canvas_save_draft
@@ -180,7 +175,6 @@ internal enum class CanvasCopy(
     EraserOptions(Res.string.canvas_eraser_options),
     Pen(Res.string.canvas_pen),
     Highlighter(Res.string.canvas_highlighter),
-    Eraser(Res.string.canvas_eraser),
     Color(Res.string.canvas_color),
     Width(Res.string.canvas_width),
     Text(Res.string.canvas_text),
@@ -220,8 +214,6 @@ internal enum class CanvasCopy(
     Ungroup(Res.string.canvas_ungroup),
     Front(Res.string.canvas_front),
     Back(Res.string.canvas_back),
-    RotateLeft(Res.string.canvas_rotate_left),
-    RotateRight(Res.string.canvas_rotate_right),
     Grow(Res.string.canvas_grow),
     Shrink(Res.string.canvas_shrink),
     Crop(Res.string.canvas_crop),
@@ -237,11 +229,9 @@ internal enum class CanvasCopy(
     ExportSelection(Res.string.canvas_export_selection),
     ExportAll(Res.string.canvas_export_all),
     Size(Res.string.canvas_menu_size),
-    Rotate(Res.string.canvas_menu_rotate),
     Arrange(Res.string.canvas_menu_arrange),
     Done(Res.string.canvas_menu_done),
     Rename(Res.string.canvas_menu_rename),
-    HuddleName(Res.string.canvas_menu_huddle_name),
     SaveDraft(Res.string.canvas_save_draft),
     History(Res.string.canvas_history),
     Leave(Res.string.canvas_leave),

@@ -8,6 +8,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -32,6 +33,23 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class CanvasTextKeyboardTest {
+    @Test
+    fun `typing retains the caret while the workspace still shows its initial draft`() =
+        runComposeUiTest {
+            val editor = CanvasEditorController {}
+            editor.updateShared(CanvasWorkspaceSharedState(userId = "author", isConnected = true))
+            setContent {
+                val state by editor.uiState.collectAsState()
+                CanvasWorkspaceScreen(state, { event ->
+                    if (event !is CanvasWorkspaceUiEvent.EditorTextChanged) editor.onUiEvent(event)
+                })
+            }
+            onNodeWithContentDescription("Note").performClick()
+            val field = onNodeWithTag("canvas-text-input")
+            for (letter in "hello") field.performTextInput(letter.toString())
+            field.assertTextEquals("hello")
+        }
+
     @Test
     fun `escape cancels inline text without emitting a shared edit`() =
         runComposeUiTest {

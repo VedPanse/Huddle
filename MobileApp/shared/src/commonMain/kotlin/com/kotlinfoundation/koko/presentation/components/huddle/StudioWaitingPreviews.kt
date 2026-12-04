@@ -90,10 +90,12 @@ private fun studioPreviewState(host: Boolean): HuddleUiState {
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun InvitationPhonePreview() = InvitationPreview()
 
 @Preview(device = "spec:width=1200dp,height=840dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun InvitationDesktopPreview() = InvitationPreview()
 
 @Composable

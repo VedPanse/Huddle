@@ -186,6 +186,7 @@ private class AboveEraserPosition(
 
 @Preview(device = "spec:width=340dp,height=140dp,dpi=320")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun EraserControlsPreview() {
     Box(Modifier.background(Color.Black).padding(8.dp)) {
         EraserControls(CanvasTool.PIXEL_ERASER, CanvasEraserSize.SMALL, {}, {})

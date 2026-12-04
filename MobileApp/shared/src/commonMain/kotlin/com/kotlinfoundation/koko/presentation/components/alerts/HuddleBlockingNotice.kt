@@ -31,9 +31,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.huddle_app_icon
-import com.kotlinfoundation.koko.presentation.components.alerts.HuddleAlertResult
-import com.kotlinfoundation.koko.presentation.components.alerts.HuddleSystemAlert
-import com.kotlinfoundation.koko.presentation.components.alerts.LocalHuddleSystemAlertPresenter
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CancellationException

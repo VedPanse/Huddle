@@ -5,7 +5,6 @@ import com.kotlinfoundation.koko.data.source.nearby.RecoveryCommit
 import com.kotlinfoundation.koko.domain.model.CanvasRecoveryBallot
 import com.kotlinfoundation.koko.domain.model.CanvasRecoveryStatus
 import com.kotlinfoundation.koko.domain.model.drawing.RoomConnectionStatus
-import com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryStage
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyCrashRecoveryState
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPerson

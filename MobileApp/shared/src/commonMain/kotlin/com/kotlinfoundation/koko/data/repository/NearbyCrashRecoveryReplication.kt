@@ -14,7 +14,6 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplicatedEdit
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPerson
 import com.kotlinfoundation.koko.util.canvas.canvasSha256
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock

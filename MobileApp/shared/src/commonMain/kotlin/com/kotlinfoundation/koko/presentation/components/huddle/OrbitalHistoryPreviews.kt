@@ -21,12 +21,6 @@ import com.kotlinfoundation.koko.domain.model.HuddleHistory
 import com.kotlinfoundation.koko.domain.model.HuddleHistorySummary
 import com.kotlinfoundation.koko.domain.model.OrbColor
 import com.kotlinfoundation.koko.domain.model.PeerProfile
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasBounds
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
-import com.kotlinfoundation.koko.domain.model.canvas.CanvasShapeKind
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleScreen
 import com.kotlinfoundation.koko.presentation.screens.huddle.HuddleStage

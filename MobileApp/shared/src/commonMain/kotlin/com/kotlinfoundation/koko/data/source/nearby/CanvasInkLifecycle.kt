@@ -11,8 +11,6 @@ internal fun CanvasInkEnvelope.phaseValue(): CanvasInkPhase =
         else -> throw IllegalArgumentException("Unsupported ink lifecycle.")
     }
 
-internal fun CanvasInkPhase.wireValue(): String = name.lowercase()
-
 /** Per-admission ordinal fences survive geometry eviction, canonical publication, cancellation and undo. */
 internal class CanvasInkLifecycle {
     private data class Channel(

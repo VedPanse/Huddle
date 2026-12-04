@@ -91,11 +91,6 @@ internal class PublicProfileExchange(
     private var own: PeerProfile? = null
     private var metadata: ProfileMetadataResponse? = null
 
-    fun connectionCurrent(
-        endpoint: String,
-        id: Long,
-    ): Boolean = connections[endpoint]?.id == id
-
     fun workCurrent(work: PublicProfileWork): Boolean =
         connections[work.endpointId]?.let { !it.expired && it.id == work.connectionId && it.pending[work.id] == work } == true
 

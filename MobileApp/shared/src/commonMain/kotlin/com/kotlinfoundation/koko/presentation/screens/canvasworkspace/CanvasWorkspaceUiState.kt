@@ -208,6 +208,7 @@ data class CanvasWorkspaceUiState(
     val replayIndex: Int? = null,
     val guess: String = "",
     val lastReadMessageId: String? = null,
+    val messageSentRevision: Long = 0,
     val messageDraft: CanvasMessageDraft = CanvasMessageDraft(),
     val spacePressed: Boolean = false,
     val error: String? = null,
@@ -221,7 +222,9 @@ data class CanvasWorkspaceUiState(
     val unreadMessageCount: Int
         get() {
             if (shared.messageActivityId == null || panel == CanvasPanel.MESSAGES) return 0
-            return shared.messages.asReversed().asSequence()
+            return shared.messages
+                .asReversed()
+                .asSequence()
                 .takeWhile { it.id != lastReadMessageId }
                 .count { it.authorId != shared.userId }
         }

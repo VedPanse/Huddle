@@ -24,7 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +48,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +60,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
+import com.kotlinfoundation.koko.domain.model.canvas.CanvasLimits
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
@@ -81,19 +87,28 @@ internal fun CanvasInlineTextEditor(
         element?.bounds ?: safeBounds(center.x - widthInBoard / 2, center.y - heightInBoard / 2, widthInBoard, heightInBoard)
     val origin = camera.screenAt(CanvasPoint(bounds.x, bounds.y))
     val accent = if (note) Color(0xFF007AFF) else HuddlePalette.orbital.accent
-    val focus = remember(editor.elementId) { FocusRequester() }
+    val focus = remember(editor.elementId, editor.kind) { FocusRequester() }
     val matchingContent = if (note) element?.content is CanvasContent.Note else content != null
     val editableTarget = canEditInlineText(state, editor.elementId, matchingContent)
     val canSave = state.canEdit && state.shared.isConnected && editableTarget && editor.text.isNotBlank()
-    val appearance = if (note) {
-        val paper = Color((element?.content as? CanvasContent.Note)?.colorArgb ?: DEFAULT_NOTE_ARGB)
-        val ink = if (paper.luminance() > BLACK_WHITE_CONTRAST_CROSSOVER) Color(0xFF17221B) else Color.White
-        InlineTextFieldAppearance(ink, paper, MaterialTheme.typography.bodyLarge.copy(
-            color = ink, fontSize = (18 * camera.zoom).sp, lineHeight = (26 * camera.zoom).sp,
-        ), canvasText(CanvasCopy.Note), accent)
-    } else {
-        inlineTextAppearance(content, camera.zoom, state.colorArgb, accent)
-    }
+    val appearance =
+        if (note) {
+            val paper = Color((element?.content as? CanvasContent.Note)?.colorArgb ?: DEFAULT_NOTE_ARGB)
+            val ink = if (paper.luminance() > BLACK_WHITE_CONTRAST_CROSSOVER) Color(0xFF17221B) else Color.White
+            InlineTextFieldAppearance(
+                ink,
+                paper,
+                MaterialTheme.typography.bodyLarge.copy(
+                    color = ink,
+                    fontSize = (18 * camera.zoom).sp,
+                    lineHeight = (26 * camera.zoom).sp,
+                ),
+                canvasText(CanvasCopy.Note),
+                accent,
+            )
+        } else {
+            inlineTextAppearance(content, camera.zoom, state.colorArgb, accent)
+        }
     if (LocalNavigationEventDispatcherOwner.current != null) {
         NavigationBackHandler(
             state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -190,9 +205,15 @@ private fun CanvasInlineTextField(
     val textStyle = appearance.textStyle
     val label = appearance.label
     val accent = appearance.accent
+    var field by remember(focus) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     BasicTextField(
-        value = text,
-        onValueChange = { onEvent(CanvasWorkspaceUiEvent.EditorTextChanged(it)) },
+        value = field,
+        onValueChange = { next ->
+            val accepted = next.copy(text = next.text.take(CanvasLimits.MAX_TEXT_LENGTH))
+            val changed = field.text != accepted.text
+            field = accepted
+            if (changed) onEvent(CanvasWorkspaceUiEvent.EditorTextChanged(accepted.text))
+        },
         textStyle = textStyle,
         cursorBrush = SolidColor(if (note) accent else ink),
         modifier =

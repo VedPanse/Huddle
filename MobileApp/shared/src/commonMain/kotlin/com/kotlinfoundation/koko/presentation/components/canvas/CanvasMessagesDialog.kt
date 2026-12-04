@@ -1,37 +1,44 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.kotlinfoundation.koko.domain.model.nearby.HuddleTextMessage
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.canvas_message_placeholder
 import com.kotlinfoundation.koko.generated.resources.canvas_message_send
@@ -72,7 +79,10 @@ internal fun CanvasMessagesCard(
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
 ) {
     val draft = state.messageDraft
-    val canSend = draft.text.isNotBlank() && !draft.sending && state.shared.messageActivityId != null
+    var field by remember(state.shared.messageActivityId, state.messageSentRevision) {
+        mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length)))
+    }
+    val canSend = field.text.isNotBlank() && !draft.sending && state.shared.messageActivityId != null
     val send = { if (canSend) onEvent(CanvasWorkspaceUiEvent.SendMessage) }
     Surface(
         modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
@@ -102,7 +112,8 @@ internal fun CanvasMessagesCard(
                             Text(message.authorName, color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelMedium)
                             Text(
                                 message.text,
-                                Modifier.background(Color(0xFF29292C), RoundedCornerShape(15.dp))
+                                Modifier
+                                    .background(Color(0xFF29292C), RoundedCornerShape(15.dp))
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
@@ -114,8 +125,14 @@ internal fun CanvasMessagesCard(
             CanvasGlassSurface(Modifier.fillMaxWidth(), cornerRadius = 25.dp) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     BasicTextField(
-                        value = draft.text,
-                        onValueChange = { onEvent(CanvasWorkspaceUiEvent.MessageChanged(it)) },
+                        value = field,
+                        onValueChange = { next ->
+                            if (next.text.length <= HuddleTextMessage.MAX_LENGTH) {
+                                val changed = field.text != next.text
+                                field = next
+                                if (changed) onEvent(CanvasWorkspaceUiEvent.MessageChanged(next.text))
+                            }
+                        },
                         modifier = Modifier.weight(1f).semantics { contentDescription = placeholder }.testTag("canvas-message-input"),
                         enabled = !draft.sending,
                         singleLine = true,
@@ -123,10 +140,10 @@ internal fun CanvasMessagesCard(
                         cursorBrush = SolidColor(Color(0xFF007AFF)),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { send() }),
-                        decorationBox = { field ->
+                        decorationBox = { innerField ->
                             Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                                if (draft.text.isEmpty()) Text(placeholder, color = HuddleStyle.colors.muted)
-                                field()
+                                if (field.text.isEmpty()) Text(placeholder, color = HuddleStyle.colors.muted)
+                                innerField()
                             }
                         },
                     )
