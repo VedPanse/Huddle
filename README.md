@@ -43,7 +43,7 @@ How do you share a sketchbook with the person in the next seat when neither of y
 
 **[Watch the narrated three-device walkthrough · 4:54](https://cdn.jsdelivr.net/gh/VedPanse/Huddle@c5be9bdfbac5f26810869bfa32106d6f38d2f217/MobileApp/branding/videos/huddle-live-demo.mp4)**
 
-Follow a real session from nearby discovery and invitations through drawing, changing pen width, rotating a shape and pinning a file. The Mac, iPad and iPhone are shown side by side at 2.5× speed, with English narration and matching on-screen captions.
+Follow a real session from nearby discovery and invitations through drawing, changing pen width, rotating a shape and pinning a file. Watch a star drawn on Mac appear on iPad and iPhone over Bluetooth. English narration and captions explain the live session, followed by app previews of the other canvas tools and games.
 
 ## Start here
 
