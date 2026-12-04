@@ -19,15 +19,15 @@ Built with **Kotlin Multiplatform** and **Compose Multiplatform** for Android, i
 
 ## Watch Huddle
 
-[![Huddle launch film featuring a paper airplane sketched on the offline canvas](MobileApp/branding/videos/huddle-bluetooth-film.jpg)](MobileApp/branding/videos/huddle-bluetooth-film.mp4)
+[![Huddle launch film featuring a paper airplane sketched on the offline canvas](MobileApp/branding/videos/huddle-bluetooth-film.jpg)](https://cdn.jsdelivr.net/gh/VedPanse/Huddle@bfef2e103477df67a4fb215f920439842334df22/MobileApp/branding/videos/huddle-bluetooth-film.mp4)
 
-**[Watch the launch film · 0:30](MobileApp/branding/videos/huddle-bluetooth-film.mp4)**
+**[Watch the launch film · 0:30](https://cdn.jsdelivr.net/gh/VedPanse/Huddle@bfef2e103477df67a4fb215f920439842334df22/MobileApp/branding/videos/huddle-bluetooth-film.mp4)**
 
 How do you share a sketchbook with the person in the next seat when neither of you has Wi-Fi?
 
-[![Mac, iPad and iPhone displaying the same annotated drawing in a live Huddle session](MobileApp/branding/videos/huddle-live-demo.jpg)](MobileApp/branding/videos/huddle-live-demo.mp4)
+[![Mac, iPad and iPhone displaying the same annotated drawing in a live Huddle session](MobileApp/branding/videos/huddle-live-demo.jpg)](https://cdn.jsdelivr.net/gh/VedPanse/Huddle@bfef2e103477df67a4fb215f920439842334df22/MobileApp/branding/videos/huddle-live-demo.mp4)
 
-**[Watch the three-device walkthrough · 1:07](MobileApp/branding/videos/huddle-live-demo.mp4)**
+**[Watch the three-device walkthrough · 1:07](https://cdn.jsdelivr.net/gh/VedPanse/Huddle@bfef2e103477df67a4fb215f920439842334df22/MobileApp/branding/videos/huddle-live-demo.mp4)**
 
 Follow a real session from nearby discovery and invitations through drawing, changing pen width, rotating a shape and pinning a file. The Mac, iPad and iPhone are shown side by side at 2.5× speed, with English narration and matching on-screen captions.
 
