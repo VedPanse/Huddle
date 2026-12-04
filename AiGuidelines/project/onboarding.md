@@ -8,4 +8,4 @@ First-use setup requires a valid name before saving. Editing an existing profile
 
 Nearby/Bluetooth consent is lazy and lifecycle-aware. Constructing the adapter or rendering a preview must not start radios. Keep explicit allow/settings/retry handling. No shared Wi-Fi, hotspot, room code or address is required. Unsupported targets still offer a private canvas.
 
-Use current screen state/events rather than restoring deleted starter onboarding screens. Detailed current behavior is in `MobileApp/CANVAS.md`; actual platform acceptance is recorded separately in `MobileApp/IOS_NEARBY.md` and `CONTEST_TODO.md`.
+Use current screen state/events rather than restoring deleted starter onboarding screens. Detailed current behavior is in `MobileApp/CANVAS.md`; actual platform acceptance is recorded separately in `MobileApp/IOS_NEARBY.md` and `CONTEST_ACCEPTANCE.md`.

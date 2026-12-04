@@ -112,7 +112,7 @@ These are source, automated-protocol, persistence and headless-UI results. No ne
 Android session, file-provider interaction, radio-setting inspection, range or latency measurement was
 performed for these extensions. Graceful handoff requires foreground apps and durable successor media;
 file resume is in-process; old branches merge only into their original continuing activity/host.
-The new physical checks remain in `../CONTEST_ACCEPTANCE.md` and `../CONTEST_TODO.md`.
+The new physical checks remain in `../CONTEST_ACCEPTANCE.md`.
 
 ## Completed quality audit — November 29, 2026
 
@@ -176,7 +176,7 @@ The main chat's waiting room and presentation changes are separately recorded in
 they are not described as behavior-preserving formatting. The quality refactors preserve that current
 product flow while correcting the documented preview/history invariants. Physical Android, three-device
 recovery, independently verified radio settings, range and measured latency remain separate acceptance
-work in `../CONTEST_TODO.md` and `IOS_NEARBY.md`. Remote CI was not triggered, and no publication or
+work in `../CONTEST_ACCEPTANCE.md` and `IOS_NEARBY.md`. Remote CI was not triggered, and no publication or
 cross-chat message was sent by this quality chat.
 
 Docker and task-owned sleep-prevention processes were stopped after analysis. Qodana required an

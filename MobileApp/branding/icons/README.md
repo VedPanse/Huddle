@@ -6,7 +6,7 @@ The approved icon is a warm cream cursive lowercase **h**, joined to a coral inc
 
 Created on 2026-11-28 with the built-in `image_gen.imagegen` tool. The initial shared-doodle concept was generated from text; the user requested a cursive h refinement and explicitly approved it for every platform. `concepts/huddle-cursive-approved.png` is that unchanged approved tool output. `generation.json` records the exact original/refinement prompts, input relationships and transparent-master hash.
 
-Two generated transparency extractions contained visible residue and were discarded. `scripts/prepare_huddle_icon.swift` instead mechanically separates the approved image's connected bright three-color stroke from its dark presentation tile, retaining its geometry and colors. It removes disconnected mockup pixels and preserves antialiased edges. No external artwork was used as an image input. Earlier gathering concepts and their provenance remain in `concepts/`.
+Two generated transparency extractions contained visible residue and were discarded. `scripts/prepare_huddle_icon.swift` instead mechanically separates the approved image's connected bright three-color stroke from its dark presentation tile, retaining its geometry and colors. It removes disconnected mockup pixels and preserves antialiased edges. No external artwork was used as an image input.
 
 The transparent master keeps the established filename `huddle-orbital-source.png` for export compatibility. Android's themed icon is an authored single-color vector counterpart of the cursive h and connected waves.
 

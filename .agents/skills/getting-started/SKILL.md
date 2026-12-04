@@ -15,7 +15,7 @@ were removed and are not prerequisites for running or extending the app.
 1. Read the repository-root `AGENTS.md`, `README.md`, `MobileApp/CANVAS.md`,
    `AiGuidelines/project/prd.md` and `PROGRESS_FEATURES.md`. Follow current implemented behavior;
    historical starter phases and earlier PRD ideas do not add product scope.
-2. Read `CONTEST_TODO.md` and the relevant device acceptance record. Continue the authorized task;
+2. Read `CONTEST_ACCEPTANCE.md` and the relevant device acceptance record. Continue the authorized task;
    do not redo completed work or infer hardware acceptance from compilation or protocol doubles.
 3. Keep progress files at the repository root, one level above `MobileApp/`. Both workspace views
    can use that same checkout; opening a second IDE window is optional.

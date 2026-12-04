@@ -25,6 +25,5 @@
     }
   ],
   "preparationScript": "../../scripts/prepare_huddle_icon.swift",
-  "exportScript": "../../scripts/generate_huddle_icons.sh",
-  "previousProvenance": "concepts/gathering-generation.json"
+  "exportScript": "../../scripts/generate_huddle_icons.sh"
 }

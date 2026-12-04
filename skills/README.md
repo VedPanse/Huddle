@@ -8,7 +8,7 @@ YAML frontmatter (`name`, `description`) followed by step-by-step instructions.
 The browser platform is retired. Cloud, authentication, AI generation, billing, ads, analytics,
 notifications and the separate backend were removed. Retained starter guides for those features are
 dormant references requiring an explicit new product decision, not a checklist to restore them.
-Read `AGENTS.md`, the current product records and `CONTEST_TODO.md` before following a workflow.
+Read `AGENTS.md`, the current product records and `CONTEST_ACCEPTANCE.md` before following a workflow.
 
 The skills are **vendor-neutral** — plain Markdown with real commands, file paths, and console
 URLs; no assistant-specific syntax. Any agent that reads them can run them. Only *discovery* differs
@@ -36,7 +36,7 @@ a retired guide's next phase as authorized work.
 **Progress files** live at your **git repo root** — the folder that contains `MobileApp/`, **not** inside
 it (if you opened `MobileApp/` in the IDE, they're one level up at `../PROGRESS_*.md`) — and get committed,
 so any session resumes where the last one stopped. **`PROGRESS_FEATURES.md`** records implementation
-evidence; **`CONTEST_TODO.md`** is the current acceptance backlog. Earlier phase progress files are
+evidence; **`CONTEST_ACCEPTANCE.md`** is the current acceptance backlog. Earlier phase progress files are
 historical. Read current records first, continue authorized unfinished work and preserve observed limits.
 
 **Task skills** do one job each and are usable standalone. The guides call them by name.

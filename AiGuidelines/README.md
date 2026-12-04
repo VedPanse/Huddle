@@ -9,4 +9,4 @@ These guidelines describe the current Huddle application. Read the repository `A
 
 Huddle has no accounts, cloud backend, AI generation, billing, ads, analytics or notifications. Native nearby exchange requires no internet or common Wi-Fi. Do not restore removed starter services to satisfy an example. Google Nearby remains an essential native transport dependency.
 
-For actual capabilities and evidence use `MobileApp/CANVAS.md`, `MobileApp/IOS_NEARBY.md` and `CONTEST_TODO.md`. Passing formatting or compilation is not a numerical contest score or physical-device acceptance.
+For actual capabilities and evidence use `MobileApp/CANVAS.md`, `MobileApp/IOS_NEARBY.md` and `CONTEST_ACCEPTANCE.md`. Passing formatting or compilation is not a numerical contest score or physical-device acceptance.

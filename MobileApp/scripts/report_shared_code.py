@@ -67,7 +67,7 @@ def main() -> None:
     print(f"Including the authored Swift adapters in the denominator: **{common / total:.1%}** "
           f"({common:,}/{total:,}).\n")
     print("These are reproducible source-sharing measurements, not a contest score, executable coverage, "
-          "or proof that native capabilities work on a target. See [CONTEST_TODO.md](CONTEST_TODO.md) "
+          "or proof that native capabilities work on a target. See [CONTEST_ACCEPTANCE.md](CONTEST_ACCEPTANCE.md) "
           "for platform implementation and physical acceptance boundaries.")
 
 

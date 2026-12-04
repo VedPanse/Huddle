@@ -17,7 +17,19 @@ Bluetooth, the wireless technology you know from AirPods, carries the whole sess
 
 Built with **Kotlin Multiplatform** and **Compose Multiplatform** for Android, iPhone, iPad, macOS, Windows and Linux. See [platform support](#platform-support) for Bluetooth hardware requirements and device testing.
 
-[Watch the demos](#watch-huddle) · [Build and run](#build-and-run) · [Try a huddle](#try-a-huddle) · [Screenshots](#screenshots) · [Shared code](#how-it-is-built) · [Contest materials](#contest-materials)
+[Background essay](CONTEST_ESSAY.md) · [Watch the demos](#watch-huddle) · [Build and run](#build-and-run) · [Try a huddle](#try-a-huddle) · [Screenshots](#screenshots) · [Shared code](#how-it-is-built)
+
+## Contest materials
+
+**[Read the background essay (300 words)](CONTEST_ESSAY.md)**
+
+- [Launch film and narrated device demo](#watch-huddle)
+- [Device demo script and reproduction steps](CONTEST_DEMO.md)
+- [Physical acceptance worksheet](CONTEST_ACCEPTANCE.md)
+- [Shared-source report](SHARED_CODE_REPORT.md)
+- [Implementation and validation history](PROGRESS_FEATURES.md)
+
+This is my individual entry for the [Kotlin Multiplatform Contest](https://kotlinconf.com/contest/). I’m [Ved Panse](https://vedpanse.com/), a UCSD senior studying Maths-Computer Science and Data Science. I started with the contest starter kit and used AI assistance for implementation and review. Final submission is manual.
 
 ## Watch Huddle
 
@@ -106,7 +118,7 @@ In the December 3 three-device recording, the Mac, iPad and iPhone reached the s
 
 You can try the local editor without another device. For shared sessions, install the same revision on every device and keep the apps in the foreground. Bluetooth range, speed, permissions, discovery and recovery timing need physical testing; automated tests do not measure them.
 
-Current results and remaining checks are in [CONTEST_TODO.md](CONTEST_TODO.md), [IOS_NEARBY.md](MobileApp/IOS_NEARBY.md), [CONTEST_ACCEPTANCE.md](CONTEST_ACCEPTANCE.md) and [PROGRESS_FEATURES.md](PROGRESS_FEATURES.md). Use the latest dated observation if it is newer than this README.
+Current results and remaining checks are in [IOS_NEARBY.md](MobileApp/IOS_NEARBY.md), [CONTEST_ACCEPTANCE.md](CONTEST_ACCEPTANCE.md) and [PROGRESS_FEATURES.md](PROGRESS_FEATURES.md). Use the latest dated observation if it is newer than this README.
 
 ## Build and run
 
@@ -241,7 +253,7 @@ Run `:desktopApp:createDistributable` with the appropriate wrapper to create an 
 - Windows: `desktopApp/build/compose/binaries/main/app/Huddle/Huddle.exe`
 - Linux: `desktopApp/build/compose/binaries/main/app/Huddle/bin/Huddle`
 
-On Ubuntu 24.04 ARM64, two production app instances exchanged drawings with IP networking disabled and exported the shared canvas through the native file chooser. The test used virtual Bluetooth controllers. Physical pairings and Windows acceptance are tracked in [CONTEST_TODO.md](CONTEST_TODO.md).
+On Ubuntu 24.04 ARM64, two production app instances exchanged drawings with IP networking disabled and exported the shared canvas through the native file chooser. The test used virtual Bluetooth controllers. Physical pairings and Windows acceptance are tracked in [CONTEST_ACCEPTANCE.md](CONTEST_ACCEPTANCE.md).
 
 ## Try a huddle
 
@@ -358,22 +370,10 @@ Tests cover admission and actor identity, edit order, reservations, undo, privat
 | Mac helper build fails | Check full Xcode selection, Swift and Python 3. The first build needs SwiftPM dependency downloads. See [the helper guide](MobileApp/nearby-macos/README.md). |
 | Bluetooth denied or turned off | Follow the approval/recovery action, grant OS access, turn Bluetooth on and return to the app. On macOS, check Privacy & Security → Bluetooth. |
 | Mac asks for Bluetooth again after rebuilding | Use the packaged app. Consistent certificate signing may help; permission-retention testing is still pending. |
-| No nearby people, slow drawing or a disconnected canvas | Keep supported devices in the foreground and use matching builds. Follow the recovery action and check [active transport issues](CONTEST_TODO.md). |
+| No nearby people, slow drawing or a disconnected canvas | Keep supported devices in the foreground and use matching builds. Follow the recovery action and check [active transport issues](CONTEST_ACCEPTANCE.md). |
 | Nearby unavailable on Windows/Linux | Check that the helper is packaged, Bluetooth is enabled and the adapter supports BLE advertising. The private canvas works without a radio. |
 | File save cancelled or incomplete | Use **Save file** or the explicit retry action. Receiving a card does not download the bytes. Resuming does not choose an external save destination. |
 | Desktop Gradle task does not exit | It stays running with the app. Do not start another copy. |
-
-## Contest materials
-
-- [300-word essay](CONTEST_ESSAY.md)
-- [Launch film and narrated device demo](#watch-huddle)
-- [Device demo script and reproduction steps](CONTEST_DEMO.md)
-- [Remaining work](CONTEST_TODO.md)
-- [Physical acceptance worksheet](CONTEST_ACCEPTANCE.md)
-- [Shared-source report](SHARED_CODE_REPORT.md)
-- [Implementation and validation history](PROGRESS_FEATURES.md)
-
-This is my individual entry for the [Kotlin Multiplatform Contest](https://kotlinconf.com/contest/). I’m [Ved Panse](https://vedpanse.com/), a UCSD senior studying Maths-Computer Science and Data Science. I started with the contest starter kit and used AI assistance for implementation and review. Final submission is manual.
 
 ## License and acknowledgements
 

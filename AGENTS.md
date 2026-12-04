@@ -79,7 +79,7 @@ After user-facing app changes pass their functional checks, install the updated 
 
 Use `huddle/` as the prefix for feature branches.
 
-Before starting an item from `CONTEST_TODO.md`, mark it `[In Progress]` with your chat/branch and a brief ownership scope. Preserve other chats' claims; choose unclaimed work unless coordinated. Keep the claim current while working. After validation, record the result in `PROGRESS_FEATURES.md` and remove the completed item from the unfinished TODO list.
+Before starting an item under **Open checks** in `CONTEST_ACCEPTANCE.md`, mark it `[In Progress]` with your chat/branch and a brief ownership scope. Preserve other chats' claims; choose unclaimed work unless coordinated. Keep the claim current while working. After validation, record the result in `PROGRESS_FEATURES.md` and remove the completed item from **Open checks**.
 
 Parallelize independent reads and implementations in disjoint feature folders. Give each file one owner. Root DI, schema registration, resources, Gradle files and shared navigation integration belong to the orchestrator. Scaffold scripts are sequential. Subagents do not run Gradle. Merge work, format and validate once before committing.
 

@@ -72,7 +72,7 @@ APK: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`. Preview PNGs: `s
 
 An earlier packaging check caught Compose's resource copy dropping the embedded helper's executable permission; app-image tasks now restore it before installer creation. The corrected bundle passes deep signature and embedded-helper dry-run checks. Passing those checks does not establish actual Bluetooth access.
 
-Follow [HUDDLE_PROTOTYPE.md](HUDDLE_PROTOTYPE.md) for physical acceptance with Bluetooth available, no external internet, and no shared Wi-Fi/hotspot. Measure range/latency before claiming them: BLE is not AirDrop's Wi-Fi throughput. General files, full-size shared photos/editing, games, export, and additional native adapters remain later scope. Local read-only accepted-activity history is implemented; reopening it does not restore a live room or merge disconnected edits.
+Follow [the physical acceptance worksheet](../CONTEST_ACCEPTANCE.md) for physical acceptance with Bluetooth available, no external internet, and no shared Wi-Fi/hotspot. Measure range/latency before claiming them: BLE is not AirDrop's Wi-Fi throughput. General files, full-size shared photos/editing, games, export, and additional native adapters remain later scope. Local read-only accepted-activity history is implemented; reopening it does not restore a live room or merge disconnected edits.
 
 ## Nearby rail and orbit revision
 

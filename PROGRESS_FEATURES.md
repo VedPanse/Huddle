@@ -62,9 +62,9 @@ The canvas has a camera-aligned dot grid, contextual object menus and inline tex
 
 Apple adapters now correlate failed outgoing transfers with the active payload and endpoint, ignore duplicate disconnect callbacks and scope connection errors to their peer. A previously admitted guest can resume with its retained credential on host rediscovery. Ending a room normally clears its state without setting an error. Desktop packaging tracks the native helper as an input. The full JVM suite passed (882 tests), followed by focused graceful-end assertions.
 
-> Current contest backlog: [CONTEST_TODO.md](CONTEST_TODO.md). It contains unfinished work only. Completed implementation and validation are recorded here and in the current canvas/platform documentation; earlier milestone statements are historical.
+> Current contest backlog: [CONTEST_ACCEPTANCE.md](CONTEST_ACCEPTANCE.md). Open checks are listed at the top. Completed implementation and validation are recorded here and in the current canvas/platform documentation; earlier milestone statements are historical.
 
-Current implementation: Android, macOS and physical iPhone have native nearby adapters without internet or a shared Wi-Fi/hotspot. The rich canvas, selected Draw & Guess game, media, persistence and replay are implemented; current platform parity and physical acceptance are tracked in `CONTEST_TODO.md`. UI, domain rules, persistence and native transport remain separate. Earlier limited-scope milestones below are historical.
+Current implementation: Android, macOS and physical iPhone have native nearby adapters without internet or a shared Wi-Fi/hotspot. The rich canvas, selected Draw & Guess game, media, persistence and replay are implemented; current platform parity and physical acceptance are tracked in `CONTEST_ACCEPTANCE.md`. UI, domain rules, persistence and native transport remain separate. Earlier limited-scope milestones below are historical.
 
 The sections below record earlier milestones. LAN verification is historical evidence and does not verify the current Bluetooth transport. Current implementation and verification status appears in the final section.
 

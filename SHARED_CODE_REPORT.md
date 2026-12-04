@@ -16,4 +16,4 @@ Method: count nonblank lines, including comments and literal data, in authored r
 Universal `commonMain` Kotlin: **92.9% of authored runtime Kotlin** (40,300/43,383 nonblank lines).
 Including the authored Swift adapters in the denominator: **91.1%** (40,300/44,215).
 
-These are reproducible source-sharing measurements, not a contest score, executable coverage, or proof that native capabilities work on a target. See [CONTEST_TODO.md](CONTEST_TODO.md) for platform implementation and physical acceptance boundaries.
+These are reproducible source-sharing measurements, not a contest score, executable coverage, or proof that native capabilities work on a target. See [CONTEST_ACCEPTANCE.md](CONTEST_ACCEPTANCE.md) for platform implementation and physical acceptance boundaries.

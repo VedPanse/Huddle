@@ -1,10 +1,19 @@
 # Huddle physical acceptance worksheet
 
+## Open checks
+
+- [ ] [In Progress] **Native transport chat** — validate Windows and physical WinRT/BlueZ interoperability.
+- [ ] [In Progress] **Nearby diagnostics chat** — time sustained drawing, final curve refinement and imports across three devices, including Mac-origin strokes.
+- [ ] [In Progress] **Nearby diagnostics chat** — retest recovery after a peer leaves and time invitation delivery from sender to visible prompt.
+- [ ] Retest four-device discovery, Bluetooth approval across Mac relaunches, reconnects and a 15-minute three-device session.
+- [ ] Complete the F1–F15 worksheet below, Android–Mac offline checks, Windows file export and final Windows/Linux package checks.
+- [ ] After feature work, finish the quality gates and manual review. Confirm artwork redistribution rights and complete the manual contest submission.
+
 ## December 2 HDL9 reconnect retest
 
 December 2, physical Mac host and iPad guest on HDL9: reopened the saved handwriting canvas, drew twice via Device Hub across a 5.5-second pause and observed both strokes on both screens. No waiting-room transition or warning appeared during that sequence. Host Leave returned the iPad to Nearby with the Mac visible and no error. This run did not measure end-to-end latency or cover four devices.
 
-This is a procedure and blank evidence record, not a passed test. Use it with [the remaining checklist](CONTEST_TODO.md), [iPhone observations](MobileApp/IOS_NEARBY.md) and [the demo script](CONTEST_DEMO.md). Existing observations remain valid only within their recorded conditions. Do not reset profiles, delete archives or uninstall apps to prepare a run. Update every participating app to HDL6 before testing the current November 29 extensions. Restart/crash/lineage implementation passes native automated gates; every new row below remains Not run until observed on compatible installed builds.
+This is a procedure and blank evidence record, not a passed test. Use it with [open checks](#open-checks), [iPhone observations](MobileApp/IOS_NEARBY.md) and [the demo script](CONTEST_DEMO.md). Existing observations remain valid only within their recorded conditions. Do not reset profiles, delete archives or uninstall apps to prepare a run. Update every participating app to HDL6 before testing the current November 29 extensions. Restart/crash/lineage implementation passes native automated gates; every new row below remains Not run until observed on compatible installed builds.
 
 ## Record the run
 

@@ -1,6 +1,6 @@
 # Huddle user flow
 
-Use `../../MobileApp/CANVAS.md` for current detailed behavior and `../../CONTEST_TODO.md` for acceptance still outstanding. Historical test results do not establish a newly modified checkout.
+Use `../../MobileApp/CANVAS.md` for current detailed behavior and `../../CONTEST_ACCEPTANCE.md` for acceptance still outstanding. Historical test results do not establish a newly modified checkout.
 
 ## Profile and nearby
 

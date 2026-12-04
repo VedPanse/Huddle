@@ -15,7 +15,7 @@ those features.
 
 1. Read the repository-root `AGENTS.md`, `README.md`, `MobileApp/CANVAS.md`,
    `AiGuidelines/project/prd.md` and `PROGRESS_FEATURES.md`.
-2. Use root `CONTEST_TODO.md` for the active acceptance backlog. Preserve completed work and
+2. Use root `CONTEST_ACCEPTANCE.md` for the active acceptance backlog. Preserve completed work and
    recorded physical-device limits; earlier phase checklists are historical.
 3. Run Gradle from `MobileApp/`, one invocation at a time, owned by the orchestrator. A second IDE
    window is optional; no window handoff is a prerequisite for making progress.

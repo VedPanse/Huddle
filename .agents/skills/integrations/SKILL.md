@@ -10,7 +10,7 @@ subscriptions and analytics after local development. Huddle removed those featur
 backend. Finishing local work does not begin that journey. The browser platform is retired too.
 
 Use this guide only after the user explicitly chooses a new product direction involving a remote
-service. Read `AGENTS.md`, the current PRD, `MobileApp/CANVAS.md` and `CONTEST_TODO.md` first. Do not
+service. Read `AGENTS.md`, the current PRD, `MobileApp/CANVAS.md` and `CONTEST_ACCEPTANCE.md` first. Do not
 restore starter accounts, dependencies, startup, keys or service settings as incidental scaffolding.
 
 ## Scoped integration checklist

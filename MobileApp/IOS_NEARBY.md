@@ -30,7 +30,7 @@ These checks require real hardware and are not established by compilation or fak
 5. Briefly disable Bluetooth on the client. Editing must pause after disconnection. Restore Bluetooth, foreground both apps and use Reconnect; the authoritative board must return without duplicate changes.
 6. Leave normally and reopen the locally saved huddle on each device. It opens read-only without rejoining. Restart both apps and confirm profile setup preserves identity and saved work.
 
-Do not claim physical interoperability, latency, range, background operation or group performance beyond the recorded evidence. Bluetooth LE is the current data path; large boards/assets can be slow. The initial transport change did not implement iOS media. The later parity pass supplies bounded photo/profile codecs and populated-file PNG/file export staging, with nine simulator tests. Subsequent physical picker/save/cancel/overwrite results are recorded below; the current remaining acceptance is in `../CONTEST_TODO.md`.
+Do not claim physical interoperability, latency, range, background operation or group performance beyond the recorded evidence. Bluetooth LE is the current data path; large boards/assets can be slow. The initial transport change did not implement iOS media. The later parity pass supplies bounded photo/profile codecs and populated-file PNG/file export staging, with nine simulator tests. Subsequent physical picker/save/cancel/overwrite results are recorded below; the current remaining acceptance is in `../CONTEST_ACCEPTANCE.md`.
 
 ## Boundaries
 

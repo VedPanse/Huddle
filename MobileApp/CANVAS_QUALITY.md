@@ -49,7 +49,7 @@ Robolectric lacks the native RuntimeShader-effect binding, so Android screenshot
 
 ## Contest platform parity
 
-The original canvas/game/replay/template work remains implemented. The current audit and remaining work are in `../CONTEST_TODO.md`. New iOS/browser image preparation normalizes orientation, bounds decoding/output, flattens alpha and removes private metadata; image/profile preparation is suspendable for browser-native decoding. Browser local-file reads handle error/abort/cancellation, PNG output checks encoded size before copying bytes, and download handoff URLs have an eight-item/32 MiB retention cap.
+The original canvas/game/replay/template work remains implemented. The current audit and remaining work are in `../CONTEST_ACCEPTANCE.md`. New iOS/browser image preparation normalizes orientation, bounds decoding/output, flattens alpha and removes private metadata; image/profile preparation is suspendable for browser-native decoding. Browser local-file reads handle error/abort/cancellation, PNG output checks encoded size before copying bytes, and download handoff URLs have an eight-item/32 MiB retention cap.
 
 The iPhone saver exports a complete unique staging file through UIKit rather than the library's empty-placeholder flow. It retains its local delegate through cancellation/dismissal and removes only its own staging directory; picked destination URLs never enter app-side deletion logic. Physical picker/provider behavior remains an acceptance task.
 
@@ -67,7 +67,7 @@ The final source scan covers 277 authored Kotlin/Gradle files: no physical lines
 
 `/tmp/huddle-conventions-gates-final-2.log` passed in one minute: strict Spotless/ktlint, 231 JVM tests, 160 Android host executions including 32 previews, 133 JS browser tests and 133 Wasm browser tests; zero failures/errors/skips. Android assembly, JS/Wasm and actual iOS source metadata compilation, and desktop packaging passed. The Mac package passes deep strict signature verification; the updated Swift wrapper also parses. All 32 current preview PNGs match their earlier captures byte for byte, including previews moved to another file; phone/desktop canvas renders were inspected. Room schema output is unchanged.
 
-The conventions checklist is complete; physical radio/provider acceptance remains in `../CONTEST_TODO.md`. These checks establish the refactor's tested behavior and appearance, not a numerical code-quality or contest score.
+The conventions checklist is complete; physical radio/provider acceptance remains in `../CONTEST_ACCEPTANCE.md`. These checks establish the refactor's tested behavior and appearance, not a numerical code-quality or contest score.
 
 ## File-action lifecycle and remaining contest work
 
@@ -197,4 +197,4 @@ separate from the unrun F9–F15 radio/restart/provider procedures.
 No formatter, lint, Qodana or manual-review loop remains running. The last completed Qodana scan had
 one IncorrectFormatting diagnostic before later equivalent expression cleanup; there is no clean
 final Qodana claim. Earlier zero-finding scans retain only their dated scope. The remaining final
-quality pass is listed in `../CONTEST_TODO.md`; its ordering is recorded in `../AGENTS.md`.
+quality pass is listed in `../CONTEST_ACCEPTANCE.md`; its ordering is recorded in `../AGENTS.md`.
