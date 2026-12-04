@@ -55,32 +55,18 @@ Follow a real session from nearby discovery and invitations through drawing, cha
 
 ## Screenshots
 
-
 <table>
+  <tr><th>Invite people</th><th>Accept an invitation</th><th>Draw together</th></tr>
   <tr>
-    <th>Nearby people</th>
-    <th>Your canvas</th>
-    <th>Draw &amp; Guess</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="MobileApp/branding/screens/nearby-phone.png" width="250" alt="Nearby screen with Orbital identities and the private-canvas action"></td>
-    <td align="center"><img src="MobileApp/branding/screens/canvas-phone.png" width="250" alt="Phone canvas with notes, ink, shapes and drawing controls"></td>
-    <td align="center"><img src="MobileApp/branding/screens/canvas-game.png" width="250" alt="Artist view in Draw and Guess with a private clue and drawing board"></td>
+    <td><img src="MobileApp/branding/screens/invite-people.png" width="250" alt="Nearby participants orbit the host as their invitations are accepted or declined."></td>
+    <td><img src="MobileApp/branding/screens/incoming-invitation.png" width="250" alt="An invitation from Ved with Decline and Start together actions."></td>
+    <td><img src="MobileApp/branding/screens/phone-workspace.png" width="250" alt="The compact canvas with a sticky note, ink, shapes and the drawing tray."></td>
   </tr>
 </table>
 
-<table>
-  <tr>
-    <th>Photo adjustments</th>
-    <th>Connect Four</th>
-  </tr>
-  <tr>
-    <td><img src="MobileApp/branding/screens/canvas-photo.png" width="480" alt="Photo inspector with filters, brightness, contrast, saturation and warmth"></td>
-    <td><img src="MobileApp/branding/screens/canvas-connect-four.png" width="480" alt="Connect Four board with two players and host-validated turns"></td>
-  </tr>
-</table>
+<img src="MobileApp/branding/screens/tablet-ruler.png" width="840" alt="The adjustable ruler at eleven degrees over a dotted canvas with the instrument tray open.">
 
-These are Compose UI previews rendered with sample content. [Preview sources, dimensions and hashes](MobileApp/branding/screens/README.md).
+Shared Compose UI rendered with sample content. [Screenshot sources](MobileApp/branding/screens/README.md).
 
 ## What you can do
 

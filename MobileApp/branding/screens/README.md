@@ -1,14 +1,10 @@
 # README screenshot sources
 
-These curated PNGs are application Compose preview renders with sample content. They are documentation assets, not screenshot-test golden files or evidence of physical radio behavior. No new UI or fictional production peers were added to create them.
+Shared Compose previews with sample content, rendered with `./gradlew :shared:recordRoborazziAndroidHostTest` from `MobileApp/`.
 
-Copied from existing local Roborazzi captures on December 2, 2026. Source previews remain under `MobileApp/shared/src/commonMain/kotlin/`; build artifacts stay ignored. Regenerate previews through the documented UI workflow before refreshing these copies.
-
-| Documentation asset | Preview function | Pixels | SHA-256 |
+| Image | Compose preview | Pixels | SHA-256 |
 | --- | --- | --- | --- |
-| `canvas-desktop.png` | `com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspacePreviewsKt_CanvasWorkspaceDesktopPreview` | 1280 × 860 | `9e03e0a71a59d4a110699a47426fb43575ec280e3d41d02b63c03f30d3e20ab4` |
-| `canvas-phone.png` | `com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspacePreviewsKt_CanvasWorkspacePhonePreview` | 390 × 844 | `8a89882b533913d4d17e689d55929cda45c04a74903708cbccc3a8b95d9f4305` |
-| `canvas-game.png` | `com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspacePreviewsKt_CanvasWorkspaceGamePreview` | 390 × 844 | `ffe25ef502b64f8fa5a72c5557a681b7555b2c7daef8c820fe91d14023147184` |
-| `nearby-phone.png` | `com.kotlinfoundation.koko.presentation.screens.huddle.HuddleNearbyPreviewsKt_HuddleNearbyPeoplePreview` | 1023 × 2215 | `02864ac9970c1d69dccddc7e1a4599315659c3ff435305e5fb2007d0fe6965d2` |
-| `canvas-photo.png` | `com.kotlinfoundation.koko.presentation.components.canvas.CanvasPhotoPreviewsKt_CanvasPhotoDesktopPreview` | 1280 × 860 | `f5a1b58d8507b7135601a8bcad9d428fdf09901fd5032f038eba8eaf5938378d` |
-| `canvas-connect-four.png` | `com.kotlinfoundation.koko.presentation.components.canvas.CanvasConnectFourPreviewsKt_CanvasConnectFourDesktopPreview` | 1280 × 900 | `3b28e6e31c7e3da4c0bbb86af28c340f08158095a5f3bfe0e472ff88bdf2381f` |
+| [invite-people.png](invite-people.png) | `com.kotlinfoundation.koko.presentation.components.huddle.StudioWaitingPreviewsKt_InvitingPeoplePhonePreview` | 390 × 844 | `26a16fbfdeeccb8b77b916f7e5f2c66e9cdfe4197931dab0d9ea4de833b4f972` |
+| [incoming-invitation.png](incoming-invitation.png) | `com.kotlinfoundation.koko.presentation.components.huddle.StudioWaitingPreviewsKt_InvitationPhonePreview` | 390 × 844 | `4488f4b2b91e79511a1fdac1e2af14e31bfca1ac7b9f2be0baee46d70f63814e` |
+| [phone-workspace.png](phone-workspace.png) | `com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspacePreviewsKt_CanvasWorkspacePhonePreview` | 390 × 844 | `3d33721b6f6895f99ed4085acbfc262448c7b6ffe81e14af59ed5a5f9c08758a` |
+| [tablet-ruler.png](tablet-ruler.png) | `com.kotlinfoundation.koko.presentation.components.canvas.CanvasWorkspacePreviewsKt_CanvasRulerPreview` | 820 × 600 | `cba34f2538bfaa6037afdae57daaea4ad6d65814461a8a333448d2c96a5be992` |
