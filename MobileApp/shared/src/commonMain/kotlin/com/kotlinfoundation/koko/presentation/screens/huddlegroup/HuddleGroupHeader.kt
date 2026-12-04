@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +36,7 @@ import com.kotlinfoundation.koko.generated.resources.group_unavailable
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleAction
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddleStyle
 import com.kotlinfoundation.koko.presentation.components.huddle.OrbitalProfilePhoto
-import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddleCompactPill
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -50,11 +49,13 @@ internal fun HuddleGroupHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        TextButton(
+        HuddleCompactPill(
+            label = stringResource(Res.string.group_back),
+            primary = false,
             onClick = { onUiEvent(HuddleGroupUiEvent.Back) },
             enabled = !uiState.isStarting,
-            modifier = Modifier.align(Alignment.Start).heightIn(min = 48.dp).huddlePointer(!uiState.isStarting),
-        ) { Text(stringResource(Res.string.group_back)) }
+            modifier = Modifier.align(Alignment.Start).heightIn(min = 48.dp),
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(Res.string.group_heading),

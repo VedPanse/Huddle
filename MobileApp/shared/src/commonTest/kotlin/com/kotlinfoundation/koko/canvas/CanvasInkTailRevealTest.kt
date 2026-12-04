@@ -1,11 +1,23 @@
 package com.kotlinfoundation.koko.canvas
 
+import androidx.compose.ui.geometry.Offset
+import com.kotlinfoundation.koko.presentation.components.canvas.previewTangent
 import com.kotlinfoundation.koko.presentation.components.canvas.CanvasInkTailReveal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CanvasInkTailRevealTest {
+    @Test
+    fun previewInterpolationPreservesHardCornersAndLimitsGentleBends() {
+        val start = Offset.Zero
+        val middle = Offset(3f, 0f)
+        assertEquals(Offset.Zero, previewTangent(start, middle, Offset(3f, 5f)))
+        assertEquals(Offset.Zero, previewTangent(start, start, middle))
+        val handle = previewTangent(start, middle, Offset(20f, 7f))
+        assertTrue(handle.x > 0 && handle.y > 0 && handle.getDistance() <= 1f)
+    }
+
     @Test
     fun `remote reveal reaches received geometry within fifty milliseconds and never predicts beyond it`() {
         val reveal = CanvasInkTailReveal()

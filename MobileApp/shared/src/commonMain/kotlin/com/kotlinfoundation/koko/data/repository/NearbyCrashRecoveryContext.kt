@@ -146,6 +146,7 @@ internal class NearbyCrashRecoveryBinding(
     val beforeReplacement: suspend () -> Unit,
     val ended: suspend (String) -> Unit,
     val error: (Throwable) -> Unit,
+    val refineSubmittedInk: suspend (CanvasDocument) -> Unit = {},
 )
 
 internal data class NearbyCrashRecoveryActivation(
@@ -170,3 +171,13 @@ internal const val RECOVERING_HOST_MESSAGE =
     "The devices are choosing a host to resume sharing. Keep this huddle open on the participating devices."
 internal const val RECOVERING_EDITS_MESSAGE =
     "The devices are checking which canvas edits they last confirmed. Editing will resume when they agree."
+
+internal fun NearbyCrashRecoveryContext.hasClientAdmission(
+        client: NearbyClientActivity,
+        value: NearbyCrashRecoveryValue,
+    ): Boolean {
+        val sameActivity = client.id == value.document.id && client.hostProfileId == value.leaderProfileId
+        val currentLink = client.hostEndpoint == bindings[value.leaderProfileId] && value.leaderProfileId in liveBindings
+        val joined = client.credential.isNotEmpty() && !client.awaitingSnapshot && client.phase == com.kotlinfoundation.koko.domain.model.nearby.NearbyActivityPhase.CANVAS
+        return sameActivity && currentLink && joined
+    }

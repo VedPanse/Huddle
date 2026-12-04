@@ -7,7 +7,7 @@ Reviewed November 28, 2026. Current Huddle distributions target Android, iOS and
 | Component | Bundled source | Notice |
 | --- | --- | --- |
 | Poppins 4.004, Regular/Medium/SemiBold/Bold | `MobileApp/designsystem/src/commonMain/composeResources/font/poppins_*.ttf` | Copyright 2020 The Poppins Project Authors; [SIL OFL 1.1 text](MobileApp/designsystem/src/commonMain/composeResources/files/licenses/Poppins-OFL.txt) |
-| Inter 4.001 | `MobileApp/shared/src/commonMain/composeResources/font/inter_*.ttf` | Copyright 2016 The Inter Project Authors; [preserved SIL OFL 1.1](MobileApp/shared/src/commonMain/composeResources/files/licenses/Inter-OFL.txt) |
+| Inter 4.001 | `MobileApp/designsystem/src/androidMain/res/font/inter_*.ttf` | Copyright 2016 The Inter Project Authors; [preserved SIL OFL 1.1](MobileApp/shared/src/commonMain/composeResources/files/licenses/Inter-OFL.txt) |
 | IBM Plex Mono 2.3 | `MobileApp/shared/src/commonMain/composeResources/font/ibm_plex_mono_regular.ttf` | Copyright 2017 IBM Corp.; [preserved SIL OFL 1.1, including Reserved Font Name](MobileApp/shared/src/commonMain/composeResources/files/licenses/IBM-Plex-Mono-OFL.txt) |
 | Lucide vector resources | `MobileApp/shared/src/commonMain/composeResources/drawable/orbital_*.xml` | [ISC and applicable Feather-derived MIT notices](MobileApp/shared/src/commonMain/composeResources/files/licenses/Lucide-ISC.txt) |
 
@@ -60,9 +60,7 @@ in `shared/src/commonMain/composeResources/files/licenses/native/Apache-2.0.txt`
 identifies the upstream path/revision. The new bounded assembler is project code. This socket
 implementation does not replace Nearby's secure connection core.
 
-The isolated `MobileApp/nearby-gatt/` development helper pins Bleak 3.1.0 and documents its upstream
-MIT license and OS dependencies. Bleak is not added to application dependencies or distributions;
-package/license review remains part of eventual native integration.
+The Windows/Linux desktop helper bundles Bleak, platform bindings, Python, Protobuf, a reduced Java runtime and Google's Java UKEY2 implementation. The package builder collects licenses alongside the helper. The generated Nearby frame schema uses the same Google revision as the Apple adapters. [Nearby license](MobileApp/nearby-gatt/Nearby-LICENSE) · [UKEY2 provenance](MobileApp/nearby-security/README.md)
 
 ## Apple Nearby source overlays
 

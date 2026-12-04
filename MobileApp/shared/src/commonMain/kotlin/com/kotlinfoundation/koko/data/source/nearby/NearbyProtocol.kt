@@ -8,7 +8,7 @@ import kotlin.time.TimeSource
 
 /** Versioned, strictly bounded public-profile and activity envelopes over native bytes. */
 object NearbyProtocol {
-    private const val ANNOUNCEMENT_PREFIX = "HDL12:"
+    private const val ANNOUNCEMENT_PREFIX = "HDL13:"
 
     fun announcement(profileId: String): ByteArray {
         requireValidDrawingId(profileId)

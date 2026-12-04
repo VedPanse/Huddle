@@ -1,6 +1,6 @@
 # Huddle — four-minute demonstration
 
-Record real behavior on the final build. This is a script, not evidence that these steps have passed. Use the same HDL4 build on all devices; use [the physical acceptance worksheet](CONTEST_ACCEPTANCE.md), the observations in `MobileApp/IOS_NEARBY.md` and the remaining checklist in `CONTEST_TODO.md` first.
+Record real behavior on the final build. This is a script, not evidence that these steps have passed. Use the same HDL13 build on all devices; use [the physical acceptance worksheet](CONTEST_ACCEPTANCE.md), the observations in `MobileApp/IOS_NEARBY.md` and the remaining checklist in `CONTEST_TODO.md` first.
 
 Prepare a physical Mac, Android phone and iPhone. Install dependencies before recording. Keep Bluetooth enabled and use no external internet or shared Wi-Fi/hotspot. Choose a local photo already downloaded to its device and a small test PDF. Use consenting participants or clearly named demonstration profiles. Capture the device screens and resulting artifact without displaying personal files or private credentials.
 

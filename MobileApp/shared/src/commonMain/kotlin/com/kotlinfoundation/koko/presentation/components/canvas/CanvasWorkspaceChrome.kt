@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +34,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -261,7 +261,7 @@ internal fun CanvasViewportControls(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(percent, color = chromeInk, fontFamily = FontFamily.SansSerif, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(percent, color = chromeInk, fontFamily = HuddleFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         CanvasChromeGlyph(CanvasChromeIcon.CHEVRON_DOWN, chromeInk.copy(alpha = 0.55f), Modifier.size(12.dp))
                     }
                 }

@@ -1,6 +1,7 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasMessageDraft
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceSharedState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
@@ -42,6 +43,7 @@ internal fun reconcileCanvasShared(
     } else {
         current.optimistic
     }
+    val sameMessageActivity = shared.messageActivityId != null && shared.messageActivityId == current.shared.messageActivityId
     var next =
         current.copy(
             shared = shared,
@@ -52,7 +54,8 @@ internal fun reconcileCanvasShared(
             galleryRoundIndex = if (changedDocument) null else beforeCancellation.galleryRoundIndex,
             editor = if (changedDocument) null else beforeCancellation.editor,
             activeGameId = if (changedDocument) null else beforeCancellation.activeGameId,
-            panel = if (changedDocument) CanvasPanel.NONE else beforeCancellation.panel,
+            panel = if (changedDocument || (current.panel == CanvasPanel.MESSAGES && !sameMessageActivity)) CanvasPanel.NONE else beforeCancellation.panel,
+            messageDraft = if (sameMessageActivity) current.messageDraft else CanvasMessageDraft(),
         )
     val following = shared.presence.firstOrNull { it.personId == next.followPersonId }?.viewport
     if (following != null) {

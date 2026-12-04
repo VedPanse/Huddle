@@ -1,5 +1,25 @@
 # Huddle — Implementation Progress
 
+## December 3 live huddle messages
+
+Open **People → Messages** in a shared canvas. HDL13 lets admitted participants send up to 500 characters per message. The host identifies the sender from the admitted connection. Each participant holds the latest 64 messages in memory while in that huddle. Update the participating apps together.
+
+On Ubuntu ARM64, two installed copies of Huddle on independent virtual BlueZ controllers exchanged messages with both panels open. Both showed the same authors, text and order. Each process had only a disabled loopback interface. After leaving, inviting the same guest again and restarting the saved board, both message panels were empty. This exercise caught a stale message list in the shared canvas projection. A regression now covers updates while the document stays unchanged.
+
+The rebuilt Debian installer explicitly selects the desktop Java runtime. Launching the installed app from an unrelated directory previously selected the Bluetooth helper’s smaller runtime and failed to load Swing. Linux CI now exercises the installed launcher. Local validation passed 982 JVM tests and 584 Android host tests. The Android debug APK and signed Apple builds succeeded. The updated app was installed on the Mac, iPhone and iPad. Physical Android installation and cross-platform message delivery still need hardware verification.
+
+## December 3 contest entry declarations
+
+The entrant confirmed that he meets the eligibility criteria, created Huddle specifically for this contest, and holds the required submission rights after reviewing sections 1 and 3 of the [official rules](https://kotlinconf.com/contest-rules/). The submission form is still pending.
+
+## December 3 Windows and Linux offline nearby
+
+The desktop build packages a native Bluetooth helper for WinRT and BlueZ, plus its Python runtime and Google's UKEY2 implementation. The JVM starts it through the existing Nearby transport boundary. Profile validation, invitations, canvas synchronization, games and storage remain in shared Kotlin.
+
+On Ubuntu 24.04 ARM64 with IP networking disabled, the packaged app saved a profile, opened a private canvas and reopened a saved drawing. Two production app instances using different profiles and virtual controllers found each other. The guest declined the first invitation and accepted the second. Each participant drew a different stroke, both canvases showed both strokes, and the host exported the shared drawing to a 1310 × 707 PNG through the native file chooser. The Debian package installed successfully. Two helper processes on separate virtual Bluetooth controllers discovered a Huddle announcement, approved the connection and exchanged 512-byte payloads with terminal receipts. This ran on BlueZ 5.72 and 5.84. The desktop UKEY2 implementation also exchanged encrypted records with the C++ implementation used by the Apple helper in both connection roles.
+
+The Windows provider has contract tests. A Windows installation with a physical Bluetooth adapter and physical Linux, Apple and Android pairings still need acceptance. [Transport evidence and remaining checks](MobileApp/NEARBY_PORTABILITY.md)
+
 ## December 3 Bluetooth handwriting and recovery
 
 The three-device trace captured a guest canvas operation waiting 27.755 seconds to start sending. Another took 29.416 seconds from enqueue to terminal native delivery. At 02:09 the iPad crashed during Bluetooth socket teardown and the Mac lost the second of its two recovery voters.
@@ -1735,3 +1755,5 @@ Installed the Android emulator update without clearing data. devicectl installed
 build on iPad and iPhone; iPad launched successfully, while iPhone launch was denied because the
 device was locked. Application IDs and saved data were preserved. No physical Android device
 was available. Removed the completed thickness-control item from CONTEST_TODO.md.
+
+Windows/Linux offline nearby work: added an explicit FEF3 candidate scan and Weave socket introduction probe to the WinRT/BlueZ helper. The deliberate radio tests need no LAN or internet. All 15 helper tests passed on the Mac with fake peripherals. Production secure-core integration, peripheral advertising, desktop packaging and real Windows/Linux interoperability remain open.

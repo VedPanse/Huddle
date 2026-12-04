@@ -1,22 +1,20 @@
-# Windows/Linux GATT IO groundwork
+# Windows and Linux nearby helper
 
-This isolated command-line helper supplies real central-role GATT IO through Windows
-WinRT or Linux BlueZ using [Bleak 3.1.0](https://pypi.org/project/bleak/3.1.0/).
-It is not registered as Huddle's NearbyTransport. It does not implement advertising,
-Google Nearby's secure connection protocol, user admission, or HDL3 messages. It is
-therefore not a completed Windows/Linux nearby adapter and does not enable browser
-participation. No LAN or internet data path is used.
+Huddle's desktop app starts this helper when the user enables nearby discovery. It uses WinRT on Windows and BlueZ on Linux. Installation bundles the Bluetooth libraries, Python runtime and Java UKEY2 helper. No service, account, internet connection or common Wi-Fi is required at runtime.
 
-The characteristic UUIDs match the pinned Google Nearby Apple Weave socket source
-(`GNSUtils.m` at revision `a2ba4a485152f4ea648e56ab09d4a1a27311487b`). Its caller must
-perform Weave negotiation/framing, the `GNCMBleConnection` service-ID-hash
-introduction and record prefixes, and the higher Nearby authentication/encryption
-protocol before passing Huddle payloads. Apple's current socket registers the fixed
-FEF3 GATT service; its application service ID is carried above that socket layer.
-A raw GATT link is not sufficient proof of
-Nearby interoperability. Use only with a peripheral deliberately selected for testing.
+## Build from source
 
-## Install and run
+Build on the destination OS. Install JDK 21, Maven and Python 3.12 with venv and pip support. Set `JAVA_HOME` and put Maven and Python on your path. On Linux, install BlueZ and start the system Bluetooth service. A minimal Ubuntu build host also needs the Python shared library matching its interpreter (for example, `libpython3.12`) and `python3-venv`. The adapter and driver must support both BLE central and peripheral roles. The initial build downloads dependencies. From `MobileApp/`, run `./gradlew :desktopApp:createDistributable` or `gradlew.bat :desktopApp:createDistributable` on Windows. The app image includes the bridge and its licenses.
+
+## Connection and delivery
+
+`nearby_bridge.py` handles the desktop app's native commands. `nearby_radio.py` supplies discovery, the service-hash introduction and bounded, ordered Weave records. `nearby_peer.py` performs the Nearby connection exchange and delegates encryption to Google's UKEY2 implementation. Application bytes become available only after both sides approve the connection. Shared Kotlin still requires a separate invitation for canvas access.
+
+BlueZ 5.80 and later can route indications to individual subscribers. On older BlueZ, the helper suspends outgoing indications when several subscribers share the characteristic. Connections where Linux is the central use separate channels. On Windows, the adapter and driver must support peripheral mode and service-data advertising.
+
+The packaged helper announces IPC readiness without powering the radio. It reports discovery ready after advertising and scanning start. A failed radio startup is reported to the app. Physical Windows/Linux sessions with Android, iOS and macOS still need acceptance testing. [Validation and device checks](../NEARBY_PORTABILITY.md)
+
+## Low-level diagnostics
 
 Use Python 3.10 or newer in an isolated environment on the destination OS:
 
@@ -34,6 +32,22 @@ dependencies before testing offline. See Bleak's [Linux requirements](https://bl
 and [Windows requirements](https://bleak.readthedocs.io/en/stable/backends/windows.html).
 BlueZ and a usable system D-Bus session are required on Linux; Windows needs a
 supported Bluetooth adapter and WinRT access. Those capabilities require real hosts.
+
+To test a Windows or Linux Bluetooth adapter with a nearby Apple device advertising the
+baseline Weave GATT service, run:
+
+```sh
+python huddle_gatt.py --scan --enable-radio
+python huddle_gatt.py --probe-socket --enable-radio --device DEVICE_IDENTIFIER
+```
+
+The eight-second scan lists up to 32 distinct devices advertising FEF3. This service can
+belong to other Nearby apps. Select your own test device before running the socket probe.
+The probe requests a 20-byte Weave v1 socket, checks the confirmation and writes the V2
+introduction containing Huddle's three-byte service hash. Its success means the local
+ATT write completed. Secure Nearby connection, peer identity and canvas admission still
+require the higher-level SDK. Devices using another advertising or transport path may
+not appear in this scan.
 
 Connection is an explicit action and requires all three inputs:
 
@@ -65,20 +79,9 @@ contents. Stdout has one writer and bounded buffering. Command and notification 
 are capped at 32; malformed/oversized data, overflow, disconnect and write timeouts
 terminate the link. EOF closes the connection. Diagnostics do not include private data.
 
-## Validation and remaining work
+## Automated checks
 
-```sh
-python -m unittest -v test_huddle_gatt
-```
+Build `../nearby-security` with `mvn package`, install `requirements.txt` in a development environment, then run `python -m unittest discover -v` here. Tests that exercise the Java peer require the built jar and Java on PATH. [UKEY2 implementation and notices](../nearby-security/README.md)
 
-Tests exercise the real command/session coordinator with a fake backend: write
-completion and serialization, copied notifications, malformed input, queue overflow,
-disconnect cancellation, EOF cleanup, and radio-free capability checks. They do not
-prove Windows/Linux radio operation, GATT permissions, throughput or interoperability.
-Physical host testing plus Nearby core integration remain required before capability
-claims change. The app's unsupported state is intentionally retained.
 
-Bleak is MIT licensed; preserve its [upstream license](https://github.com/hbldh/bleak/blob/v3.1.0/LICENSE).
-Platform dependencies and their license notices remain in their installed packages;
-this prototype helper is not packaged with the application. Reassess bundled notices
-before distributing it. No upstream implementation source is copied into this helper.
+On Linux, the [two-controller smoke test](../scripts/verify_linux_nearby.py) starts two copies of the installed helper. It requires an isolated IP network namespace and two separate powered BLE controllers. Each process uses `HUDDLE_BLUEZ_ADAPTER` to select its controller. The test discovers a public announcement, approves the profile connection and checks bidirectional bytes and terminal delivery receipts.

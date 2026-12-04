@@ -87,3 +87,19 @@ private fun studioPreviewState(host: Boolean): HuddleUiState {
             ),
     )
 }
+
+@Preview(device = "spec:width=390dp,height=844dp,dpi=160")
+@Composable
+private fun InvitationPhonePreview() = InvitationPreview()
+
+@Preview(device = "spec:width=1200dp,height=840dp,dpi=160")
+@Composable
+private fun InvitationDesktopPreview() = InvitationPreview()
+
+@Composable
+private fun InvitationPreview() {
+    val state = studioPreviewState(false)
+    val host = NearbyPerson("host", PeerProfile("host-profile", "Ved"))
+    val invitation = com.kotlinfoundation.koko.domain.model.nearby.NearbyInvitation("preview", host)
+    AppTheme { HuddleScreen(state.copy(nearby = state.nearby!!.copy(invitation = invitation)), {}) }
+}

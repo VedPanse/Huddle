@@ -66,6 +66,7 @@ class CanvasRoomBridge(
     private var documentReady = true
     private var recoveryFrozen = false
     private val inkSession = CanvasInkSession()
+    private val textMessages = CanvasTextMessages(mutable, ::context, inkSession, send)
     private data class RelayInk(val endpoint: String, val packet: CanvasPreviewResponse)
     private val relays = linkedMapOf<Pair<String, String?>, CanvasInkCadence<RelayInk>>()
     private var legacyGesture: CanvasInkEmission? = null
@@ -124,7 +125,11 @@ class CanvasRoomBridge(
             receiveSubmittedInk = { endpoint, packet, scope ->
                 if (!scope.origin || mutable.value.ready) submittedInk.receive(endpoint, packet, scope)
             },
-            confirmInkSupport = inkSession::confirmSupport,
+            confirmInkSupport = { endpoint, stream, messaging ->
+                inkSession.confirmSupport(endpoint, stream, messaging)
+                textMessages.refreshAvailability()
+            },
+            messages = textMessages,
             withdrawInk = submittedInk::withdraw,
         ) { acknowledgement -> receipts.complete(acknowledgement) }
 
@@ -185,7 +190,12 @@ class CanvasRoomBridge(
             send = send,
             broadcast = { packet -> broadcast(packet) },
             inkMetadata = inkSession::metadata,
-            acceptInk = { metadata -> if (inkSession.accept(metadata)) transients.clearInk() },
+            acceptInk = { metadata ->
+                if (inkSession.accept(metadata)) {
+                    transients.clearInk()
+                    mutable.value = mutable.value.copy(messages = emptyList(), messagingAvailable = false)
+                }
+            },
         )
 
     private val maintenance: CanvasRoomMaintenance =
@@ -302,6 +312,7 @@ class CanvasRoomBridge(
             transients.disconnected(it, hostDisconnected = false)
         }
         mutable.value = mutable.value.copy(wasShared = mutable.value.wasShared || admitted.isNotEmpty())
+        textMessages.refreshAvailability()
         games.updateParticipants()
         host?.updateParticipants(admitted.values.map { it.id }.toSet() + owner.id)
         refreshHost()
@@ -329,7 +340,7 @@ class CanvasRoomBridge(
             feedback.clear()
             lineage.reset()
             documentReady = false
-            mutable.value = mutable.value.copy(ready = false)
+            mutable.value = mutable.value.copy(ready = false, messages = emptyList(), messagingAvailable = false)
         }
         hostEndpoint = endpoint
         this.hostProfileId = hostProfileId
@@ -345,6 +356,11 @@ class CanvasRoomBridge(
                 games.publish(endpoint)
             }
         }
+
+    /** A learnt checkpoint can supply exact ink while the ordinary canvas delta is still in flight. */
+    internal suspend fun refineSubmittedInk(document: CanvasDocument) = mutex.withLock {
+        if (hostEndpoint != null) transients.refineSubmittedInk(document)
+    }
 
     suspend fun requestSnapshot() = mutex.withLock { hostEndpoint?.let { send(it, CanvasSnapshotRequest(activityId)) } }
 
@@ -622,6 +638,9 @@ class CanvasRoomBridge(
         transients.synchronizeGames(previousGames)
     }
 
+    suspend fun sendTextMessage(expectedActivityId: String, text: String) =
+        mutex.withLock { textMessages.submit(expectedActivityId, text) }
+
     suspend fun game(
         action: String,
         id: String = "",
@@ -655,8 +674,14 @@ class CanvasRoomBridge(
             submittedInk.withdrawActor(actor)
             relays.keys.filter { it.first == actor }.forEach { relays.remove(it)?.close() }
         }
-        if (hostDisconnected) inkSession.clear()
-        if (hostDisconnected) receipts.clear()
+        if (hostDisconnected) {
+            inkSession.clear()
+            receipts.clear()
+            mutable.value = mutable.value.copy(messages = emptyList(), messagingAvailable = false)
+        } else if (host != null) {
+            inkSession.forget(endpoint)
+            textMessages.refreshAvailability()
+        }
         transients.disconnected(members[endpoint]?.id, hostDisconnected)
         if (hostDisconnected) documents.clear()
         media.disconnected(endpoint, hostDisconnected, revoked)
@@ -704,6 +729,8 @@ class CanvasRoomBridge(
                 accepted.copy(
                     ready = false,
                     leases = emptyMap(),
+                    messages = emptyList(),
+                    messagingAvailable = false,
                     canUndo = false,
                     canRedo = false,
                     presence = emptyList(),
@@ -810,6 +837,7 @@ class CanvasRoomBridge(
         documents.acceptSnapshot(doc, metadata)
         transients.recordRemovals(previous, mutable.value.document)
         transients.synchronizeCanonical()
+        textMessages.refreshAvailability()
         val stream = inkSession.clientSubmissionStream()
         if (stream != null && stream == metadata.inkConnection) {
             submittedInk.confirmSupport(requireNotNull(hostEndpoint), stream)

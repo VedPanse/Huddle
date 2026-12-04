@@ -18,7 +18,7 @@ internal class CanvasSubmittedInkRelay(
     private val send: suspend (String, CanvasWireMessage) -> Unit,
 ) {
     suspend fun confirmSupport(endpoint: String, stream: String) {
-        sendOptional(endpoint, CanvasInkReadyRequest(context().activityId, stream))
+        sendOptional(endpoint, CanvasInkReadyRequest(context().activityId, stream, textMessages = session.clientMessagingStream() != null))
     }
 
     suspend fun sendOperation(endpoint: String, operation: CanvasOperation, requestAck: Boolean) {

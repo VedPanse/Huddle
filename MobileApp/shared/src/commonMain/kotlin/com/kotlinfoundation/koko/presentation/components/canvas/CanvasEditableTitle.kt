@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -49,7 +49,7 @@ import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWork
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 import kotlin.math.roundToInt
 
-private val titleStyle = TextStyle(color = Color.White, fontFamily = FontFamily.SansSerif, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+private val titleStyle = TextStyle(color = Color.White, fontFamily = HuddleFontFamily, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable
 internal fun CanvasEditableTitle(

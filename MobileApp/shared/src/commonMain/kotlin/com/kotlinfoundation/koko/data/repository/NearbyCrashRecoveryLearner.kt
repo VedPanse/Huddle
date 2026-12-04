@@ -115,10 +115,13 @@ internal class NearbyCrashRecoveryLearner(
         ballot: CanvasRecoveryBallot,
     ) = with(owner) {
         val client = binding.client() ?: return@with
-        val admitted = hasClientAdmission(client, context, value)
+        val admitted = context.hasClientAdmission(client, value)
         val currentTerm = context.active && active === context && context.promisedBallot == ballot
         val open = context.value?.terminal == null && binding.room().status == RoomConnectionStatus.CONNECTED
         if (admitted && currentTerm && open) {
+            if (context.row?.committedValueSha256 == context.row?.acceptedValueSha256 && context.value == value) {
+                binding.refineSubmittedInk(value.document)
+            }
             mutable.value =
                 NearbyCrashRecoveryState(
                     context.configuration.groupId,
@@ -129,17 +132,6 @@ internal class NearbyCrashRecoveryLearner(
                 )
             binding.resume()
         }
-    }
-
-    private fun hasClientAdmission(
-        client: NearbyClientActivity,
-        context: NearbyCrashRecoveryContext,
-        value: NearbyCrashRecoveryValue,
-    ): Boolean {
-        val sameActivity = client.id == value.document.id && client.hostProfileId == value.leaderProfileId
-        val currentLink = client.hostEndpoint == context.bindings[value.leaderProfileId] && value.leaderProfileId in context.liveBindings
-        val joined = client.credential.isNotEmpty() && !client.awaitingSnapshot && client.phase == NearbyActivityPhase.CANVAS
-        return sameActivity && currentLink && joined
     }
 
     /** Archives/advances first; explicit END and learned exclusion then retire native activity and download consent. */

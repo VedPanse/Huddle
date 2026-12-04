@@ -21,6 +21,40 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearbyHandwritingContinuityTest {
     @Test
+    fun `both observers recover exact host curves before their votes reach the host`() = runTest {
+        val room = CrashRecoveryTestRoom(this)
+        try {
+            room.open()
+            val held = mutableListOf<GroupNearbyFixture.Packet>()
+            room.network.packetDelivery = { packet ->
+                if (packet.message is RecoveryAccepted) {
+                    held += packet
+                    false
+                } else true
+            }
+            val curve = stroke(room.host.id, 'S', 0)
+            room.host.repository.submitCanvas(CanvasCommand.Add(curve)).getOrThrow()
+            room.settle(1_000)
+            assertTrue(held.isNotEmpty())
+            for (guest in room.guests) {
+                val state = guest.repository.canvasState.value
+                assertTrue(state.document.elements.isEmpty())
+                assertEquals(curve.content, state.previews.single().content)
+            }
+            room.network.packetDelivery = null
+            held.forEach { room.network.send(it.from, it.to, it.message) }
+            room.settle()
+            for (guest in room.guests) {
+                val state = guest.repository.canvasState.value
+                assertEquals(curve.content, state.document.elements.single().content)
+                assertTrue(state.previews.isEmpty())
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
     fun `pen-up shape stays visible in the host and observer editors before the full Add reaches the host`() =
         runTest { checkDelayedHandwriting() }
 

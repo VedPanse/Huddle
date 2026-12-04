@@ -34,7 +34,8 @@ public final class DesktopLaunchSmoke {
         if (Runtime.Version.parse(javaVersion).feature() < 21) {
             throw new IllegalStateException("FileKit requires a Java 21+ packaged runtime; found " + javaVersion);
         }
-        var builder = new ProcessBuilder(launcher.toString()).directory(launcher.getParent().toFile());
+        // A desktop shortcut may start the app anywhere. Resource and runtime lookup must follow the launcher.
+        var builder = new ProcessBuilder(launcher.toString()).directory(output.toFile());
         builder.environment().put("HUDDLE_NEARBY_DEMO", "1");
         String existingOptions = builder.environment().getOrDefault("JAVA_TOOL_OPTIONS", "");
         builder.environment().put("JAVA_TOOL_OPTIONS", existingOptions + " -Dskiko.renderApi=SOFTWARE");

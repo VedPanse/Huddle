@@ -25,6 +25,10 @@ internal fun CanvasLiveState.asWorkspace(
     return CanvasWorkspaceSharedState(
         document = document,
         recoveryMessage = recoveryMessage,
+        messageActivityId = nearby?.activity?.id?.takeIf {
+            messagingAvailable && ready && isCanvasOpen && room.status == RoomConnectionStatus.CONNECTED
+        },
+        messages = messages,
         userId = self?.id ?: room.participantId.ifBlank { "local" },
         people =
             room.participants.map { person ->

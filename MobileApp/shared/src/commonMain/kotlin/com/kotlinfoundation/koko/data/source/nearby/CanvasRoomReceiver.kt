@@ -31,7 +31,8 @@ internal class CanvasRoomReceiver(
     private val validateInkScope: (String, String, CanvasInkEnvelope) -> Boolean = { _, _, _ -> false },
     private val relayInk: ((String, CanvasPreviewResponse) -> Unit)? = null,
     private val receiveSubmittedInk: suspend (String, CanvasOperationRequest, CanvasSubmittedInkScope) -> Unit,
-    private val confirmInkSupport: (String, String) -> Unit,
+    private val confirmInkSupport: (String, String, Boolean) -> Unit,
+    private val messages: CanvasTextMessages,
     private val withdrawInk: suspend (String, String) -> Unit,
     private val confirmOperation: (CanvasOperationAckResponse) -> Unit = {},
 ) {
@@ -40,7 +41,9 @@ internal class CanvasRoomReceiver(
         packet: CanvasWireMessage,
     ) {
         when (packet) {
-            is CanvasInkReadyRequest -> if (context().isHost) confirmInkSupport(endpoint, packet.streamId)
+            is CanvasInkReadyRequest -> if (context().isHost) confirmInkSupport(endpoint, packet.streamId, packet.textMessages)
+            is CanvasTextRequest -> messages.requested(endpoint, packet)
+            is CanvasTextResponse -> messages.received(endpoint, packet)
             is CanvasOperationRequest,
             is CanvasSnapshotRequest,
             is CanvasDeltaResponse,

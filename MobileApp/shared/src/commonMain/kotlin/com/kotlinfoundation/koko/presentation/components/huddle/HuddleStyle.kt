@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -51,5 +52,5 @@ object HuddleStyle {
 
     val fontFamily: FontFamily
         @Composable @ReadOnlyComposable
-        get() = MaterialTheme.typography.bodyLarge.fontFamily ?: FontFamily.Monospace
+        get() = MaterialTheme.typography.bodyLarge.fontFamily ?: HuddleFontFamily
 }

@@ -11,6 +11,8 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasTransform
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasFileActionUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasGameAction
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasHostHandoffPresentation
+import com.kotlinfoundation.koko.domain.model.nearby.HuddleTextMessage
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasMessageDraft
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasOfflineUiState
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasPanel
@@ -90,6 +92,21 @@ class CanvasEditorController(
         change { it.copy(inputPaused = paused) }
     }
 
+    internal fun beginMessage(): CanvasMessageDraft? {
+        val state = mutableState.value
+        val draft = state.messageDraft
+        if (state.panel != CanvasPanel.MESSAGES || state.shared.messageActivityId == null || draft.sending || draft.text.isBlank()) return null
+        val pending = draft.copy(sending = true, failed = false)
+        change { it.copy(messageDraft = pending) }
+        return pending
+    }
+
+    internal fun finishMessage(pending: CanvasMessageDraft, delivered: Boolean) = change { state ->
+        if (state.messageDraft !== pending) state else state.copy(
+            messageDraft = if (delivered) CanvasMessageDraft() else pending.copy(sending = false, failed = true),
+        )
+    }
+
     private val events = EditorEvents(this)
 
     fun onUiEvent(event: CanvasWorkspaceUiEvent) {
@@ -105,7 +122,13 @@ class CanvasEditorController(
 
         fun dispatch(event: CanvasWorkspaceUiEvent) {
             when (event) {
-                is CanvasWorkspaceUiEvent.HostHandoff -> Unit
+                is CanvasWorkspaceUiEvent.HostHandoff, CanvasWorkspaceUiEvent.SendMessage -> Unit
+
+                is CanvasWorkspaceUiEvent.MessageChanged -> owner.change { state ->
+                    if (state.panel != CanvasPanel.MESSAGES || state.shared.messageActivityId == null ||
+                        state.messageDraft.sending || event.text.length > HuddleTextMessage.MAX_LENGTH
+                    ) state else state.copy(messageDraft = CanvasMessageDraft(text = event.text))
+                }
 
                 // Consumed by Huddle's lifecycle owner.
                 is CanvasOfflineUiEvent -> owner.onEffect(CanvasWorkspaceEffect.Offline(event))
@@ -783,7 +806,12 @@ private val CanvasWorkspaceUiEvent.preservesPhotoPreview: Boolean
             else -> false
         }
 
-private fun CanvasPanel.canOpenIn(state: CanvasWorkspaceUiState): Boolean = this != CanvasPanel.PHOTO || editablePhoto(state) != null
+private fun CanvasPanel.canOpenIn(state: CanvasWorkspaceUiState): Boolean =
+    when (this) {
+        CanvasPanel.PHOTO -> editablePhoto(state) != null
+        CanvasPanel.MESSAGES -> state.shared.messageActivityId != null
+        else -> true
+    }
 
 private fun CanvasPhotoEditor.handle(event: CanvasWorkspaceUiEvent) {
     when (event) {

@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
@@ -42,7 +42,7 @@ internal fun CanvasMenuRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CanvasChromeGlyph(icon, ink, Modifier.size(19.dp))
-        Text(label, Modifier.weight(1f), color = ink, fontFamily = FontFamily.SansSerif, fontSize = 15.sp)
+        Text(label, Modifier.weight(1f), color = ink, fontFamily = HuddleFontFamily, fontSize = 15.sp)
         if (trailing) CanvasChromeGlyph(CanvasChromeIcon.BACK, ink.copy(alpha = 0.55f), Modifier.size(13.dp).rotate(180f))
     }
 }

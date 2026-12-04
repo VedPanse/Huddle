@@ -12,7 +12,7 @@ This is a procedure and blank evidence record, not a passed test. Use it with [t
 | --- | --- |
 | Date, tester and run ID | Pending |
 | Commit plus any uncommitted source changes | Pending; record `git rev-parse HEAD` and `git status --short` |
-| Installed build on each device | Pending; confirm matching HDL6 builds, not just a matching app name |
+| Installed build on each device | Pending; confirm matching HDL13 builds, not just a matching app name |
 | Android model / OS / Play services | Pending |
 | Mac model / macOS / packaged app build | Pending |
 | Third device model / OS / build | Pending |
@@ -55,7 +55,7 @@ Mac/iPhone/iPad were available December 2; their initial mutual discovery was co
 
 | Step | Expected observation | Result / conditions / timing |
 | --- | --- | --- |
-| G1 | Install the same current HDL7 build on all four devices. Record names, OS/builds, host role and actual radio settings with no internet/shared Wi-Fi. Keep all apps foregrounded. | Not run |
+| G1 | Install the same current HDL13 build on all four devices. Record names, OS/builds, host role and actual radio settings with no internet/shared Wi-Fi. Keep all apps foregrounded. | Not run |
 | G2 | Start in different launch orders. Every device eventually shows the other 3 real profiles without a manual search retry, duplicates or disappearing admitted peers. Record each direction's discovery delay and any automatic refresh delay. | Not run |
 | G3 | Invite/accept all three guests. Each invitee enters the waiting room while the inviter continues selecting people. | Not run |
 | G4 | Open a new huddle, then repeat with a saved huddle containing distinguishable objects. All four receive current content; Android joins with the same canonical state. Record opening delay per guest. | Not run |
@@ -109,7 +109,7 @@ Repeat in the reverse direction and under simultaneous drawing/photo traffic. Re
 
 Record each failed or incomplete step, its reproduction and the build used. After fixes, rerun affected steps on the installed corrected build and preserve both results. Transfer a concise factual result into PROGRESS_FEATURES.md and the relevant platform record; remove a TODO only when its full acceptance condition passes. Keep private device logs, personal media and unredacted participant recordings outside the repository.
 
-The actual screencast, physical measurements and entrant declarations remain pending until supplied or observed. Windows/Linux destination-host chooser/export/reopening checks remain separate from native nearby support, which is unsupported on those hosts.
+The entrant confirmed eligibility, contest-specific creation and submission rights on December 3. The screencast and outstanding physical measurements still need to be recorded. Ubuntu ARM64 passed native PNG export and private-draft reopening with IP disabled. Windows host acceptance and physical Bluetooth pairings remain open.
 
 ## November 29 feature acceptance — physical devices
 

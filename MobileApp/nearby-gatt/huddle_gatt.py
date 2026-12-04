@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Explicit, bounded Windows/Linux GATT IO. No Nearby security or HDL3 parsing."""
+"""Explicit, bounded Windows/Linux GATT IO. Low-level diagnostics for the desktop Bluetooth bridge."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
 import base64
+import hashlib
 import importlib.metadata
 import json
 import queue
@@ -77,8 +78,9 @@ def parse_command(line: bytes, previous_id: int) -> tuple[int, str, bytes | None
 class StdinLines:
     """A daemon reader works on both WinRT and BlueZ without uncancellable executors."""
 
-    def __init__(self, stream):
+    def __init__(self, stream, maximum=MAX_LINE):
         self.stream = stream
+        self.maximum = maximum
         self.loop = asyncio.get_running_loop()
         self.lines = asyncio.Queue(QUEUE_CAPACITY)
         self.eof = asyncio.Event()
@@ -92,8 +94,8 @@ class StdinLines:
             if not self.slots.acquire(timeout=0.1):
                 continue
             try:
-                line = self.stream.readline(MAX_LINE + 1)
-            except Exception:
+                line = self.stream.readline(self.maximum + 1)
+            except (OSError, ValueError):
                 line = b"\x00\n"
             if self.closed.is_set():
                 return
@@ -103,7 +105,7 @@ class StdinLines:
                     self.loop.call_soon_threadsafe(self.eof.set)
             except RuntimeError:
                 return
-            if not line or len(line) > MAX_LINE:
+            if not line or len(line) > self.maximum:
                 return
 
     async def readline(self):
@@ -142,7 +144,7 @@ class JsonOutput:
                     return
                 self.stream.write(line)
                 self.stream.flush()
-        except Exception:
+        except (OSError, ValueError):
             self.failed.set()
 
     def close(self):
@@ -267,7 +269,7 @@ class GattSession:
             error = str(exception)
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception:  # noqa: BLE001 - redact native errors at the IPC boundary.
             error = "gatt_operation_failed"
         finally:
             self.closed = True
@@ -277,12 +279,67 @@ class GattSession:
             if client is not None:
                 try:
                     await asyncio.wait_for(client.disconnect(), self.timeout)
-                except Exception:
+                except Exception:  # noqa: BLE001 - report teardown failure without leaking device metadata.
                     error = error or "disconnect_failed"
             if error is not None:
                 self.emit({"event": "error", "id": self.active_id, "code": error})
             self.emit({"event": "disconnected", "id": self.active_id})
         return 1 if error else 0
+
+
+WEAVE_SERVICE = "0000fef3-0000-1000-8000-00805f9b34fb"
+HUDDLE_SERVICE_ID = "com.kotlinfoundation.koko.huddle.nearby.v3"
+
+
+async def probe_weave_socket(client, characteristic):
+    """Negotiate the baseline GATT socket and send the pinned SDK's V2 service introduction."""
+    loop = asyncio.get_running_loop()
+    confirmed = loop.create_future()
+
+    def receive(packet):
+        if confirmed.done():
+            return
+        # v1 confirmation, counter zero, no piggybacked record on this probe.
+        if len(packet) != 5 or packet[:3] != bytes.fromhex("810001"):
+            confirmed.set_exception(TransportError("invalid_weave_confirmation"))
+            return
+        size = int.from_bytes(packet[3:], "big")
+        if not 20 <= size <= MAX_PACKET:
+            confirmed.set_exception(TransportError("invalid_weave_packet_size"))
+            return
+        confirmed.set_result(size)
+
+    def notified(_, data):
+        loop.call_soon_threadsafe(receive, bytes(data[:21]))
+
+    await client.start_notify(characteristic[1], notified)
+    try:
+        # Request a 20-byte socket to fit the minimum ATT write payload on both backends.
+        await client.write_gatt_char(characteristic[0], bytes.fromhex("80000100010014"), response=True)
+        size = await confirmed
+        if size != 20:
+            raise TransportError("weave_size_exceeds_request")
+        service_hash = hashlib.sha256(HUDDLE_SERVICE_ID.encode("utf-8")).digest()[:3]
+        # First and last data fragment, counter one. Control prefix + protobuf IntroductionFrame.
+        intro = bytes.fromhex("1c000000080112070a03") + service_hash + bytes.fromhex("1002")
+        await client.write_gatt_char(characteristic[0], intro, response=True)
+    finally:
+        confirmed.cancel()
+        await client.stop_notify(characteristic[1])
+
+
+async def scan_candidates(scanner, emit, seconds=8):
+    seen = set()
+
+    def discovered(device, advertisement):
+        if WEAVE_SERVICE not in advertisement.service_uuids or device.address in seen or len(seen) >= 32:
+            return
+        seen.add(device.address)
+        emit({"event": "candidate", "device": device.address, "service": WEAVE_SERVICE})
+
+    async with scanner(detection_callback=discovered, service_uuids=[WEAVE_SERVICE]):
+        await asyncio.sleep(seconds)
+    emit({"event": "scan_complete", "count": len(seen)})
 
 
 async def run_cli(args, emit):
@@ -294,6 +351,11 @@ async def run_cli(args, emit):
         raise TransportError("explicit_radio_enable_required")
     if not capabilities["available"]:
         raise TransportError("backend_unavailable")
+    if args.scan:
+        from bleak import BleakScanner
+
+        await asyncio.wait_for(scan_candidates(BleakScanner, emit), TIMEOUT)
+        return 0
     if not args.device or len(args.device) > 256 or any(ord(c) < 32 for c in args.device):
         raise TransportError("invalid_device")
     try:
@@ -301,6 +363,19 @@ async def run_cli(args, emit):
     except (ValueError, TypeError, AttributeError):
         raise TransportError("invalid_service") from None
     from bleak import BleakClient
+
+    if args.probe_socket:
+        async def negotiate():
+            async with BleakClient(args.device, services=[service], timeout=TIMEOUT) as client:
+                scoped = client.services.get_service(service)
+                write = scoped and scoped.get_characteristic(TO_PERIPHERAL)
+                notify = scoped and scoped.get_characteristic(FROM_PERIPHERAL)
+                if not write or "write" not in write.properties or not notify or not {"notify", "indicate"}.intersection(notify.properties):
+                    raise TransportError("weave_characteristics_missing")
+                await probe_weave_socket(client, (write, notify))
+        await asyncio.wait_for(negotiate(), TIMEOUT)
+        emit({"event": "weave_introduction_written", "nearbyInteroperability": False})
+        return 0
 
     source = StdinLines(sys.stdin.buffer)
     try:
@@ -312,11 +387,13 @@ async def run_cli(args, emit):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--scan", action="store_true")
+    mode.add_argument("--probe-socket", action="store_true")
     mode.add_argument("--probe", action="store_true")
     mode.add_argument("--connect", action="store_true")
     parser.add_argument("--enable-radio", action="store_true")
     parser.add_argument("--device")
-    parser.add_argument("--service")
+    parser.add_argument("--service", default=WEAVE_SERVICE)
     args = parser.parse_args()
     # Unbuffered FileIO avoids a daemon owning Python's buffered-stdout lock at exit.
     output = JsonOutput(sys.stdout.buffer.raw)
@@ -324,7 +401,7 @@ def main():
         return asyncio.run(run_cli(args, output))
     except KeyboardInterrupt:
         return 130
-    except Exception as exception:
+    except Exception as exception:  # noqa: BLE001 - native failures have no shared exception type.
         code = str(exception) if isinstance(exception, TransportError) else "helper_failed"
         try:
             output({"event": "error", "id": None, "code": code})

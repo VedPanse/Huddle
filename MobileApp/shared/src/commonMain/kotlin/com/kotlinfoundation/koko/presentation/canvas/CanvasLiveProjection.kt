@@ -22,6 +22,7 @@ internal class CanvasLiveProjection {
                     CanvasPresenceUiState(it.personId, it.cursor, it.viewport)
                 },
                 previews = live.previews,
+                messages = live.messages,
                 games = if (old.gamePreviews === live.gamePreviews) existing.games else existing.games.map {
                     it.copy(previews = live.gamePreviews[it.id].orEmpty())
                 },
@@ -40,5 +41,5 @@ internal class CanvasLiveProjection {
         a.document === b.document && a.assets === b.assets && a.leases === b.leases &&
             a.games === b.games && a.gameDocuments === b.gameDocuments && a.gameCanUndo === b.gameCanUndo &&
             a.gameCanRedo === b.gameCanRedo && a.canUndo == b.canUndo && a.canRedo == b.canRedo &&
-            a.ready == b.ready && a.recoveryMessage == b.recoveryMessage && (a.error == null) == (b.error == null)
+            a.messagingAvailable == b.messagingAvailable && a.ready == b.ready && a.recoveryMessage == b.recoveryMessage && (a.error == null) == (b.error == null)
 }

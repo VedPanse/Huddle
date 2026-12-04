@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -38,7 +39,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.kotlinfoundation.koko.generated.resources.Res
 import com.kotlinfoundation.koko.generated.resources.canvas_blue_channel
@@ -140,7 +140,7 @@ private fun ChannelSlider(label: String, value: Float, onChange: (Float) -> Unit
             (value * CHANNEL_MAX).roundToInt().toString().padStart(3),
             modifier = Modifier.padding(start = 8.dp),
             color = Color.White,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = HuddleFontFamily,
             style = MaterialTheme.typography.labelMedium,
         )
     }

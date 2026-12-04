@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,10 +51,6 @@ import com.kotlinfoundation.koko.generated.resources.canvas_leave
 import com.kotlinfoundation.koko.generated.resources.nearby_cancel_huddle
 import com.kotlinfoundation.koko.generated.resources.nearby_create_huddle
 import com.kotlinfoundation.koko.generated.resources.nearby_empty_caption
-import com.kotlinfoundation.koko.generated.resources.nearby_invitation_caption
-import com.kotlinfoundation.koko.generated.resources.nearby_invitation_title
-import com.kotlinfoundation.koko.generated.resources.nearby_join_activity
-import com.kotlinfoundation.koko.generated.resources.nearby_not_now
 import com.kotlinfoundation.koko.generated.resources.nearby_people_caption
 import com.kotlinfoundation.koko.generated.resources.nearby_searching
 import com.kotlinfoundation.koko.generated.resources.nearby_discovery_paused
@@ -86,24 +81,26 @@ internal fun OrbitalNearbyScene(
     if (state.nearby == null) return
     val scope = rememberCoroutineScope()
     val textScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val wallet = walletHistory ?: (!isDesktopPlatform && minOf(maxWidth, maxHeight) < 600.dp)
-        LazyVerticalGrid(
-            state = grid,
-            columns = if (wallet) GridCells.Fixed(1) else GridCells.Adaptive((if (maxWidth >= 900.dp) 200.dp else 152.dp) * textScale),
-            modifier =
-                Modifier
-                    .widthIn(max = 1120.dp)
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp)
-                    .testTag("nearby-history-grid"),
-            verticalArrangement = Arrangement.spacedBy(if (wallet) 0.dp else 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item(key = "nearby-hero", span = { GridItemSpan(maxLineSpan) }) {
-                NearbyHomeHero(state, onEvent, maxHeight, onHistory = { scope.launch { grid.animateScrollToItem(1) } })
+    HuddleGlassBackdrop(modifier.fillMaxSize(), Modifier.orbitalAtmosphere(state.stage), Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val wallet = walletHistory ?: (!isDesktopPlatform && minOf(maxWidth, maxHeight) < 600.dp)
+            LazyVerticalGrid(
+                state = grid,
+                columns = if (wallet) GridCells.Fixed(1) else GridCells.Adaptive((if (maxWidth >= 900.dp) 200.dp else 152.dp) * textScale),
+                modifier =
+                    Modifier
+                        .widthIn(max = 1120.dp)
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp)
+                        .testTag("nearby-history-grid"),
+                verticalArrangement = Arrangement.spacedBy(if (wallet) 0.dp else 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item(key = "nearby-hero", span = { GridItemSpan(maxLineSpan) }) {
+                    NearbyHomeHero(state, onEvent, maxHeight, onHistory = { scope.launch { grid.animateScrollToItem(1) } })
+                }
+                nearbyHistory(state, onEvent, wallet, textScale)
             }
-            nearbyHistory(state, onEvent, wallet, textScale)
         }
     }
 }
@@ -244,13 +241,13 @@ private fun NearbySecondaryActions(
     onEvent: (HuddleUiEvent) -> Unit,
 ) {
     if (state.isWaitingStudio && state.isStudioHost) {
-        TextButton(
+        HuddleCompactPill(
+            label = stringResource(Res.string.nearby_cancel_huddle),
             onClick = { onEvent(HuddleUiEvent.CancelWaitingHuddle) },
             enabled = !state.isWorking,
-            modifier = Modifier.huddlePointer(!state.isWorking).testTag("nearby-cancel-huddle"),
-        ) {
-            Text(stringResource(Res.string.nearby_cancel_huddle), color = HuddleStyle.colors.muted)
-        }
+            primary = false,
+            modifier = Modifier.testTag("nearby-cancel-huddle"),
+        )
     }
     if (!state.canCreateHuddle && !state.isWaitingStudio) {
         Spacer(Modifier.height(16.dp))
@@ -300,17 +297,8 @@ private fun LazyGridScope.nearbySavedCanvases(
         )
     }
     if (state.hasMoreCanvases) {
-        item(key = "canvas-more", span = { GridItemSpan(maxLineSpan) }) {
-            TextButton(
-                onClick = {
-                    onEvent(HuddleUiEvent.LoadMoreCanvases)
-                },
-                enabled = !state.isWorking,
-                modifier =
-                    Modifier.huddlePointer(
-                        !state.isWorking,
-                    ),
-            ) { Text(stringResource(Res.string.canvas_saved_more)) }
+        historyPageAction("canvas-more", Res.string.canvas_saved_more, !state.isWorking) {
+            onEvent(HuddleUiEvent.LoadMoreCanvases)
         }
     }
 }
@@ -332,16 +320,8 @@ private fun LazyGridScope.nearbyLegacyHistory(
         )
     }
     if (state.hasMoreHistory) {
-        item(key = "history-more", span = { GridItemSpan(maxLineSpan) }) {
-            TextButton(
-                onClick = {
-                    onEvent(HuddleUiEvent.LoadMoreHistory)
-                },
-                enabled = !state.isLoadingHistory,
-                modifier = Modifier.huddlePointer(!state.isLoadingHistory),
-            ) {
-                Text(stringResource(Res.string.orbital_history_more))
-            }
+        historyPageAction("history-more", Res.string.orbital_history_more, !state.isLoadingHistory) {
+            onEvent(HuddleUiEvent.LoadMoreHistory)
         }
     }
 }
@@ -379,53 +359,4 @@ internal fun OrbitalProfilePhoto(
             AsyncImage(model = bytes, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
     }
-}
-
-/** A radio/profile connection never silently grants access to the shared activity. */
-@Composable
-internal fun OrbitalPeerInvitation(
-    state: HuddleUiState,
-    onEvent: (HuddleUiEvent) -> Unit,
-) {
-    val invitation = state.nearby?.invitation ?: return
-    androidx.compose.runtime.LaunchedEffect(invitation.id) {
-        com.kotlinfoundation.koko.data.repository.NearbySessionTrace.invitation("dialog_composed", invitation.id)
-    }
-    AlertDialog(
-        onDismissRequest = { onEvent(HuddleUiEvent.PeerInvitationDeclined(invitation.id)) },
-        title = {
-            Text(
-                stringResource(Res.string.nearby_invitation_title, invitation.from.profile.displayName),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        },
-        text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                OrbitalProfilePhoto(invitation.from.profile.photoBytes, Modifier.size(104.dp), color = invitation.from.profile.orbColor)
-                Text(
-                    stringResource(Res.string.nearby_invitation_caption),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = HuddleStyle.colors.muted,
-                )
-            }
-        },
-        confirmButton = {
-            HuddleAction(
-                stringResource(Res.string.nearby_join_activity),
-                {
-                    onEvent(HuddleUiEvent.PeerInvitationAccepted(invitation.id))
-                },
-                enabled = !state.isWorking,
-            )
-        },
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    onEvent(HuddleUiEvent.PeerInvitationDeclined(invitation.id))
-                },
-                modifier = Modifier.huddlePointer(),
-            ) { Text(stringResource(Res.string.nearby_not_now)) }
-        },
-        containerColor = HuddleStyle.colors.paper,
-    )
 }

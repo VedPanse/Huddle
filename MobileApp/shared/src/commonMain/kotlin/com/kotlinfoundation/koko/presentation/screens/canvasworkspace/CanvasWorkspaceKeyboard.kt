@@ -53,7 +53,7 @@ internal fun canvasWorkspaceKeyEvent(
     uiState: CanvasWorkspaceUiState,
     onUiEvent: (CanvasWorkspaceUiEvent) -> Unit,
 ): Boolean =
-    if (uiState.editor != null) {
+    if (uiState.editor != null || uiState.panel == CanvasPanel.MESSAGES) {
         false
     } else if (event.key == Key.Spacebar) {
         onUiEvent(CanvasWorkspaceUiEvent.SpacePressed(event.type == KeyEventType.KeyDown))

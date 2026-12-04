@@ -366,7 +366,7 @@ class HuddleScreenTest {
                 }
             }
 
-            onNodeWithText("Alex wants to huddle.").assertExists()
+            onNodeWithText("Alex invited you").assertExists()
             assertTrue(events.isEmpty())
             onNodeWithText("Start together").performClick()
             assertEquals(listOf<HuddleUiEvent>(HuddleUiEvent.PeerInvitationAccepted("invite-alex")), events)

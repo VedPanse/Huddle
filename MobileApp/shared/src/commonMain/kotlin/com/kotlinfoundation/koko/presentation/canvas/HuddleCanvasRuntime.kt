@@ -653,6 +653,16 @@ internal class HuddleCanvasRuntime(
 
     fun onUiEvent(event: CanvasWorkspaceUiEvent) {
         when (event) {
+            CanvasWorkspaceUiEvent.SendMessage -> {
+                val repository = nearby ?: return
+                val activityId = editor.uiState.value.shared.messageActivityId ?: return
+                val pending = editor.beginMessage() ?: return
+                scope.launch {
+                    val result = repository.sendTextMessage(activityId, pending.text)
+                    editor.finishMessage(pending, delivered = result.isSuccess)
+                }
+            }
+
             is CanvasWorkspaceUiEvent.CancelFileAction -> {
                 fileActions.cancel(event.id)
             }

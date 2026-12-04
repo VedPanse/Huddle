@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.alerts
 
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +35,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,7 +43,7 @@ import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
 internal data class HuddleNoticeAction(val label: String, val onClick: () -> Unit, val enabled: Boolean = true)
 
 internal val HuddleNoticeBlue = Color(0xFF007AFF)
-internal val HuddleNoticeText = TextStyle(fontFamily = FontFamily.Default, fontSize = 13.sp, color = Color(0xFFF4F4F4))
+internal val HuddleNoticeText = TextStyle(fontFamily = HuddleFontFamily, fontSize = 13.sp, color = Color(0xFFF4F4F4))
 
 /** A compact C-style notice with explicit actions and accessible targets around smaller visible pills. */
 @Composable

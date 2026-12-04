@@ -24,14 +24,14 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * BLE-only native Nearby transport. The helper owns Core Bluetooth and the official Swift SDK;
+ * BLE-only desktop transport. The platform helper owns the local Bluetooth adapter;
  * this class owns its process and validates every line before exposing a callback to shared code.
  * One repository collects [events]; the bounded channel applies backpressure without dropping data.
  */
 @Suppress("TooManyFunctions") // The stable native transport API and its serialized process lifecycle share one owner.
 class MacNearbyTransport(
     private val dispatcher: CoroutineDispatcher,
-    private val helperPath: Path = findMacNearbyHelperPath(),
+    private val helperPath: Path = findDesktopNearbyHelperPath(),
     writeTimeoutMillis: Long = 5_000L,
     private val deliveryTimeoutMillis: Long = 15_000L,
 ) : NearbyTransport {
@@ -52,7 +52,7 @@ class MacNearbyTransport(
     private var requestedGeneration: Long? = null
 
     override val isSupported: Boolean
-        get() = isSupportedMac() && Files.isRegularFile(helperPath) && Files.isExecutable(helperPath)
+        get() = isSupportedDesktop() && Files.isRegularFile(helperPath) && Files.isExecutable(helperPath)
 
     override val events: Flow<NearbyTransportEvent> = callbacks.receiveAsFlow()
 
@@ -217,12 +217,12 @@ class MacNearbyTransport(
     private fun validateHelper() {
         val failure =
             when {
-                !isSupportedMac() -> {
-                    "Nearby Bluetooth discovery currently requires macOS 10.15 or later."
+                !isSupportedDesktop() -> {
+                    "Nearby Bluetooth discovery requires a supported desktop operating system."
                 }
 
                 !Files.isRegularFile(helperPath) || !Files.isExecutable(helperPath) -> {
-                    "Huddle's Bluetooth helper is missing. Build MobileApp/nearby-macos/scripts/build-helper.sh and reopen Huddle."
+                    "Huddle's Bluetooth helper is missing. Build the desktop distribution and reopen Huddle."
                 }
 
                 else -> {
@@ -329,6 +329,31 @@ class MacNearbyTransport(
         callbacks.close()
         lifetime.cancel()
     }
+}
+
+private fun isSupportedDesktop(): Boolean = isSupportedMac() || desktopRadioHost() != null
+
+private fun desktopRadioHost(): String? {
+    val os = System.getProperty("os.name", "")
+    return when {
+        os.startsWith("Windows", ignoreCase = true) -> "windows"
+        os.equals("Linux", ignoreCase = true) -> "linux"
+        else -> null
+    }
+}
+
+private fun findDesktopNearbyHelperPath(): Path {
+    val host = desktopRadioHost() ?: return findMacNearbyHelperPath()
+    System.getProperty("huddle.nearby.helper.path")?.takeIf(String::isNotBlank)?.let { return Path.of(it) }
+    val executable = if (host == "windows") "huddle-nearby-bridge.exe" else "huddle-nearby-bridge"
+    System.getProperty("compose.application.resources.dir")?.let {
+        val packaged = Path.of(it, "nearby", executable)
+        if (Files.isRegularFile(packaged)) return packaged
+    }
+    val workingDirectory = Path.of(System.getProperty("user.dir"))
+    val relativePath = "nearby-gatt/build/app-resources/$host/nearby/$executable"
+    return listOf(workingDirectory.resolve(relativePath), workingDirectory.resolve("MobileApp").resolve(relativePath))
+        .firstOrNull(Files::isRegularFile) ?: workingDirectory.resolve(relativePath)
 }
 
 /** Supports both a packaged Compose application and a checkout launched from either project root. */

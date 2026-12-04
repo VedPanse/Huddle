@@ -58,19 +58,20 @@ internal fun Modifier.canvasGlassSource(): Modifier = liquefiable(LocalCanvasLiq
 internal fun CanvasGlassSurface(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 24.dp,
+    tintColor: Color = GlassTint,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val liquidState = LocalCanvasLiquidState.current
     val surfaceShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val effect: LiquidScope.() -> Unit =
-        remember(surfaceShape) {
+        remember(surfaceShape, tintColor) {
             {
                 shape = surfaceShape
                 frost = 20.dp
                 refraction = 0f
                 curve = 0f
                 edge = 0f
-                tint = GlassTint
+                tint = tintColor
                 saturation = 1f
                 contrast = 1f
                 dispersion = 0f

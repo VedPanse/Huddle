@@ -152,6 +152,7 @@ internal fun PeoplePanel(
     state: CanvasWorkspaceUiState,
     onEvent: (CanvasWorkspaceUiEvent) -> Unit,
 ) {
+    if (state.shared.messageActivityId != null) CanvasMessagesMenuRow(onEvent)
     state.hostHandoff?.let { handoff ->
         CanvasHostHandoffPanel(
             state = handoff.state,

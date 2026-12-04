@@ -1,6 +1,9 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Text
@@ -44,23 +47,13 @@ internal fun LazyGridScope.nearbyHistoryWallet(
         )
     }
     if (state.hasMoreCanvases) {
-        item(key = "canvas-more") {
-            TextButton(
-                onClick = { onEvent(HuddleUiEvent.LoadMoreCanvases) },
-                enabled = !state.isWorking,
-                modifier = Modifier.huddlePointer(!state.isWorking),
-                contentPadding = PaddingValues(vertical = 16.dp, horizontal = 12.dp),
-            ) { Text(stringResource(Res.string.canvas_saved_more)) }
+        historyPageAction("canvas-more", Res.string.canvas_saved_more, !state.isWorking) {
+            onEvent(HuddleUiEvent.LoadMoreCanvases)
         }
     }
     if (state.hasMoreHistory) {
-        item(key = "history-more") {
-            TextButton(
-                onClick = { onEvent(HuddleUiEvent.LoadMoreHistory) },
-                enabled = !state.isLoadingHistory,
-                modifier = Modifier.huddlePointer(!state.isLoadingHistory),
-                contentPadding = PaddingValues(vertical = 16.dp, horizontal = 12.dp),
-            ) { Text(stringResource(Res.string.orbital_history_more)) }
+        historyPageAction("history-more", Res.string.orbital_history_more, !state.isLoadingHistory) {
+            onEvent(HuddleUiEvent.LoadMoreHistory)
         }
     }
 }
@@ -72,3 +65,16 @@ private fun Modifier.walletHistoryReveal(last: Boolean, textScale: Float): Modif
         val reveal = (76.dp * textScale).roundToPx().coerceAtMost(cover.height)
         layout(cover.width, reveal) { cover.placeRelative(0, 0) }
     }
+
+internal fun LazyGridScope.historyPageAction(key: String, label: StringResource, enabled: Boolean, onClick: () -> Unit) {
+    item(key = key, span = { GridItemSpan(maxLineSpan) }) {
+        Box {
+            TextButton(
+                onClick = onClick,
+                enabled = enabled,
+                modifier = Modifier.huddlePointer(enabled),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+            ) { Text(stringResource(label)) }
+        }
+    }
+}

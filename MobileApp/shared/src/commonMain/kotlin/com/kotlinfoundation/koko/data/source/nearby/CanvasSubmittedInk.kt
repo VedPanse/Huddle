@@ -52,6 +52,27 @@ internal class CanvasSubmittedInk {
         }
     }
 
+    fun refine(document: CanvasDocument): Boolean {
+        if (pending.isEmpty() || scope != Scope(document.id, document.generation)) return false
+        val byId = document.elements.associateBy { it.id }
+        var points = pending.values.sumOf { (it.element.content as CanvasContent.Ink).points.size }
+        var changed = false
+        for (entry in pending.entries) {
+            val current = entry.value
+            val exact = byId[current.element.id] ?: continue
+            val ink = exact.content as? CanvasContent.Ink ?: continue
+            if (exact.authorId != entry.key.actor || exact.version != current.element.version ||
+                ink.breaks.isNotEmpty() || exact == current.element
+            ) continue
+            val total = points + ink.points.size - (current.element.content as CanvasContent.Ink).points.size
+            if (total > MAX_POINTS) continue
+            entry.setValue(current.copy(element = exact))
+            points = total
+            changed = true
+        }
+        return changed
+    }
+
     fun offer(
         document: CanvasDocument,
         operationId: String,

@@ -146,6 +146,10 @@ fun HuddleScreen(
             )
             return@HuddleTheme
         }
+        if (nearby?.invitation != null && departure == null && !uiState.isLeavingHuddle) {
+            OrbitalPeerInvitation(uiState, onUiEvent, modifier)
+            return@HuddleTheme
+        }
         HuddleScene(
             uiState,
             route,
@@ -177,9 +181,6 @@ fun HuddleScreen(
                     },
                 )
             }
-        }
-        if (nearby?.invitation != null && departure == null && !uiState.isLeavingHuddle) {
-            OrbitalPeerInvitation(uiState, onUiEvent)
         }
         if (showInvite && nearby == null) {
             HuddleInviteDialog(uiState, { showInvite = false }, { clipboard.setText(AnnotatedString(it)) })

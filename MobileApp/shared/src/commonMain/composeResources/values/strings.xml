@@ -102,7 +102,7 @@
     <string name="nearby_save_profile">Save profile</string>
     <string name="nearby_connect_person">Huddle with %1$s</string>
     <string name="nearby_invited">Invitation sent</string>
-    <string name="nearby_invitation_title">%1$s wants to huddle.</string>
+    <string name="nearby_invitation_title">%1$s invited you</string>
     <string name="nearby_invitation_caption">Join their waiting room?</string>
     <string name="nearby_join_activity">Start together</string>
     <string name="nearby_not_now">Not now</string>
@@ -433,4 +433,10 @@
     <string name="canvas_next_instruments">Next instruments</string>
     <string name="canvas_previous_instruments">Previous instruments</string>
     <string name="canvas_eraser_diameter">Eraser diameter %1$d</string>
+    <string name="canvas_messages">Messages</string>
+    <string name="canvas_message_placeholder">Write a message</string>
+    <string name="canvas_message_send">Send</string>
+    <string name="canvas_messages_empty">No messages yet</string>
+    <string name="canvas_message_send_failed">Couldn’t send. Your message is still here.</string>
+    <string name="canvas_messages_scope">Only people in this huddle can see these messages. They aren’t saved.</string>
 </resources>

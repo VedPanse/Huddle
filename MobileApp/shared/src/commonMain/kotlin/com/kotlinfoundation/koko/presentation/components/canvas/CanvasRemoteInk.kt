@@ -20,6 +20,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasViewport
 import kotlin.math.hypot
+import kotlin.math.min
 import kotlin.time.TimeSource
 
 /** Scalar-only reveal state: the renderer retains no previous preview point list or predicted tip. */
@@ -98,9 +99,28 @@ internal fun CanvasRemoteInk(element: CanvasElement, camera: CanvasViewport, den
                 val b = ink.points[index]
                 val length = hypot((b.x - a.x) * element.bounds.width, (b.y - a.y) * element.bounds.height)
                 val fraction = if (length == 0.0) 1.0 else (remaining / length).coerceIn(0.0, 1.0)
-                val end = CanvasPoint(a.x + (b.x - a.x) * fraction, a.y + (b.y - a.y) * fraction)
-                val tip = screen(end)
-                path.lineTo(tip.x, tip.y)
+                val start = screen(a)
+                val end = screen(b)
+                if (ink.points.size > com.kotlinfoundation.koko.data.source.nearby.CanvasInkPreviewCodec.MAX_POINTS) {
+                    val tip = start + (end - start) * fraction.toFloat()
+                    path.lineTo(tip.x, tip.y)
+                    segments++
+                    remaining -= length
+                    continue
+                }
+                val previous = screen(ink.points.getOrElse(index - 2) { a })
+                val next = screen(ink.points.getOrElse(index + 1) { b })
+                val c1 = start + previewTangent(previous, start, end)
+                val c2 = end - previewTangent(start, end, next)
+                // Split the cubic at the revealed fraction so its visible prefix stays on the same curve.
+                val t = fraction.toFloat()
+                val ab = start + (c1 - start) * t
+                val bc = c1 + (c2 - c1) * t
+                val cd = c2 + (end - c2) * t
+                val first = ab + (bc - ab) * t
+                val last = bc + (cd - bc) * t
+                val tip = first + (last - first) * t
+                path.cubicTo(ab.x, ab.y, first.x, first.y, tip.x, tip.y)
                 segments++
                 remaining -= length
             }
@@ -108,6 +128,19 @@ internal fun CanvasRemoteInk(element: CanvasElement, camera: CanvasViewport, den
             paintCanvasNib(CanvasInkShape(path, dabs), ink.nib, color, width)
         }
     }
+}
+
+/** Short, length-limited handles interpolate gentle turns and leave sharp corners at the sampled vertex. */
+internal fun previewTangent(previous: Offset, point: Offset, next: Offset): Offset {
+    val incoming = point - previous
+    val outgoing = next - point
+    val before = incoming.getDistance()
+    val after = outgoing.getDistance()
+    if (before == 0f || after == 0f) return Offset.Zero
+    val a = incoming / before
+    val b = outgoing / after
+    val cosine = a.x * b.x + a.y * b.y
+    return (a + b) * (min(before, after) * cosine.coerceIn(0f, 1f) / 6f)
 }
 
 private const val NANOS_PER_MILLISECOND = 1_000_000L

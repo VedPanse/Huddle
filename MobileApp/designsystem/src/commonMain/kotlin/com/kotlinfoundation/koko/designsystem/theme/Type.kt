@@ -1,62 +1,29 @@
 package com.kotlinfoundation.koko.designsystem.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
-import com.kotlinfoundation.koko.designsystem.generated.resources.UiRes
-import com.kotlinfoundation.koko.designsystem.generated.resources.poppins_bold
-import com.kotlinfoundation.koko.designsystem.generated.resources.poppins_medium
-import com.kotlinfoundation.koko.designsystem.generated.resources.poppins_regular
-import com.kotlinfoundation.koko.designsystem.generated.resources.poppins_semibold
-import org.jetbrains.compose.resources.Font
 
-private val fontFamily
-    @Composable get() =
-        FontFamily(
-            Font(
-                UiRes.font.poppins_regular,
-                FontWeight.Normal,
-                FontStyle.Normal,
-            ),
-            Font(
-                UiRes.font.poppins_medium,
-                FontWeight.Medium,
-                FontStyle.Normal,
-            ),
-            Font(
-                UiRes.font.poppins_semibold,
-                FontWeight.SemiBold,
-                FontStyle.Normal,
-            ),
-            Font(
-                UiRes.font.poppins_bold,
-                FontWeight.Bold,
-                FontStyle.Normal,
-            ),
-        )
+/** Apple resolves sans-serif to its system UI face. Android uses the bundled Inter family. */
+expect val HuddleFontFamily: FontFamily
 
 // Default Material 3 typography values
 private val baseline = Typography()
 
-internal val materialAppTypography
-    @Composable
-    get() =
+internal val materialAppTypography =
         Typography(
-            displayLarge = baseline.displayLarge.copy(fontFamily = fontFamily),
-            displayMedium = baseline.displayMedium.copy(fontFamily = fontFamily),
-            displaySmall = baseline.displaySmall.copy(fontFamily = fontFamily),
-            headlineLarge = baseline.headlineLarge.copy(fontFamily = fontFamily),
-            headlineMedium = baseline.headlineMedium.copy(fontFamily = fontFamily),
-            headlineSmall = baseline.headlineSmall.copy(fontFamily = fontFamily),
-            titleLarge = baseline.titleLarge.copy(fontFamily = fontFamily),
-            titleMedium = baseline.titleMedium.copy(fontFamily = fontFamily),
-            titleSmall = baseline.titleSmall.copy(fontFamily = fontFamily),
-            bodyLarge = baseline.bodyLarge.copy(fontFamily = fontFamily),
-            bodyMedium = baseline.bodyMedium.copy(fontFamily = fontFamily),
-            bodySmall = baseline.bodySmall.copy(fontFamily = fontFamily),
-            labelLarge = baseline.labelLarge.copy(fontFamily = fontFamily),
-            labelMedium = baseline.labelMedium.copy(fontFamily = fontFamily),
-            labelSmall = baseline.labelSmall.copy(fontFamily = fontFamily),
+            displayLarge = baseline.displayLarge.copy(fontFamily = HuddleFontFamily),
+            displayMedium = baseline.displayMedium.copy(fontFamily = HuddleFontFamily),
+            displaySmall = baseline.displaySmall.copy(fontFamily = HuddleFontFamily),
+            headlineLarge = baseline.headlineLarge.copy(fontFamily = HuddleFontFamily),
+            headlineMedium = baseline.headlineMedium.copy(fontFamily = HuddleFontFamily),
+            headlineSmall = baseline.headlineSmall.copy(fontFamily = HuddleFontFamily),
+            titleLarge = baseline.titleLarge.copy(fontFamily = HuddleFontFamily),
+            titleMedium = baseline.titleMedium.copy(fontFamily = HuddleFontFamily),
+            titleSmall = baseline.titleSmall.copy(fontFamily = HuddleFontFamily),
+            bodyLarge = baseline.bodyLarge.copy(fontFamily = HuddleFontFamily),
+            bodyMedium = baseline.bodyMedium.copy(fontFamily = HuddleFontFamily),
+            bodySmall = baseline.bodySmall.copy(fontFamily = HuddleFontFamily),
+            labelLarge = baseline.labelLarge.copy(fontFamily = HuddleFontFamily),
+            labelMedium = baseline.labelMedium.copy(fontFamily = HuddleFontFamily),
+            labelSmall = baseline.labelSmall.copy(fontFamily = HuddleFontFamily),
         )

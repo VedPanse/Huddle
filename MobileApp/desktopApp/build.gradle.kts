@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import java.util.Properties
 
 plugins {
@@ -45,8 +46,28 @@ val buildNearbyMacHelper by tasks.registering(Exec::class) {
     outputs.dir(nativeHelperDirectory.dir("build/app-resources"))
 }
 
+val desktopRadioDirectory = rootProject.layout.projectDirectory.dir("nearby-gatt")
+val desktopRadioHost =
+    when {
+        System.getProperty("os.name").startsWith("Windows", ignoreCase = true) -> "windows"
+        System.getProperty("os.name").equals("Linux", ignoreCase = true) -> "linux"
+        else -> null
+    }
+val buildDesktopRadio by tasks.registering(Exec::class) {
+    group = "compose desktop"
+    description = "Packages the offline Bluetooth helper for the current Windows or Linux host."
+    enabled = desktopRadioHost != null
+    workingDir(desktopRadioDirectory)
+    commandLine(if (desktopRadioHost == "windows") "python" else "python3", "package_bridge.py")
+    inputs.files(fileTree(desktopRadioDirectory) { include("*.py", "*.txt", "*LICENSE*") })
+    inputs.dir(rootProject.file("nearby-security/src"))
+    inputs.file(rootProject.file("nearby-security/pom.xml"))
+    outputs.dir(desktopRadioDirectory.dir("build/app-resources/${desktopRadioHost.orEmpty()}"))
+}
+
 tasks.matching { it.name in setOf("run", "prepareAppResources", "createDistributable", "createReleaseDistributable") }.configureEach {
     if (hostIsMac) dependsOn(buildNearbyMacHelper)
+    if (desktopRadioHost != null) dependsOn(buildDesktopRadio)
 }
 
 compose.desktop {
@@ -59,6 +80,7 @@ compose.desktop {
             packageVersion = "1.0.0"
             modules("java.sql")
             if (hostIsMac) appResourcesRootDir.set(nativeHelperDirectory.dir("build/app-resources"))
+            if (desktopRadioHost != null) appResourcesRootDir.set(desktopRadioDirectory.dir("build/app-resources"))
             macOS {
                 bundleID = "com.kotlinfoundation.koko"
                 iconFile.set(rootProject.file("branding/icons/huddle-macos.icns"))
@@ -109,5 +131,42 @@ tasks.matching { it.name in setOf("createDistributable", "createReleaseDistribut
                 check(signing.waitFor() == 0) { "Could not sign Huddle with the configured development identity." }
             }
         }
+    }
+}
+
+tasks.matching { desktopRadioHost != null && it.name in setOf("createDistributable", "createReleaseDistributable") }.configureEach {
+    // A rebuilt helper must invalidate the app image even when all Kotlin classes are unchanged.
+    inputs.dir(desktopRadioDirectory.dir("build/app-resources/$desktopRadioHost"))
+    if (desktopRadioHost == "linux") {
+        val distribution = if (name == "createReleaseDistributable") "main-release" else "main"
+        val nearby = layout.buildDirectory.dir("compose/binaries/$distribution/app/Huddle/lib/app/resources/nearby")
+        val launcherConfig = layout.buildDirectory.file("compose/binaries/$distribution/app/Huddle/lib/app/Huddle.cfg")
+        doLast {
+            // Debian's launcher can otherwise discover the Bluetooth helper's smaller JVM first.
+            val config = launcherConfig.get().asFile
+            val section = "[Application]"
+            val runtime = "app.runtime=\$APPDIR/../runtime"
+            val lines = config.readLines()
+            check(section in lines) { "Missing jpackage application section." }
+            if (runtime !in lines) {
+                val updated = lines.filterNot { it.startsWith("app.runtime=") }.toMutableList()
+                updated.add(updated.indexOf(section) + 1, runtime)
+                config.writeText(updated.joinToString("\n", postfix = "\n"))
+            }
+            // The Compose resource copy can drop Unix executable bits.
+            listOf("huddle-nearby-bridge", "runtime/bin/java").forEach { relative ->
+                val executable = nearby.get().file(relative).asFile
+                check(executable.isFile && executable.setExecutable(true, false)) { "Could not enable $relative in the app image." }
+            }
+        }
+    }
+}
+
+// Install the same Linux image that was checked above, including its executable Bluetooth resources.
+if (desktopRadioHost == "linux") {
+    tasks.withType<AbstractJPackageTask>().matching { it.targetFormat == TargetFormat.Deb }.configureEach {
+        val imageTask = if (name == "packageReleaseDeb") "createReleaseDistributable" else "createDistributable"
+        val image = tasks.named<AbstractJPackageTask>(imageTask)
+        appImage.set(image.flatMap { it.destinationDir.dir("Huddle") })
     }
 }

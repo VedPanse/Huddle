@@ -1,0 +1,4 @@
+The packaged secure peer contains these runtime libraries.
+
+Google UKEY2, Guava, failureaccess, JSR-305, JSpecify, Error Prone annotations, and J2ObjC annotations are distributed under Apache License 2.0. See META-INF/ukey2/LICENSE and META-INF/NOTICE.
+Google Protocol Buffers is distributed under BSD-3-Clause. See protobuf.txt.

@@ -7,7 +7,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Process-local public nonces scope ink to a private, current admission without exposing its credential. */
 internal class CanvasInkSession {
-    private data class Peer(val actor: String, val incarnation: Long, val token: String, val submittedInk: Boolean = false)
+    private data class Peer(
+        val actor: String,
+        val incarnation: Long,
+        val token: String,
+        val submittedInk: Boolean = false,
+        val messaging: Boolean = false,
+    )
     private data class Binding(val authority: String = "", val self: String = "", val peers: Map<String, Peer> = emptyMap())
     private val binding = MutableStateFlow(Binding())
 
@@ -24,17 +30,27 @@ internal class CanvasInkSession {
         return previous.peers.filter { (endpoint, peer) -> peers[endpoint] != peer }.values.mapTo(mutableSetOf()) { it.actor }
     }
 
+    fun forget(endpoint: String) {
+        val current = binding.value
+        binding.value = current.copy(peers = current.peers - endpoint)
+    }
+
     fun metadata(endpoint: String): Pair<String, String> = binding.value.let { it.authority to it.peers.getValue(endpoint).token }
 
     // Earlier HDL12 authorities always used UUIDv4. UUIDv8 advertises this optional ink encoding
     // without adding a field to the strictly decoded legacy snapshot. Admission is checked separately.
     fun clientSubmissionStream(): String? = binding.value.takeIf { it.authority.getOrNull(12) == '8' }?.self
 
-    fun confirmSupport(endpoint: String, stream: String) {
+    fun clientMessagingStream(): String? = binding.value.self.takeIf { it.isNotEmpty() }
+
+    fun messagingStream(endpoint: String): String? = binding.value.peers[endpoint]?.takeIf { it.messaging }?.token
+
+    fun confirmSupport(endpoint: String, stream: String, messaging: Boolean = false) {
         val current = binding.value
         val peer = current.peers[endpoint] ?: return
-        if (!peer.submittedInk && peer.token == stream) {
-            binding.value = current.copy(peers = current.peers + (endpoint to peer.copy(submittedInk = true)))
+        if (peer.token == stream && (!peer.submittedInk || messaging && !peer.messaging)) {
+            val confirmed = peer.copy(submittedInk = true, messaging = peer.messaging || messaging)
+            binding.value = current.copy(peers = current.peers + (endpoint to confirmed))
         }
     }
 

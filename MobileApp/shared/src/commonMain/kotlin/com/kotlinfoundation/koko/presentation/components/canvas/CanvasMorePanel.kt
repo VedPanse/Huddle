@@ -15,6 +15,7 @@ internal fun CanvasMorePanel(
     onRename: () -> Unit,
 ) {
     val canEditBoard = state.canEdit && state.shared.isConnected && state.activeGameId == null
+    if (state.shared.messageActivityId != null) CanvasMessagesMenuRow(onEvent)
     if (narrow) CanvasUndoRedoToolbar(state, onEvent)
     if (canEditBoard) {
         CanvasMenuRow(canvasText(CanvasCopy.Rename), CanvasChromeIcon.RENAME, onRename, Modifier.testTag("canvas-rename"))

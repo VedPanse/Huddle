@@ -26,7 +26,7 @@ The following section records earlier visual exploration and dated validation. I
 
 ## Earlier design notes
 
-The approved direction is [Huddle / Orbital in Figma](https://www.figma.com/design/ZMuJLfrwsXPM7gTInRpfAq?node-id=11-286): near-black space, small monospaced labels, illuminated objects, warm atmosphere, and optical glass. Visible internal-fluid motion, six saved profile colors, and local canvas history are implemented. The latest user-approved Nearby revision keeps the central hero visible, moves people into a compact top rail, and shows selected pending/admitted people as live orbiting planets. **The transparent icon-above-name rail refinement passed automated/preview checks and repeated interactive-demo observation.** Earlier layout results remain historical evidence. Physical nearby/permission behavior remains unverified.
+The approved direction is [Huddle / Orbital in Figma](https://www.figma.com/design/ZMuJLfrwsXPM7gTInRpfAq?node-id=11-286): near-black space, compact sans-serif labels, illuminated objects, warm atmosphere, and optical glass. Visible internal-fluid motion, six saved profile colors, and local canvas history are implemented. The latest user-approved Nearby revision keeps the central hero visible, moves people into a compact top rail, and shows selected pending/admitted people as live orbiting planets. **The transparent icon-above-name rail refinement passed automated/preview checks and repeated interactive-demo observation.** Earlier layout results remain historical evidence. Physical nearby/permission behavior remains unverified.
 
 ## Visual identity and motion
 

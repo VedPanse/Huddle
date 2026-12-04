@@ -63,15 +63,49 @@ jobs:
         with:
           distribution: zulu
           java-version: 21
+      - name: Set up Python for the bundled Bluetooth bridge
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check native package build prerequisites
+        shell: bash
+        run: |
+          mvn --version
+          jlink --version
       - name: Test local features and package the current host
         shell: bash
-        run: ./gradlew :shared:jvmTest :desktopApp:createDistributable
+        run: |
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            ./gradlew :shared:jvmTest :desktopApp:packageDeb
+            sudo apt-get install -y ./desktopApp/build/compose/binaries/main/deb/*.deb
+          else
+            ./gradlew :shared:jvmTest :desktopApp:createDistributable
+          fi
+      - name: Test the desktop Bluetooth backend and encrypted sessions
+        shell: bash
+        working-directory: MobileApp/nearby-gatt
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            build/packaging-venv/Scripts/python.exe -m unittest discover -v
+          else
+            build/packaging-venv/bin/python -m unittest discover -v
+          fi
+      - name: Check the installed BLE helper and its bundled UKEY2 runtime
+        shell: bash
+        run: |
+          image=desktopApp/build/compose/binaries/main/app/Huddle
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            nearby="$image/app/resources/nearby"
+          else
+            nearby="/opt/huddle/lib/app/resources/nearby"
+          fi
+          java scripts/DesktopNearbySmoke.java "$nearby"
       - name: Launch the Linux app image once and capture its UI
         if: runner.os == 'Linux'
         run: >-
           xvfb-run -a -s '-screen 0 1600x1000x24'
           java scripts/DesktopLaunchSmoke.java
-          desktopApp/build/compose/binaries/main/app/Huddle/bin/Huddle
+          /opt/huddle/bin/Huddle
           desktopApp/build/reports/launch-smoke
       - name: Launch the Windows app image once and capture its UI
         if: runner.os == 'Windows'

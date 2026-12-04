@@ -7,6 +7,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasIntentRejection
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessProjection
+import com.kotlinfoundation.koko.domain.model.nearby.HuddleTextMessage
 
 /** Ephemeral remote camera/cursor state; excluded from durable canvas documents. */
 data class CanvasRemotePresence(
@@ -36,4 +37,6 @@ data class CanvasLiveState(
     val rejectedIntents: List<CanvasIntentRejection> = emptyList(),
     val recoveryMessage: String? = null,
     val wasShared: Boolean = false,
+    val messages: List<HuddleTextMessage> = emptyList(),
+    val messagingAvailable: Boolean = false,
 )

@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -98,7 +98,7 @@ private fun HistoryDraftMarker(modifier: Modifier) {
     )
 }
 
-private val HistoryTileText = TextStyle(fontFamily = FontFamily.Default, color = Color.White)
+private val HistoryTileText = TextStyle(fontFamily = HuddleFontFamily, color = Color.White)
 
 private val HistoryTileColors = listOf(
     Color(0xFF1F5B4E),

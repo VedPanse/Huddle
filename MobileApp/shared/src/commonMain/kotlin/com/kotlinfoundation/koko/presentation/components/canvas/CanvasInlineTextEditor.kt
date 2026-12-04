@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,7 +45,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -161,7 +161,7 @@ private fun InlineTextAction(label: String, onClick: () -> Unit, enabled: Boolea
         Text(
             label,
             color = if (fill == Color.Transparent) Color.White else Color.Black,
-            fontFamily = FontFamily.SansSerif,
+            fontFamily = HuddleFontFamily,
             fontSize = 14.sp,
         )
     }

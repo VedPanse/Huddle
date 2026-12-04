@@ -12,6 +12,7 @@ import com.kotlinfoundation.koko.data.source.nearby.ActivityLeaveRequest
 import com.kotlinfoundation.koko.data.source.nearby.ActivityPhaseResponse
 import com.kotlinfoundation.koko.data.source.nearby.ActivityResumeRequest
 import com.kotlinfoundation.koko.data.source.nearby.ActivityStrokeRequest
+import com.kotlinfoundation.koko.data.source.nearby.CanvasTextRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasGameRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasOperationRequest
 import com.kotlinfoundation.koko.data.source.nearby.CanvasPreviewRequest
@@ -484,6 +485,9 @@ class NearbyRoomRepository(
             Result.success(Unit)
         }
 
+    suspend fun sendTextMessage(expectedActivityId: String, text: String): Result<Unit> =
+        canvasOperation(awaitDelivery = true) { sendTextMessage(expectedActivityId, text) }
+
     suspend fun canvasGame(
         action: String,
         id: String = "",
@@ -493,9 +497,10 @@ class NearbyRoomRepository(
     private suspend fun canvasOperation(
         allowDuringHandoff: Boolean = false,
         discardWhileUnavailable: Boolean = false,
+        awaitDelivery: Boolean = false,
         block: suspend CanvasRoomBridge.() -> Unit,
     ): Result<Unit> =
-        operation {
+        operation(awaitDelivery = awaitDelivery) {
             if (discardWhileUnavailable) {
                 val activityId = hosted?.id ?: client?.id
                 val canvasPhase = (hosted?.studio?.phase ?: client?.phase) == NearbyActivityPhase.CANVAS
@@ -1261,6 +1266,7 @@ class NearbyRoomRepository(
                         { beforeReplacement() },
                         ::ended,
                         ::showError,
+                        canvasBridge::refineSubmittedInk,
                     ),
                     clock,
                 )
@@ -1725,7 +1731,7 @@ private const val DISCOVERY_MAINTENANCE_MILLIS = 1_000L
 private fun CanvasWireMessage.isEditingRequest(): Boolean =
     when (this) {
         is CanvasOperationRequest -> submittedInk?.origin != false
-        is CanvasGameRequest -> true
+        is CanvasGameRequest, is CanvasTextRequest -> true
         is CanvasPreviewRequest -> element != null
         else -> false
     }

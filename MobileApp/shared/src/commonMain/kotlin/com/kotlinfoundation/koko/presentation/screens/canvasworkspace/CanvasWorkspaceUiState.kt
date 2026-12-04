@@ -9,6 +9,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasPhotoAdjustments
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasReplay
 import com.kotlinfoundation.koko.domain.model.canvas.DrawGuessRoundGallery
+import com.kotlinfoundation.koko.domain.model.nearby.HuddleTextMessage
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyHostHandoffState
 import kotlin.math.max
 
@@ -107,6 +108,8 @@ data class CanvasWorkspaceSharedState(
     val replay: CanvasReplay? = null,
     val recoveryMessage: String? = null,
     val isOpening: Boolean = false,
+    val messageActivityId: String? = null,
+    val messages: List<HuddleTextMessage> = emptyList(),
 )
 
 enum class CanvasTool {
@@ -116,7 +119,7 @@ enum class CanvasTool {
         get() = this != SELECT && this != HAND
 }
 
-enum class CanvasPanel { NONE, DRAW, ADD, SHAPES, MEDIA, PEOPLE, EXPORT, MORE, REPLAY, PHOTO, OFFLINE }
+enum class CanvasPanel { NONE, DRAW, ADD, SHAPES, MEDIA, PEOPLE, EXPORT, MORE, REPLAY, PHOTO, OFFLINE, MESSAGES }
 
 enum class CanvasAddKind {
     TEXT,
@@ -162,6 +165,12 @@ data class CanvasTextEditor(
     val insertionCenter: CanvasPoint? = null,
 )
 
+data class CanvasMessageDraft(
+    val text: String = "",
+    val sending: Boolean = false,
+    val failed: Boolean = false,
+)
+
 data class CanvasWorkspaceUiState(
     val shared: CanvasWorkspaceSharedState = CanvasWorkspaceSharedState(),
     val viewport: CanvasViewport = CanvasViewport(),
@@ -187,6 +196,7 @@ data class CanvasWorkspaceUiState(
     val galleryRoundIndex: Int? = null,
     val replayIndex: Int? = null,
     val guess: String = "",
+    val messageDraft: CanvasMessageDraft = CanvasMessageDraft(),
     val spacePressed: Boolean = false,
     val error: String? = null,
     val clearRequested: Boolean = false,

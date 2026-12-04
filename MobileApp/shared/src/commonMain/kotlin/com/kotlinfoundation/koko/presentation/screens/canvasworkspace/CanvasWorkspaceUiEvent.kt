@@ -21,6 +21,10 @@ sealed interface CanvasWorkspaceUiEvent {
         val id: String,
     ) : CanvasWorkspaceUiEvent
 
+    data class MessageChanged(val text: String) : CanvasWorkspaceUiEvent
+
+    data object SendMessage : CanvasWorkspaceUiEvent
+
     data object ToggleDrawMode : CanvasWorkspaceUiEvent
 
     data class ToolSelected(

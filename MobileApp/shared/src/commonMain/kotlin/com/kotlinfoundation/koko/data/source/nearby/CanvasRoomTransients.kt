@@ -87,6 +87,13 @@ internal class CanvasRoomTransients(
         return true
     }
 
+    fun refineSubmittedInk(document: CanvasDocument) {
+        val current = state.value.document
+        if (document.id == current.id && document.generation == current.generation && document.revision > current.revision &&
+            submittedInk.refine(document)
+        ) publishPreviews()
+    }
+
     fun submittedOutline(operationId: String, actor: String): CanvasElement? = submittedInk.outline(operationId, actor)
 
     fun submittedBy(actor: String): List<String> = submittedInk.submittedBy(actor)

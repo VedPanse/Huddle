@@ -224,6 +224,15 @@ internal class NearbyCrashRecoveryAcceptor(
                     message.valueSha256,
                 ),
             )
+            // Display the exact stroke already received on this voter while the host collects acknowledgements.
+            val value = context.value
+            val client = binding.client()
+            if (!message.adoption && context.active && active === context && context.promisedBallot == ballot &&
+                context.acceptedBallot == ballot && value != null && value.terminal == null && client != null &&
+                context.hasClientAdmission(client, value)
+            ) {
+                binding.refineSubmittedInk(value.document)
+            }
         }
     }
 

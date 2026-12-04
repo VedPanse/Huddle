@@ -9,6 +9,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.domain.model.drawing.DrawingRoomState
 import com.kotlinfoundation.koko.domain.model.drawing.Participant
+import com.kotlinfoundation.koko.domain.model.nearby.HuddleTextMessage
 import com.kotlinfoundation.koko.domain.model.nearby.NearbyPeopleState
 import com.kotlinfoundation.koko.presentation.canvas.CanvasLiveProjection
 import com.kotlinfoundation.koko.presentation.components.canvas.reconcileCanvasShared
@@ -20,6 +21,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
 class CanvasTransientProjectionTest {
+    @Test
+    fun `live messages update an already open canvas without a document change`() {
+        val projection = CanvasLiveProjection()
+        val live = CanvasLiveState(document = CanvasDocument("board"))
+        val room = DrawingRoomState()
+        val people = NearbyPeopleState()
+        projection.project(live, room, people)
+        val message = HuddleTextMessage("artist/1", "artist", "Artist", "Hello")
+        val updated = projection.project(live.copy(messages = listOf(message)), room, people)
+        assertEquals(listOf(message), updated.messages)
+        assertEquals(emptyList(), projection.project(live, room, people).messages)
+    }
+
     @Test
     fun `cursor changes reuse canonical people and game projection references`() {
         val projection = CanvasLiveProjection()

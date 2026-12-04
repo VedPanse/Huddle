@@ -39,10 +39,13 @@ data class CanvasSubmittedInkScope(
 
 /** Confirms support for compact submitted ink on this admitted snapshot connection. */
 @Serializable
+@OptIn(ExperimentalSerializationApi::class)
 @SerialName("canvas_ink_ready")
 data class CanvasInkReadyRequest(
     @SerialName("activity_id") override val activityId: String,
     @SerialName("stream") val streamId: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("text_messages") val textMessages: Boolean = false,
 ) : CanvasWireMessage
 
 /** A canonical host outcome, correlated to the operation's original generation even after Clear. */

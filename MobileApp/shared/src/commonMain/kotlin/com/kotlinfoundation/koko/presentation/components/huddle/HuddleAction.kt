@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
+import com.kotlinfoundation.koko.presentation.components.alerts.HuddleNoticeBlue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** A generous white or graphite pill keeps one clear action at the bottom of each scene. */
+/** Primary actions use the shared blue accent. */
 @Composable
 fun HuddleAction(
     text: String,
@@ -26,7 +27,7 @@ fun HuddleAction(
     loading: Boolean = false,
 ) {
     val colors = HuddleStyle.colors
-    val foreground = if (primary) colors.background else colors.ink
+    val foreground = colors.ink
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = 56.dp).huddlePointer(enabled && !loading),
@@ -36,7 +37,7 @@ fun HuddleAction(
         border = if (primary) null else BorderStroke(1.dp, colors.line),
         colors =
             ButtonDefaults.buttonColors(
-                containerColor = if (primary) colors.ink else colors.paper,
+                containerColor = if (primary) HuddleNoticeBlue else colors.paper,
                 contentColor = foreground,
                 disabledContainerColor = colors.paper,
                 disabledContentColor = colors.muted,

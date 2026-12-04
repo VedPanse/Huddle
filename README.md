@@ -1,22 +1,35 @@
 <div align="center">
   <img src="MobileApp/branding/icons/huddle-macos.png" width="112" alt="Huddle app icon: a cream cursive h with coral and mint strokes">
   <h1>Huddle</h1>
-  <p><strong>An offline shared canvas for nearby devices.</strong></p>
+  <p><strong>An offline collaborative whiteboard. Draw together over Bluetooth.</strong></p>
 
   <a href="https://github.com/VedPanse/Huddle/actions/workflows/pr_checks.yml"><img src="https://github.com/VedPanse/Huddle/actions/workflows/pr_checks.yml/badge.svg" alt="Huddle checks on GitHub"></a>
   <a href="MobileApp/gradle/libs.versions.toml"><img src="https://img.shields.io/badge/Kotlin-2.4.10-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.4.10"></a>
   <a href="MobileApp/gradle/libs.versions.toml"><img src="https://img.shields.io/badge/Compose_Multiplatform-1.11.1-4285F4?logo=jetpackcompose&logoColor=white" alt="Compose Multiplatform 1.11.1"></a>
   <a href="#platform-support"><img src="https://img.shields.io/badge/Platforms-Android_%7C_iOS_%7C_Desktop-222222" alt="Android, iOS and JVM desktop"></a>
+  <a href="#contest-materials"><img src="https://img.shields.io/badge/KotlinConf_2027-Student_contest-6844AE" alt="KotlinConf 2027 student contest materials"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-A9F4C5" alt="MIT license"></a>
 </div>
 
-I’m building Huddle for people who are already in the same place. You can draw on a shared canvas, annotate photos, play games, share files and keep the result locally. There are no accounts, cloud servers or room codes to set up, and you don't need a shared Wi-Fi network.
+Huddle lets people in the same room draw on one canvas using only Bluetooth. Open the app, tap a nearby profile and accept the invitation. Sketch together, annotate a photo or play a round of Draw & Guess, then reopen the board at your next meetup. No account, internet connection or shared Wi-Fi network is required.
 
-Kotlin Multiplatform handles the editing rules, sync, games and storage. Compose Multiplatform provides the shared UI. Native adapters handle Bluetooth and platform file I/O. Nearby sharing is implemented for Android, physical iPhones/iPads and Macs. You can also use a private canvas on one device.
+Built with **Kotlin Multiplatform** and **Compose Multiplatform** for Android, iPhone, iPad, macOS, Windows and Linux. See [platform support](#platform-support) for Bluetooth hardware requirements and device testing.
 
-[Setup](#build-and-run) · [Walkthrough](#try-a-huddle) · [Features](#what-you-can-do) · [Screenshots](#screenshots) · [Shared code](#how-it-is-built) · [Current limits](#current-status-and-limits)
+[Watch the demos](#watch-huddle) · [Build and run](#build-and-run) · [Try a huddle](#try-a-huddle) · [Screenshots](#screenshots) · [Shared code](#how-it-is-built) · [Contest materials](#contest-materials)
 
-![Desktop canvas with shared ink, a sticky note, a frame, a shape and a dice widget](MobileApp/branding/screens/canvas-desktop.png)
+## Watch Huddle
+
+[![Huddle launch film featuring a paper airplane sketched on the offline canvas](MobileApp/branding/videos/huddle-bluetooth-film.jpg)](MobileApp/branding/videos/huddle-bluetooth-film.mp4)
+
+**[Watch the launch film · 0:30](MobileApp/branding/videos/huddle-bluetooth-film.mp4)**
+
+How do you share a sketchbook with the person in the next seat when neither of you has Wi-Fi?
+
+[![Mac, iPad and iPhone displaying the same annotated drawing in a live Huddle session](MobileApp/branding/videos/huddle-live-demo.jpg)](MobileApp/branding/videos/huddle-live-demo.mp4)
+
+**[Watch the three-device walkthrough · 1:07](MobileApp/branding/videos/huddle-live-demo.mp4)**
+
+Follow a real session from nearby discovery and invitations through drawing, changing pen width, rotating a shape and pinning a file. The Mac, iPad and iPhone are shown side by side at 2.5× speed, with English narration and matching on-screen captions.
 
 ## Start here
 
@@ -25,8 +38,6 @@ Kotlin Multiplatform handles the editing rules, sync, games and storage. Compose
 | **One device** | Follow the [setup instructions](#build-and-run), choose **Start a private canvas**, add a note and a photo, then export a PNG. Leave and reopen the draft from **Past huddles**. |
 | **Two supported physical devices** | Install matching builds, turn Bluetooth on and follow the [shared-session walkthrough](#invite-people-and-choose-a-board). Check invitation consent, independent views and edits in both directions. |
 | **Reviewing the code** | Start with the [shared-code map](#how-it-is-built), then the [validation records](#validation). |
-
-**Current status, December 2:** the latest Apple drawing test did not sync and the other devices disconnected. Shared-session reliability is still being fixed. See the [status section](#current-status-and-limits) for details.
 
 ## Screenshots
 
@@ -66,6 +77,7 @@ These are Compose UI previews rendered with sample content. [Preview sources, di
 | **Independent views and undo** | Pan and zoom without moving anyone else's view. Jump to a person or Follow their camera until you navigate yourself. Undo applies to your accepted changes and protects later edits by others. |
 | **Photo editing** | Annotate, crop and rotate while keeping the prepared source image. Filters, brightness, contrast, saturation and warmth are saved with the document and included in PNG export. |
 | **Templates and widgets** | Drawing, annotation and ideas-board templates; stickers, votes, timers and dice. Templates create ordinary editable objects. |
+| **Messages** | Open **People → Messages** on a shared canvas to send text to people in the huddle. The latest 64 messages are kept in memory. Archives and PNG exports contain only the canvas. |
 | **Games** | Draw & Guess has Join/Watch choices, private artist clues, timed turns, scoring and round results. Connect Four has two seats, validated turns, wins, draws and rematches. |
 | **Files** | PDF and file cards up to 32 MiB. Recipients choose **Save file**. Downloads show byte progress, support cancellation and check SHA-256 before completion. |
 | **Saved work** | Editable private drafts, read-only archives of accepted huddles, bounded previews and saved-change replay. Export the viewport, selection or whole canvas as PNG. |
@@ -81,14 +93,14 @@ A canvas supports up to eight admitted participants. [CANVAS.md](MobileApp/CANVA
 | **Android** | Implemented; Android 7.0 / API 24 or newer | Google Play services Nearby Connections. Requires physical Bluetooth hardware and permissions. |
 | **iPhone / iPad** | Implemented; iOS 18 or newer | Pinned Google Nearby Swift BLE adapter on physical devices. |
 | **macOS** | Implemented; JVM desktop app | Pinned Google Nearby Swift BLE helper bundled with the app. |
-| **Windows / Linux** | Shared JVM editor, storage and media implementation | **Unsupported.** The experimental GATT helper still needs integration. |
+| **Windows / Linux** | Shared JVM editor, storage and media implementation | WinRT / BlueZ BLE helper implemented. Physical cross-platform sessions still need validation. |
 | **iOS simulator** | Shared UI and local editor on the retained Apple silicon simulator target | **Unsupported.** Use a physical device for Bluetooth testing. |
 
 The web app and JS/Wasm targets were removed. Windows/Linux do not use LAN discovery as a fallback. Remaining adapter work is documented in [NEARBY_PORTABILITY.md](MobileApp/NEARBY_PORTABILITY.md).
 
 ### Current status and limits
 
-Huddle is a contest prototype. Earlier device tests covered discovery, invitation acceptance, drawing, photo/file operations and reopening saved work. The latest December 2 Apple drawing test failed: drawing did not sync and the other devices disconnected. Sustained shared drawing has not passed acceptance on the current revision. Transport diagnosis and retesting are in progress.
+In the December 3 three-device recording, the Mac, iPad and iPhone reached the same finished board. Some edits took longer to appear on the iPhone. Sustained drawing latency, recovery and physical Windows/Linux Bluetooth sessions remain under test.
 
 You can try the local editor without another device. For shared sessions, install the same revision on every device and keep the apps in the foreground. Bluetooth range, speed, permissions, discovery and recovery timing need physical testing; automated tests do not measure them.
 
@@ -111,7 +123,7 @@ cd Huddle/MobileApp
 | **Android SDK** | This checkout needs an SDK path even for desktop development. Install **SDK Platform 37** and platform tools through Android Studio. |
 | **Android Studio** | Running and debugging Android. The Kotlin Multiplatform plugin helps with shared and platform code. |
 | **Full Xcode, command-line tools, Swift and Python 3** | iOS and the macOS nearby helper. The helper requires Swift tools 5.7 or newer; use a compatible full Xcode installation. |
-| **Physical Android/iOS devices or a Mac with Bluetooth** | Testing nearby sharing. An Android emulator or iOS simulator can run the local editor. |
+| **Physical devices with Bluetooth** | Test nearby sharing on Android, iOS, macOS, Windows or Linux. Windows and Linux need BLE central and peripheral support. The iOS simulator supports the local editor. |
 
 Set `JAVA_HOME` to JDK 21 and check `java -version`. Gradle compiles source against Java 17 and uses Foojay to resolve the required test toolchains. Keep the pinned Kotlin, Compose, AGP and Gradle versions.
 
@@ -206,7 +218,7 @@ Using the same certificate can help keep Bluetooth permission identity across re
 
 ### 5. Windows / Linux desktop
 
-Use JDK 21, set the Android SDK path as above and run on a graphical desktop.
+Use JDK 21, Maven and Python 3.12 with pip and venv. Set `JAVA_HOME` and the Android SDK path as above. On Linux, enable the BlueZ system Bluetooth service and run on a graphical desktop with EGL. The [desktop helper guide](MobileApp/nearby-gatt/README.md) lists the build dependencies for minimal Linux installs.
 
 Windows Command Prompt:
 
@@ -220,14 +232,14 @@ Linux:
 ./gradlew :desktopApp:run
 ```
 
-On Nearby, choose **Start a private canvas**. Local editing, history and JVM media operations are implemented. Nearby sharing is unsupported.
+Choose **Start a private canvas** for local editing. For nearby sharing, enable Bluetooth and use an adapter with BLE central and peripheral support. The build packages the nearby helper and its runtimes on the destination OS. Physical Windows/Linux sessions are still under test.
 
-Run `:desktopApp:createDistributable` with the appropriate wrapper to create an app image on the destination OS. The executable paths are:
+Run `:desktopApp:createDistributable` with the appropriate wrapper to create an app image on the destination OS. On Debian or Ubuntu, `./gradlew :desktopApp:packageDeb` builds an installer under `desktopApp/build/compose/binaries/main/deb/`. The executable paths are:
 
 - Windows: `desktopApp/build/compose/binaries/main/app/Huddle/Huddle.exe`
 - Linux: `desktopApp/build/compose/binaries/main/app/Huddle/bin/Huddle`
 
-Final-revision startup, file chooser, export and reopening checks on these hosts remain in [CONTEST_TODO.md](CONTEST_TODO.md).
+On Ubuntu 24.04 ARM64, two production app instances exchanged drawings with IP networking disabled and exported the shared canvas through the native file chooser. The test used virtual Bluetooth controllers. Physical pairings and Windows acceptance are tracked in [CONTEST_TODO.md](CONTEST_TODO.md).
 
 ## Try a huddle
 
@@ -282,6 +294,7 @@ Moving a note, undoing it and saving it should follow the same rules on Android,
 | **Canvas rules** | [CanvasHost](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/domain/canvas/CanvasHost.kt) validates edits; [CanvasUndoHistory](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/domain/canvas/CanvasUndoHistory.kt) tracks conditional undo. |
 | **Input and UI** | [CanvasEditorController](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/presentation/components/canvas/CanvasEditorController.kt) maps input to deterministic intents. [HuddleViewModel](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/presentation/screens/huddle/HuddleViewModel.kt) handles lifecycle/navigation; [HuddleCanvasRuntime](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/presentation/canvas/HuddleCanvasRuntime.kt) handles editor effects. Screens render immutable state and emit typed events. |
 | **Collaboration** | [NearbyRoomRepository](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/data/repository/NearbyRoomRepository.kt) owns session/admission state; [CanvasRoomBridge](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/data/source/nearby/CanvasRoomBridge.kt) connects document sync to transport. |
+| **Messages** | [CanvasTextMessages](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/data/source/nearby/CanvasTextMessages.kt) checks admission, binds each sender to their endpoint and relays messages to the other admitted participants. |
 | **Games** | Models and reducers live in [domain/model/canvas](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/domain/model/canvas) and [domain/canvas](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/domain/canvas), including turn and private-clue rules. |
 | **Storage** | [CanvasStorageRepository](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/data/repository/CanvasStorageRepository.kt) and [AppDatabase](MobileApp/shared/src/commonMain/kotlin/com/kotlinfoundation/koko/data/source/local/AppDatabase.kt) keep profiles, drafts, archives and assets locally. |
 
@@ -292,7 +305,7 @@ MobileApp/
 ├── iosApp/         Xcode project, Swift wrapper and in-process Nearby BLE driver
 ├── desktopApp/     JVM entry point and host-specific packaging
 ├── nearby-macos/   Pinned Google Nearby Swift BLE helper process
-├── nearby-gatt/    Experimental Windows/Linux GATT IO groundwork; not enabled
+├── nearby-gatt/    Windows/Linux Bluetooth discovery, GATT and encrypted Nearby sessions
 ├── designsystem/   Shared theme and retained icons
 ├── build-logic/    Gradle conventions
 └── scripts/        Environment, scaffolding, native preparation and validation
@@ -346,14 +359,15 @@ Tests cover admission and actor identity, edit order, reservations, undo, privat
 | Bluetooth denied or turned off | Follow the approval/recovery action, grant OS access, turn Bluetooth on and return to the app. On macOS, check Privacy & Security → Bluetooth. |
 | Mac asks for Bluetooth again after rebuilding | Use the packaged app. Consistent certificate signing may help; permission-retention testing is still pending. |
 | No nearby people, slow drawing or a disconnected canvas | Keep supported devices in the foreground and use matching builds. Follow the recovery action and check [active transport issues](CONTEST_TODO.md). |
-| Nearby unsupported on Windows/Linux or simulator | Use the private canvas. These platforms have no LAN fallback. |
+| Nearby unavailable on Windows/Linux | Check that the helper is packaged, Bluetooth is enabled and the adapter supports BLE advertising. The private canvas works without a radio. |
 | File save cancelled or incomplete | Use **Save file** or the explicit retry action. Receiving a card does not download the bytes. Resuming does not choose an external save destination. |
 | Desktop Gradle task does not exit | It stays running with the app. Do not start another copy. |
 
 ## Contest materials
 
 - [300-word essay](CONTEST_ESSAY.md)
-- [Device demo script](CONTEST_DEMO.md) — the final 3–5 minute screencast still needs recording.
+- [Launch film and narrated device demo](#watch-huddle)
+- [Device demo script and reproduction steps](CONTEST_DEMO.md)
 - [Remaining work](CONTEST_TODO.md)
 - [Physical acceptance worksheet](CONTEST_ACCEPTANCE.md)
 - [Shared-source report](SHARED_CODE_REPORT.md)

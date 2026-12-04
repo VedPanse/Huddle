@@ -3,7 +3,7 @@ package com.kotlinfoundation.koko.presentation.screens.huddlegroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import com.kotlinfoundation.koko.presentation.components.huddle.HuddleGlassBackdrop
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,11 +39,10 @@ fun HuddleGroupScreen(
 ) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
-    Box(
+    HuddleGlassBackdrop(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(Color.Black)
                 .testTag("huddle-group-page")
                 .safeDrawingPadding()
                 .onPreviewKeyEvent { event ->
@@ -55,7 +54,8 @@ fun HuddleGroupScreen(
                     }
                 }.focusRequester(focusRequester)
                 .focusable(),
-        contentAlignment = Alignment.TopCenter,
+        background = Modifier.background(Color.Black),
+        alignment = Alignment.TopCenter,
     ) {
         HuddleGroupHistoryGrid(uiState, onUiEvent)
     }

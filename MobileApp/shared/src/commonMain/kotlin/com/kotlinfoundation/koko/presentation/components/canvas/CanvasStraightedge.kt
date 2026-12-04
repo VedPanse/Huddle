@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.canvas
 
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -13,7 +14,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,7 +37,7 @@ internal fun CanvasStraightedge(ruler: CanvasRuler) {
     val measurer = rememberTextMeasurer()
     val label = measurer.measure(
         text = "${ruler.angleDegrees.roundToInt()}°",
-        style = TextStyle(color = Color.Black, fontFamily = FontFamily.SansSerif, fontSize = 16.sp),
+        style = TextStyle(color = Color.Black, fontFamily = HuddleFontFamily, fontSize = 16.sp),
     )
     Canvas(Modifier.fillMaxSize()) {
         val center = Offset(ruler.center.x.toFloat() * density, ruler.center.y.toFloat() * density)

@@ -41,7 +41,9 @@ internal fun BoxScope.CanvasWorkspacePanels(
     compact: Boolean,
     topInset: Dp,
 ) {
-    if (state.panel != CanvasPanel.NONE && state.panel != CanvasPanel.MORE) {
+    if (state.panel == CanvasPanel.MESSAGES) {
+        if (state.shared.messageActivityId != null) CanvasMessagesDialog(state, onEvent)
+    } else if (state.panel != CanvasPanel.NONE && state.panel != CanvasPanel.MORE) {
         val anchors = LocalCanvasMenuAnchors.current
         val anchor = when (state.panel) {
             CanvasPanel.PHOTO -> anchors[CanvasPanel.PHOTO]
@@ -198,7 +200,7 @@ private fun CanvasPanelBody(
             CanvasOfflinePanel(state.offline, onEvent)
         }
 
-        CanvasPanel.NONE -> {}
+        CanvasPanel.NONE, CanvasPanel.MESSAGES -> Unit
     }
 }
 

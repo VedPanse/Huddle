@@ -1,5 +1,6 @@
 package com.kotlinfoundation.koko.presentation.components.huddle
 
+import com.kotlinfoundation.koko.designsystem.theme.HuddleFontFamily
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -10,19 +11,18 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.kotlinfoundation.koko.generated.resources.Res
-import com.kotlinfoundation.koko.generated.resources.ibm_plex_mono_regular
-import org.jetbrains.compose.resources.Font
 
-/** Orbital's local monospaced typography and dark surfaces require no network assets. */
+/** Orbital's platform typography and dark surfaces require no network assets. */
 @Composable
 fun HuddleTheme(content: @Composable () -> Unit) {
     val colors = HuddlePalette.orbital
-    val family = FontFamily(Font(Res.font.ibm_plex_mono_regular, FontWeight.Normal))
+    val family = HuddleFontFamily
     val typography =
         Typography(
             displayLarge = orbitalText(family, 44, 58),
             displayMedium = orbitalText(family, 36, 48),
+            displaySmall = orbitalText(family, 36, 44),
+            headlineSmall = orbitalText(family, 24, 32),
             headlineLarge = orbitalText(family, 28, 40),
             headlineMedium = orbitalText(family, 24, 34),
             titleLarge = orbitalText(family, 18, 27),
