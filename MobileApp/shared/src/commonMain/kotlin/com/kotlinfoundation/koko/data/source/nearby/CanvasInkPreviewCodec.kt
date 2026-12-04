@@ -5,7 +5,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasDocument
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasElement
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
-import com.kotlinfoundation.koko.domain.model.canvas.subsampleInk
+import com.kotlinfoundation.koko.domain.model.canvas.sampleInkOutline
 import kotlin.math.round
 
 /** Bounded, disposable ink geometry; canonical operations and saved documents keep full precision. */
@@ -27,8 +27,8 @@ internal object CanvasInkPreviewCodec {
     fun sample(element: CanvasElement): CanvasElement? {
         val ink = element.content as? CanvasContent.Ink ?: return null
         if (ink.breaks.isNotEmpty()) return null
-        val (sample, breaks) = subsampleInk(ink.points, ink.breaks, MAX_POINTS)
+        val sample = sampleInkOutline(ink.points, MAX_POINTS, element.bounds.width, element.bounds.height)
         val points = sample.map { point -> CanvasPoint(round(point.x * 1_000) / 1_000, round(point.y * 1_000) / 1_000) }
-        return element.copy(content = ink.copy(points = points, breaks = breaks))
+        return element.copy(content = ink.copy(points = points))
     }
 }

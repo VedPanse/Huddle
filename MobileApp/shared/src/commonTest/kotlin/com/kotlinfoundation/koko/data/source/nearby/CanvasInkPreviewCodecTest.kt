@@ -19,6 +19,14 @@ import kotlin.test.assertTrue
 
 class CanvasInkPreviewCodecTest {
     @Test
+    fun tightTurnsBetweenUniformSamplePositionsSurviveTheRadioPreview() {
+        val points = List(151) { i -> CanvasPoint(i / 150.0, when (i) { 53 -> 1.0; 56 -> 0.0; else -> 0.5 }) }
+        val outline = assertNotNull(CanvasInkPreviewCodec.sample(stroke(points)))
+        val sampled = assertIs<CanvasContent.Ink>(outline.content).points
+        assertTrue(sampled.any { it.y == 1.0 } && sampled.any { it.y == 0.0 })
+    }
+
+    @Test
     fun `long precise stroke becomes a small preview without changing canonical geometry`() {
         val points =
             List(CanvasLimits.MAX_POINTS_PER_INK) { index ->
@@ -42,7 +50,6 @@ class CanvasInkPreviewCodecTest {
         assertClose(points.last(), ink.points.last())
         val intervals = ink.points.zipWithNext { first, second -> second.x - first.x }
         assertTrue(intervals.all { it > 0.0 })
-        assertTrue(intervals.max() - intervals.min() < 0.003, "Preview samples must cover the whole stroke evenly.")
         assertSame(points, assertIs<CanvasContent.Ink>(source.content).points)
         assertEquals(saved, CanvasDocumentCodec.encode(canonical))
         assertEquals(source, preview.copy(content = source.content))
