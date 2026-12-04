@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -57,6 +58,7 @@ import com.kotlinfoundation.koko.domain.model.canvas.CanvasContent
 import com.kotlinfoundation.koko.domain.model.canvas.CanvasPoint
 import com.kotlinfoundation.koko.presentation.components.huddle.HuddlePalette
 import com.kotlinfoundation.koko.presentation.components.huddle.huddlePointer
+import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasAddKind
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiEvent
 import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWorkspaceUiState
 
@@ -70,16 +72,28 @@ internal fun CanvasInlineTextEditor(
     val editor = state.editor ?: return
     val element = editor.elementId?.let { id -> state.elements.firstOrNull { it.id == id } }
     val content = element?.content as? CanvasContent.Text
+    val note = editor.kind == CanvasAddKind.NOTE
+    val widthInBoard = if (note) STICKY_NOTE_WIDTH else TEXT_BOX_WIDTH
+    val heightInBoard = if (note) STICKY_NOTE_HEIGHT else TEXT_BOX_HEIGHT
     val camera = state.viewport
     val center = editor.insertionCenter ?: camera.center
     val bounds =
-        element?.bounds ?: safeBounds(center.x - TEXT_BOX_WIDTH / 2, center.y - TEXT_BOX_HEIGHT / 2, TEXT_BOX_WIDTH, TEXT_BOX_HEIGHT)
+        element?.bounds ?: safeBounds(center.x - widthInBoard / 2, center.y - heightInBoard / 2, widthInBoard, heightInBoard)
     val origin = camera.screenAt(CanvasPoint(bounds.x, bounds.y))
-    val accent = HuddlePalette.orbital.accent
+    val accent = if (note) Color(0xFF007AFF) else HuddlePalette.orbital.accent
     val focus = remember(editor.elementId) { FocusRequester() }
-    val editableTarget = canEditInlineText(state, editor.elementId, content)
+    val matchingContent = if (note) element?.content is CanvasContent.Note else content != null
+    val editableTarget = canEditInlineText(state, editor.elementId, matchingContent)
     val canSave = state.canEdit && state.shared.isConnected && editableTarget && editor.text.isNotBlank()
-    val appearance = inlineTextAppearance(content, camera.zoom, state.colorArgb, accent)
+    val appearance = if (note) {
+        val paper = Color((element?.content as? CanvasContent.Note)?.colorArgb ?: DEFAULT_NOTE_ARGB)
+        val ink = if (paper.luminance() > BLACK_WHITE_CONTRAST_CROSSOVER) Color(0xFF17221B) else Color.White
+        InlineTextFieldAppearance(ink, paper, MaterialTheme.typography.bodyLarge.copy(
+            color = ink, fontSize = (18 * camera.zoom).sp, lineHeight = (26 * camera.zoom).sp,
+        ), canvasText(CanvasCopy.Note), accent)
+    } else {
+        inlineTextAppearance(content, camera.zoom, state.colorArgb, accent)
+    }
     if (LocalNavigationEventDispatcherOwner.current != null) {
         NavigationBackHandler(
             state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -91,7 +105,7 @@ internal fun CanvasInlineTextEditor(
         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
         val edge = 8.dp
         val availableWidth = (maxWidth - edge * 2).coerceAtLeast(1.dp)
-        val width = (bounds.width * camera.zoom).dp.coerceIn(minOf(200.dp, availableWidth), availableWidth)
+        val width = (bounds.width * camera.zoom).dp.coerceIn(minOf(if (note) 120.dp else 200.dp, availableWidth), availableWidth)
         val availableHeight = (maxHeight - 64.dp).coerceAtLeast(32.dp)
         val height = (bounds.height * camera.zoom).dp.coerceIn(minOf(64.dp, availableHeight), availableHeight)
         val maxX = (maxWidth - width - edge).coerceAtLeast(0.dp)
@@ -110,6 +124,7 @@ internal fun CanvasInlineTextEditor(
                 height,
                 focus,
                 canSave,
+                note,
             )
             CanvasGlassSurface(cornerRadius = 24.dp) {
                 Row(Modifier.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -146,10 +161,10 @@ private fun inlineTextAppearance(
 private fun canEditInlineText(
     state: CanvasWorkspaceUiState,
     elementId: String?,
-    content: CanvasContent.Text?,
+    matchingContent: Boolean,
 ): Boolean =
     elementId == null || (
-        content != null && state.shared.leases[elementId].let { owner -> owner == null || owner == state.shared.userId }
+        matchingContent && state.shared.leases[elementId].let { owner -> owner == null || owner == state.shared.userId }
     )
 
 private class InlineTextFieldAppearance(
@@ -168,6 +183,7 @@ private fun CanvasInlineTextField(
     height: Dp,
     focus: FocusRequester,
     canSave: Boolean,
+    note: Boolean,
 ) {
     val ink = appearance.ink
     val paper = appearance.paper
@@ -178,13 +194,13 @@ private fun CanvasInlineTextField(
         value = text,
         onValueChange = { onEvent(CanvasWorkspaceUiEvent.EditorTextChanged(it)) },
         textStyle = textStyle,
-        cursorBrush = SolidColor(ink),
+        cursorBrush = SolidColor(if (note) accent else ink),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = minOf(44.dp, height), max = height)
+                .then(if (note) Modifier.height(height) else Modifier.heightIn(min = minOf(44.dp, height), max = height))
                 .background(paper, RoundedCornerShape(6.dp))
-                .border(1.dp, accent, RoundedCornerShape(6.dp))
+                .then(if (note) Modifier else Modifier.border(1.dp, accent, RoundedCornerShape(6.dp)))
                 .focusRequester(focus)
                 .semantics { contentDescription = label }
                 .testTag("canvas-text-input")
@@ -231,7 +247,7 @@ private fun InlineTextAction(
     ) {
         Text(
             label,
-            color = if (fill == Color.Transparent) Color.White else Color.Black,
+            color = if (fill == Color.Transparent || fill.luminance() < 0.3f) Color.White else Color.Black,
             fontFamily = HuddleFontFamily,
             fontSize = 14.sp,
         )

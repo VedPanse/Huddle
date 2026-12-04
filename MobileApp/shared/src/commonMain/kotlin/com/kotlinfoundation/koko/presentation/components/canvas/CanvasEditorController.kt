@@ -251,7 +251,13 @@ class CanvasEditorController(
                         )
                     }
                 } else {
-                    change { it.copy(panel = if (it.panel == event.panel) CanvasPanel.NONE else event.panel) }
+                    change { state ->
+                        val panel = if (state.panel == event.panel) CanvasPanel.NONE else event.panel
+                        state.copy(
+                            panel = panel,
+                            lastReadMessageId = if (panel == CanvasPanel.MESSAGES) state.shared.messages.lastOrNull()?.id else state.lastReadMessageId,
+                        )
+                    }
                 }
             }
         }

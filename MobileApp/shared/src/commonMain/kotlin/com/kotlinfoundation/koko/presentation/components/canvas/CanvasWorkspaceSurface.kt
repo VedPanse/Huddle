@@ -69,7 +69,7 @@ internal fun CanvasWorkspaceSurface(
     ) {
         CanvasDotGrid(state.viewport)
         CanvasWorkspaceObjects(state, onEvent, density)
-        if (state.editor?.kind != CanvasAddKind.TEXT) CanvasSelectionOverlay(state, density)
+        if (state.editor?.kind != CanvasAddKind.TEXT && state.editor?.kind != CanvasAddKind.NOTE) CanvasSelectionOverlay(state, density)
         CanvasPresenceLabels(state, density)
         if (state.drawModeEnabled) state.ruler?.let { CanvasStraightedge(it) }
     }
@@ -85,7 +85,7 @@ private fun CanvasWorkspaceObjects(
     density: Float,
 ) {
     val elements = remember(state.document, state.optimistic, state.erasePreview, state.replayIndex) { state.elements }
-    val editingTextId = state.editor?.takeIf { it.kind == CanvasAddKind.TEXT }?.elementId
+    val editingTextId = state.editor?.takeIf { it.kind == CanvasAddKind.TEXT || it.kind == CanvasAddKind.NOTE }?.elementId
     elements.forEach { element ->
         if (element.id != editingTextId) key(element.id) { CanvasObject(element, state, onEvent, density) }
     }

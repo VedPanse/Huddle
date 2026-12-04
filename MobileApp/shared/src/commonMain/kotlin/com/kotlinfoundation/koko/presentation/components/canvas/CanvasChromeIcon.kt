@@ -23,6 +23,7 @@ internal enum class CanvasChromeIcon {
     ELLIPSE,
     LINE,
     ARROW,
+    SEND,
     FRAME,
     VOTE,
     DICE,
@@ -128,6 +129,7 @@ private val chromePaths =
         CanvasChromeIcon.ELLIPSE to
             "M20.5 12 C20.5 16 16.7 18.5 12 18.5 C7.3 18.5 3.5 16 3.5 12 C3.5 8 7.3 5.5 12 5.5 C16.7 5.5 20.5 8 20.5 12 Z",
         CanvasChromeIcon.LINE to "M4 20 L20 4",
+        CanvasChromeIcon.SEND to "M4 4 L21 12 L4 20 L7 12 Z M7 12 H20",
         CanvasChromeIcon.ARROW to "M4 20 L20 4 M10 4 H20 V14",
         CanvasChromeIcon.FRAME to "M8 2 V22 M16 2 V22 M2 8 H22 M2 16 H22",
         CanvasChromeIcon.VOTE to "M4 19 V13 M10 19 V5 M16 19 V9 M3 21 H21",

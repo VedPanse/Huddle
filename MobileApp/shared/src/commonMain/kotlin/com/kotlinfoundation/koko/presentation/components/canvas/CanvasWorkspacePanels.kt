@@ -76,7 +76,7 @@ internal fun BoxScope.CanvasWorkspacePanels(
     }
     CanvasClearDialog(state, onEvent)
     CanvasGalleryDialog(state, onEvent)
-    if (state.editor?.kind == CanvasAddKind.TEXT) {
+    if (state.editor?.kind == CanvasAddKind.TEXT || state.editor?.kind == CanvasAddKind.NOTE) {
         CanvasInlineTextEditor(state, onEvent, topInset)
     } else {
         CanvasEditorDialog(state, onEvent)

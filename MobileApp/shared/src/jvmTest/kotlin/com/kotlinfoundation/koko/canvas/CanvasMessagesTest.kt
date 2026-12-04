@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -47,11 +48,28 @@ class CanvasMessagesTest {
             onNodeWithTag("canvas-open-messages").performClick()
             onNodeWithText("River").assertIsDisplayed()
             onNodeWithText("Look at the blue line").assertIsDisplayed()
-            onNodeWithText("Send").assertIsNotEnabled()
+            onNodeWithContentDescription("Send").assertIsNotEnabled()
             onNodeWithTag("canvas-message-input").performTextInput("Ready to draw")
-            onNodeWithText("Send").performClick()
+            onNodeWithContentDescription("Send").performClick()
             runOnIdle { assertEquals("Ready to draw", sent) }
         }
+
+    @Test
+    fun unreadMessagesExcludeSelfAndStayReadAfterClosingChat() {
+        val editor = CanvasEditorController()
+        val messages = (1..12).map { HuddleTextMessage("m$it", "peer", "River", "Hello") }
+        val shared = live.copy(messages = messages + HuddleTextMessage("mine", live.userId, "Me", "Hi"))
+        editor.updateShared(shared)
+        assertEquals(12, editor.uiState.value.unreadMessageCount)
+        val toggle = CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MESSAGES)
+        editor.onUiEvent(toggle)
+        val next = shared.copy(messages = shared.messages + HuddleTextMessage("new", "peer", "River", "Hi"))
+        editor.updateShared(next)
+        editor.onUiEvent(toggle)
+        assertEquals(0, editor.uiState.value.unreadMessageCount)
+        editor.updateShared(next.copy(messages = next.messages + HuddleTextMessage("later", "peer", "River", "Hey")))
+        assertEquals(1, editor.uiState.value.unreadMessageCount)
+    }
 
     @Test
     fun failedSendRetainsDraftAndCannotClearAnotherSessionsMessage() {

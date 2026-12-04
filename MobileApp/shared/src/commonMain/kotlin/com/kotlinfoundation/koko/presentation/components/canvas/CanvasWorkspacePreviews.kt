@@ -99,6 +99,21 @@ private fun CanvasWorkspaceInlineTextPhonePreview() {
 @Preview(device = "spec:width=390dp,height=844dp,dpi=160")
 @Composable
 @Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
+private fun CanvasStickyNotePhonePreview() {
+    val state = canvasWorkspacePreviewState(true)
+    CanvasWorkspaceScreen(
+        state.copy(
+            shared = state.shared.copy(document = CanvasDocument()),
+            viewport = state.viewport.copy(zoom = 1.0),
+            editor = CanvasTextEditor(CanvasAddKind.NOTE, "Meet at the north gate"),
+        ),
+        {},
+    )
+}
+
+@Preview(device = "spec:width=390dp,height=844dp,dpi=160")
+@Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CanvasWorkspaceGamePreview() {
     CanvasWorkspaceScreen(canvasWorkspaceGamePreviewState(), {})
 }

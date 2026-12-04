@@ -89,6 +89,12 @@ private fun reconcileCanvasFocus(
             } else {
                 beforeCancellation.panel
             },
+        lastReadMessageId =
+            if (sameMessageActivity && current.panel == CanvasPanel.MESSAGES && !changedDocument) {
+                shared.messages.lastOrNull()?.id ?: current.lastReadMessageId
+            } else {
+                current.lastReadMessageId
+            },
         messageDraft = if (sameMessageActivity) current.messageDraft else CanvasMessageDraft(),
     )
 }

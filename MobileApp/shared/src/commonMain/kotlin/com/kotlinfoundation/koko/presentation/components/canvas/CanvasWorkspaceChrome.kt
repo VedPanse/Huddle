@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -353,10 +355,21 @@ private fun CanvasSessionPeople(
                 }
             }
         }
-        CanvasChromeGlyph(
-            CanvasChromeIcon.PEOPLE,
-            if (state.panel == CanvasPanel.PEOPLE) chromeMint else chromeInk,
-            Modifier.size(20.dp),
-        )
+        val unread = state.unreadMessageCount
+        BadgedBox(
+            badge = {
+                if (unread > 0) {
+                    Badge(containerColor = Color(0xFFB92636), contentColor = Color.White) {
+                        Text(if (unread > 9) "9+" else unread.toString())
+                    }
+                }
+            },
+        ) {
+            CanvasChromeGlyph(
+                CanvasChromeIcon.PEOPLE,
+                if (state.panel == CanvasPanel.PEOPLE) chromeMint else chromeInk,
+                Modifier.size(20.dp),
+            )
+        }
     }
 }

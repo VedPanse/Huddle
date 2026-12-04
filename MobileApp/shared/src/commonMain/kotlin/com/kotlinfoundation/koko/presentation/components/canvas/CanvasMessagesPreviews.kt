@@ -18,31 +18,35 @@ import com.kotlinfoundation.koko.presentation.screens.canvasworkspace.CanvasWork
 
 @Preview(device = "spec:width=390dp,height=844dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CanvasMessagesPhonePreview() = MessagesPreview()
 
 @Preview(device = "spec:width=1280dp,height=900dp,dpi=160")
 @Composable
+@Suppress("unused") // Invoked reflectively by IDE previews and the screenshot scanner.
 private fun CanvasMessagesDesktopPreview() = MessagesPreview()
 
 @Composable
 private fun MessagesPreview() {
     HuddleTheme {
         Box(Modifier.fillMaxSize().background(HuddleStyle.colors.background).padding(24.dp), contentAlignment = Alignment.Center) {
-            CanvasMessagesCard(
-                CanvasWorkspaceUiState(
-                    shared =
-                        CanvasWorkspaceSharedState(
-                            messageActivityId = "studio",
-                            messages =
-                                listOf(
-                                    HuddleTextMessage("1", "river", "River", "Can you mark the trailhead on the map?"),
-                                    HuddleTextMessage("2", "alex", "Alex", "I put a blue dot next to the bridge."),
-                                ),
-                        ),
-                    messageDraft = CanvasMessageDraft(text = "Found it!"),
-                ),
-                {},
-            )
+            CanvasGlassScene {
+                CanvasMessagesCard(
+                    CanvasWorkspaceUiState(
+                        shared =
+                            CanvasWorkspaceSharedState(
+                                messageActivityId = "studio",
+                                messages =
+                                    listOf(
+                                        HuddleTextMessage("1", "river", "River", "Can you mark the trailhead on the map?"),
+                                        HuddleTextMessage("2", "alex", "Alex", "I put a blue dot next to the bridge."),
+                                    ),
+                            ),
+                        messageDraft = CanvasMessageDraft(text = "Found it!"),
+                    ),
+                    {},
+                )
+            }
         }
     }
 }

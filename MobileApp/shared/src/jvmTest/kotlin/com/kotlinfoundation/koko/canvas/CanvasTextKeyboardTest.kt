@@ -98,12 +98,16 @@ class CanvasTextKeyboardTest {
                 CanvasWorkspaceScreen(state, editor::onUiEvent)
             }
             onNodeWithContentDescription("Note").performClick()
+            onNodeWithTag("canvas-text-input").performTextInput("Discard this draft")
+            onNodeWithText("Cancel").performClick()
+            runOnIdle { assertEquals(0, effects.filterIsInstance<CanvasWorkspaceEffect.Commit>().size) }
+            onNodeWithContentDescription("Note").performClick()
             onNodeWithTag("canvas-text-input").assertIsFocused()
             onNodeWithTag("canvas-text-input").performKeyInput { pressKey(Key.Spacebar) }
             runOnIdle { assertFalse(editor.uiState.value.spacePressed) }
             onNodeWithTag("canvas-text-input").performTextInput("Keep this Mac note")
             onNodeWithText("Keep this Mac note").assertIsDisplayed()
-            onNodeWithText("Save").performClick()
+            onNodeWithText("Done").performClick()
             onNodeWithText("Keep this Mac note").assertIsDisplayed()
             runOnIdle {
                 val command =

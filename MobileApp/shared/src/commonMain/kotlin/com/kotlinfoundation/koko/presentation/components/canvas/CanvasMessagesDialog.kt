@@ -14,7 +14,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,11 +77,16 @@ internal fun CanvasMessagesCard(
     Surface(
         modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = HuddleStyle.colors.paper,
+        color = Color(0xFF101012),
         contentColor = HuddleStyle.colors.ink,
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(Res.string.canvas_messages), style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(Res.string.canvas_messages), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                CanvasChromeIconButton(CanvasChromeIcon.CLOSE, canvasText(CanvasCopy.Close), {
+                    onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MESSAGES))
+                })
+            }
             Text(stringResource(Res.string.canvas_messages_scope), style = MaterialTheme.typography.bodySmall)
             if (state.shared.messages.isEmpty()) {
                 Text(stringResource(Res.string.canvas_messages_empty), style = MaterialTheme.typography.bodyMedium)
@@ -86,27 +100,48 @@ internal fun CanvasMessagesCard(
                     items(state.shared.messages.asReversed(), key = { it.id }) { message ->
                         Column(Modifier.fillMaxWidth()) {
                             Text(message.authorName, color = HuddleStyle.colors.muted, style = MaterialTheme.typography.labelMedium)
-                            Text(message.text, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                message.text,
+                                Modifier.background(Color(0xFF29292C), RoundedCornerShape(15.dp))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
                     }
                 }
             }
-            OutlinedTextField(
-                value = draft.text,
-                onValueChange = { onEvent(CanvasWorkspaceUiEvent.MessageChanged(it)) },
-                modifier = Modifier.fillMaxWidth().testTag("canvas-message-input"),
-                label = { Text(stringResource(Res.string.canvas_message_placeholder)) },
-                enabled = !draft.sending,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send() }),
-            )
+            val placeholder = stringResource(Res.string.canvas_message_placeholder)
+            CanvasGlassSurface(Modifier.fillMaxWidth(), cornerRadius = 25.dp) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicTextField(
+                        value = draft.text,
+                        onValueChange = { onEvent(CanvasWorkspaceUiEvent.MessageChanged(it)) },
+                        modifier = Modifier.weight(1f).semantics { contentDescription = placeholder }.testTag("canvas-message-input"),
+                        enabled = !draft.sending,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = HuddleStyle.colors.ink),
+                        cursorBrush = SolidColor(Color(0xFF007AFF)),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { send() }),
+                        decorationBox = { field ->
+                            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                                if (draft.text.isEmpty()) Text(placeholder, color = HuddleStyle.colors.muted)
+                                field()
+                            }
+                        },
+                    )
+                    CanvasChromeTapTarget(stringResource(Res.string.canvas_message_send), send, enabled = canSend) {
+                        Box(
+                            Modifier.size(32.dp).background(if (canSend) Color(0xFF007AFF) else Color.DarkGray, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CanvasChromeGlyph(CanvasChromeIcon.SEND, Color.White, Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
             if (draft.failed) {
                 Text(stringResource(Res.string.canvas_message_send_failed), style = MaterialTheme.typography.bodySmall)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                CanvasButton(canvasText(CanvasCopy.Close), { onEvent(CanvasWorkspaceUiEvent.PanelSelected(CanvasPanel.MESSAGES)) })
-                CanvasButton(stringResource(Res.string.canvas_message_send), send, enabled = canSend, strong = canSend)
             }
         }
     }
